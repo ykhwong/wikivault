@@ -213,45 +213,83 @@ $(document).ready(function() {
         }
     }
 
+    // localStorage may be full (it is shared with the wiki and other gadgets) or
+    // unavailable; a failed write must never stop the script from running.
+    function safeSetItem(key, value) {
+        try {
+            localStorage.setItem(key, value);
+        } catch (e) {
+            console.warn("WikiVault: Failed to write localStorage key " + key + ":", e);
+        }
+    }
+
+    // The script body lives in the browser's HTTP cache, keyed by version
+    // (?v=<lastModified>); the server marks that URL immutable. Only the version
+    // number is kept in localStorage (core.js also reads it to show the date).
+    function fetchScript(version, onSuccess, onError) {
+        $.ajax({
+            url: getWikiVaultUri(WIKI_VAULT.JS_CONTENT_API) + '?v=' + encodeURIComponent(version),
+            type: 'GET',
+            dataType: 'text',
+            cache: true,
+            success: onSuccess,
+            error: onError
+        });
+    }
+
+    // Used when the current version cannot be loaded: run the last version that
+    // was loaded (usually served from the HTTP cache without touching the network),
+    // or else the code an older gadget left in localStorage.
+    function runFallback(skipVersion) {
+        const savedVersion = Number(localStorage.getItem(WIKI_VAULT.STORAGE_KEYS.LAST_MODIFIED));
+        const legacyCode = localStorage.getItem(WIKI_VAULT.STORAGE_KEYS.CACHED_CODE);
+
+        function runLegacy() {
+            if (legacyCode) executeCode(legacyCode);
+        }
+
+        if (!savedVersion || savedVersion === skipVersion) {
+            runLegacy();
+            return;
+        }
+        fetchScript(savedVersion, executeCode, function(xhr, status, error) {
+            console.error("Fallback Script Fetch Failed:", status, error);
+            runLegacy();
+        });
+    }
+
     function loadAndExecuteScript() {
         if (WIKI_VAULT.IS_DEMO) return;
 
         $.ajax({
             url: getWikiVaultUri(WIKI_VAULT.INIT_API),
             type: 'GET',
+            cache: false,
             success: function(initResponse) {
-                const serverLastModified = Math.floor(initResponse.lastModified);
-                const cachedLastModified = localStorage.getItem(WIKI_VAULT.STORAGE_KEYS.LAST_MODIFIED);
-                const cachedCode = localStorage.getItem(WIKI_VAULT.STORAGE_KEYS.CACHED_CODE);
-
-                if (cachedCode && cachedLastModified && serverLastModified === Number(cachedLastModified)) {
-                    executeCode(cachedCode);
+                const serverLastModified = Math.floor(initResponse && initResponse.lastModified);
+                if (!serverLastModified) {
+                    console.error("Init Response Has No Version:", initResponse);
+                    runFallback();
                     return;
                 }
 
-                $.ajax({
-                    url: getWikiVaultUri(WIKI_VAULT.JS_CONTENT_API),
-                    type: 'GET',
-                    dataType: 'text',
-                    success: function(response) {
-                        localStorage.setItem(WIKI_VAULT.STORAGE_KEYS.CACHED_CODE, response);
-                        localStorage.setItem(WIKI_VAULT.STORAGE_KEYS.LAST_MODIFIED, serverLastModified);
-                        executeCode(response);
-                    },
-                    error: function(xhr, status, error) {
-                        console.error("Script Fetch Failed:", status, error);
-                        if (cachedCode) {
-                            executeCode(cachedCode);
-                        }
+                fetchScript(serverLastModified, function(response) {
+                    safeSetItem(WIKI_VAULT.STORAGE_KEYS.LAST_MODIFIED, serverLastModified);
+                    // The script body no longer lives in localStorage: free the space.
+                    try {
+                        localStorage.removeItem(WIKI_VAULT.STORAGE_KEYS.CACHED_CODE);
+                    } catch (e) {
+                        console.warn("WikiVault: Failed to remove legacy cached code:", e);
                     }
+                    executeCode(response);
+                }, function(xhr, status, error) {
+                    console.error("Script Fetch Failed:", status, error);
+                    runFallback(serverLastModified);
                 });
             },
             error: function(xhr, status, error) {
                 console.error("Init Request Failed:", status, error);
-                const cachedCode = localStorage.getItem(WIKI_VAULT.STORAGE_KEYS.CACHED_CODE);
-                if (cachedCode) {
-                    executeCode(cachedCode);
-                }
+                runFallback();
             }
         });
     }
