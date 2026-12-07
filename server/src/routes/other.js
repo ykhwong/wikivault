@@ -21,8 +21,18 @@ router.get("/get-suggested-pages", (req, res) => {
 // JS deployment file content
 router.get("/get-js-content", async (req, res) => {
   try {
-    const { cachedData } = await getFileData();
+    const { cachedData, lastModified } = await getFileData();
     if (!cachedData) throw new Error("File content not loaded");
+
+    // A request for the current version (?v=<lastModified>) never changes, so the
+    // browser may keep it for a year. Anything else (no version, or a version that
+    // the file has since moved past) must not be cached under that URL.
+    const requestedVersion = Number(req.query.v);
+    if (lastModified && requestedVersion === lastModified) {
+      res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      res.set('Cache-Control', 'no-store');
+    }
     res.send(cachedData);
   } catch (e) {
     res.status(500).json({ error: "Error reading file content" });
