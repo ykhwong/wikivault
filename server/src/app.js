@@ -11,6 +11,7 @@ const createRoutes = require('./routes/create');
 const translateRoutes = require('./routes/translate');
 const otherRoutes = require('./routes/other');
 const oauthRoutes = require('./routes/oauth');
+const statsRoutes = require('./routes/stats');
 
 const app = express();
 
@@ -36,6 +37,8 @@ app.use('/api', initRoutes);
 app.use('/api', createRoutes);
 app.use('/api', translateRoutes);
 app.use('/api', otherRoutes);
+// Statistics: every route checks the session itself (no OAUTH_ENFORCE=false fallback)
+app.use('/api/stats', statsRoutes);
 
 // Global error handler
 app.use((err, req, res, next) => {

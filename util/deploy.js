@@ -3,7 +3,11 @@ const path = require('node:path');
 const babel = require('@babel/core');
 const JavaScriptObfuscator = require('javascript-obfuscator');
 
-const INPUT_FILE = path.resolve(__dirname, '../frontend/core.js');
+// Concatenated in this order into one script (core.js uses createWikiVaultAuth from shared/auth.js)
+const INPUT_FILES = [
+    path.resolve(__dirname, '../frontend/shared/auth.js'),
+    path.resolve(__dirname, '../frontend/core.js')
+];
 const OUTPUT_DIR = path.resolve(__dirname, '../deploy');
 const OUTPUT_FILE = path.join(OUTPUT_DIR, 'deploy.dat');
 
@@ -19,9 +23,9 @@ function ensureDirectoryExists(dirPath) {
     }
 }
 
-function readSourceCode(filePath) {
+function readSourceCode(filePaths) {
     console.log("Deploying...[0/3]");
-    return fs.readFileSync(filePath, 'utf8');
+    return filePaths.map(filePath => fs.readFileSync(filePath, 'utf8')).join('\n;\n');
 }
 
 function transpileCode(code) {
@@ -54,7 +58,7 @@ function obfuscateCode(code) {
 }
 
 function deploy() {
-    const sourceCode = readSourceCode(INPUT_FILE);
+    const sourceCode = readSourceCode(INPUT_FILES);
     const transpiledCode = transpileCode(sourceCode);
     const obfuscatedCode = obfuscateCode(transpiledCode);
 

@@ -1,5 +1,11 @@
 const axios = require("axios");
 const CONFIG = require('../config');
+
+// Requests to the Wikipedia API: descriptive User-Agent (Wikimedia policy) and a timeout
+const wikiApi = axios.create({
+  headers: { 'User-Agent': CONFIG.API.WIKI_USER_AGENT },
+  timeout: 30000
+});
 const { serverLogger } = require('../config/logger');
 
 async function fetchTemplateLinksForPage(pageTitle, namespace = 10) {
@@ -15,7 +21,7 @@ async function fetchTemplateLinksForPage(pageTitle, namespace = 10) {
         format: "json",
         ...(cont && { tlcontinue: cont })
       };
-      const res = await axios.get(CONFIG.API.WIKI_URL, { params });
+      const res = await wikiApi.get(CONFIG.API.WIKI_URL, { params });
       const pages = res.data.query.pages;
       for (const pid in pages) {
         if (pages[pid].templates)
@@ -43,7 +49,7 @@ async function fetchLinksForPage(pageTitle, namespace = 0) {
         format: "json",
         ...(cont && { plcontinue: cont })
       };
-      const res = await axios.get(CONFIG.API.WIKI_URL, { params });
+      const res = await wikiApi.get(CONFIG.API.WIKI_URL, { params });
       const pages = res.data.query.pages;
       if (namespace === 10)
         require('fs').writeFileSync('./debug2.info', JSON.stringify(pages));
@@ -72,7 +78,7 @@ async function fetchLangLinksForBatch(titleBatch) {
         format: "json",
         ...(cont && { llcontinue: cont })
       };
-      const res = await axios.get(CONFIG.API.WIKI_URL, { params });
+      const res = await wikiApi.get(CONFIG.API.WIKI_URL, { params });
       const pages = res.data.query.pages;
       for (const pid in pages) {
         const t = pages[pid].title;
@@ -111,7 +117,7 @@ async function fetchLangLinksForBatch2(titleBatch, redirects = false, lllang) {
         ...(cont      && { llcontinue: cont })
       };
 
-      const res = await axios.get(CONFIG.API.WIKI_URL, { params });
+      const res = await wikiApi.get(CONFIG.API.WIKI_URL, { params });
       const q   = res.data.query;
 
       // 1) normalized processing

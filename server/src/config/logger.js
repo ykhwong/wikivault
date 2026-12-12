@@ -8,6 +8,35 @@ if (!fs.existsSync(CONFIG.LOGS.DIR)) {
   fs.mkdirSync(CONFIG.LOGS.DIR);
 }
 
+const MAX_STRING = 2000;
+
+/**
+ * JSON for log metadata that never throws. An axios error carries its request,
+ * socket and agent, which point back at each other; JSON.stringify would throw
+ * on them, and the throw would replace the error that was being logged.
+ * Those internals are dropped, a response is cut down to status and body,
+ * long strings are shortened, and any other cycle becomes "[Circular]".
+ */
+function safeStringify(value) {
+  const seen = new WeakSet();
+  try {
+    return JSON.stringify(value, (key, v) => {
+      if (key === 'config' || key === 'request' || key === 'agent' || key === 'socket' || key === '_httpMessage') return undefined;
+      if (key === 'response' && v && typeof v === 'object' && 'status' in v) {
+        return { status: v.status, statusText: v.statusText, data: v.data };
+      }
+      if (typeof v === 'string' && v.length > MAX_STRING) return v.slice(0, MAX_STRING) + '...[truncated]';
+      if (v && typeof v === 'object') {
+        if (seen.has(v)) return '[Circular]';
+        seen.add(v);
+      }
+      return v;
+    });
+  } catch (e) {
+    return `[unserializable metadata: ${e.message}]`;
+  }
+}
+
 const logFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   winston.format.errors({ stack: true }),
@@ -20,7 +49,7 @@ const logFormat = winston.format.combine(
       metaKeys.forEach(key => {
         metaObj[key] = meta[key];
       });
-      logMessage += ' ' + JSON.stringify(metaObj);
+      logMessage += ' ' + safeStringify(metaObj);
     }
     return logMessage;
   })
@@ -49,4 +78,4 @@ if (process.env.NODE_ENV !== 'production') {
 module.exports = {
   serverLogger,
   apiCreateLogger
-}; 
+}; 

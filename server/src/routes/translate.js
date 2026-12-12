@@ -125,7 +125,10 @@ router.post('/translate', async (req, res) => {
         '&action=raw';
       let kowikiData = '';
       try {
-        const r = await axios.get(kowikiUrl);
+        const r = await axios.get(kowikiUrl, {
+          headers: { 'User-Agent': CONFIG.API.WIKI_USER_AGENT },
+          timeout: 30000
+        });
         kowikiData = r.data || '';
       } catch (e) {
         serverLogger.error('Error fetching Korean wiki:', {

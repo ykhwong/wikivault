@@ -20,6 +20,8 @@ const CONFIG = {
       "gemini-2.5-flash:streamGenerateContent",
     WIKI_URL: "https://en.wikipedia.org/w/api.php",
     KO_WIKI_URL: "https://ko.wikipedia.org/w/api.php",
+    // Wikimedia asks every client for a descriptive User-Agent and may refuse generic ones (e.g. axios/x.y)
+    WIKI_USER_AGENT: 'WikiVault/1.0 (https://tedbot.toolforge.org)',
     CHECKPAGE_JSON_URL: "https://ko.wikipedia.org/w/index.php?title=위키백과:도구/WikiVault/CheckPageJSON&action=raw",
     TRANSLATE_USAGE_FILE: path.join(__dirname, '../../translate_usage.json')
   },
@@ -777,6 +779,13 @@ const CONFIG = {
     SPOOL_FILE: path.join(__dirname, '../../translate_events.pending.jsonl'),
     SPOOL_MAX_LINES: 100000,
     RETRY_INTERVAL_MS: 60 * 1000
+  },
+  STATS: {
+    // Comma-separated wiki user names that are always statistics admins (e.g. "Ted,Other user").
+    // They cannot be changed or removed through the admin UI, so access is never locked out.
+    ADMINS: (process.env.STATS_ADMINS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    // How long a stats_access lookup is reused before asking the DB again
+    ACCESS_CACHE_MS: 60 * 1000
   },
   LOGS: {
     DIR: 'log',
