@@ -18,6 +18,11 @@ const app = express();
 // Sec-Fetch-Mode: navigate), so they are mounted before the API security middleware.
 app.use('/oauth', oauthRoutes);
 
+// This server only serves the API: tell crawlers to stay away instead of answering 403.
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send('User-agent: *\nDisallow: /\n');
+});
+
 // Middleware setup
 app.use(corsMiddleware);
 app.use(originCheckMiddleware);
