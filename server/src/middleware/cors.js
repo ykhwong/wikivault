@@ -39,7 +39,10 @@ const securityHeadersMiddleware = (req, res, next) => {
 
   // Check if Origin header exists and is allowed
   if (!origin || !CONFIG.CORS.ALLOWED_ORIGINS.includes(origin)) {
-    serverLogger.warn(`Blocked request: Invalid origin header from ${origin || 'unknown origin'} - UA: ${userAgent} - Url: ${reqOriginalUrl} - Method: ${reqMethod}`);
+    // Requests without an Origin header are almost always bots/crawlers (robots.txt, favicon, scanners).
+    // Behind the Toolforge k8s ingress their IPs can't be identified anyway, so keep them out of warn logs.
+    const log = origin ? serverLogger.warn : serverLogger.debug;
+    log.call(serverLogger, `Blocked request: Invalid origin header from ${origin || 'unknown origin'} - UA: ${userAgent} - Url: ${reqOriginalUrl} - Method: ${reqMethod}`);
     return res.status(403).json({ error: 'Forbidden' });
   }
 
