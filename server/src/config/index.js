@@ -1,5 +1,6 @@
 require('dotenv').config();
 const path = require('path');
+const os = require('os');
 
 const CONFIG = {
   REQUEST: {
@@ -758,6 +759,24 @@ const CONFIG = {
     // require a valid session token and ignore the username sent in the request body.
     ENFORCE: process.env.OAUTH_ENFORCE !== 'false',
     USER_AGENT: 'WikiVault/1.0 (https://tedbot.toolforge.org; OAuth login)'
+  },
+  DB: {
+    // true (default): read user/password from replica.my.cnf (Toolforge ToolsDB)
+    // false: use DB_USER / DB_PASSWORD (your own MariaDB)
+    USE_REPLICA_CNF: process.env.DB_USE_REPLICA_CNF !== 'false',
+    REPLICA_CNF_PATH: process.env.DB_REPLICA_CNF_PATH || path.join(os.homedir(), 'replica.my.cnf'),
+    // Empty host falls back to ToolsDB when USE_REPLICA_CNF is true
+    HOST: process.env.DB_HOST || '',
+    PORT: parseInt(process.env.DB_PORT, 10) || 3306,
+    USER: process.env.DB_USER || '',
+    PASSWORD: process.env.DB_PASSWORD || '',
+    // Empty name disables DB recording of translate events
+    NAME: process.env.DB_NAME || '',
+    TOOLSDB_HOST: 'tools.db.svc.wikimedia.cloud',
+    // Events that could not be inserted wait here (JSON Lines) until the DB is reachable
+    SPOOL_FILE: path.join(__dirname, '../../translate_events.pending.jsonl'),
+    SPOOL_MAX_LINES: 100000,
+    RETRY_INTERVAL_MS: 60 * 1000
   },
   LOGS: {
     DIR: 'log',

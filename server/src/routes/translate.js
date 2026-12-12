@@ -4,7 +4,8 @@ const axios = require('axios');
 const { APIError, sanitizeResponseData, readErrorResponseData } = require('../utils/errors');
 const { hasActiveRequest, startRequest, endRequest } = require('../utils/requestTracker');
 const { requestWithRateLimiting } = require('../utils/rateLimiter');
-const { apiTranslateLogger, serverLogger } = require('../config/logger');
+const { serverLogger } = require('../config/logger');
+const { recordTranslateEvent } = require('../services/translateEventStore');
 const CONFIG = require('../config');
 const { 
   removeTemplates, 
@@ -62,7 +63,7 @@ router.post('/translate', async (req, res) => {
       throw new APIError(`You have reached the maximum number of active requests (${3}). Please wait for one to complete.`, 429);
 
     startRequest(username, endpoint);
-    apiTranslateLogger.info(`Translation requested - User: ${username}, Title: ${title}`);
+    recordTranslateEvent({ username, title });
 
     // Preprocessing
     prompt = removeTemplates(prompt, CONFIG.TEMPLATES_TO_REMOVE);

@@ -49,13 +49,52 @@ NODE_ENV=development
 # OAuth 1.0a (consumer registered on Meta-Wiki for ko.wikipedia.org)
 OAUTH_CONSUMER_KEY=your_consumer_key
 OAUTH_CONSUMER_SECRET=your_consumer_secret
-OAUTH_CALLBACK_URL=https://tedbot.toolforge.org/oauth/callback
+OAUTH_CALLBACK_URL=https://mytool.toolforge.org/oauth/callback
 # Long random string used to sign WikiVault session tokens (e.g. `openssl rand -hex 32`)
 SESSION_SECRET=change_me
 SESSION_TTL_DAYS=30
 # Set to false only during migration: unauthenticated requests then fall back to the body username
 OAUTH_ENFORCE=true
+
+# Translate request history (translate_events table, MariaDB)
+# Leave DB_NAME empty to turn recording off.
+DB_NAME=s12345__wikivault
+# true (default): read user/password from replica.my.cnf (Toolforge ToolsDB)
+# false: use DB_HOST / DB_USER / DB_PASSWORD below (your own MariaDB)
+DB_USE_REPLICA_CNF=true
 ```
+
+#### Database (translate request history)
+
+Each `/api/translate` request is stored as one row in the `translate_events` table. The server creates the table at startup if it does not exist (`utf8mb4`, timestamps in UTC).
+
+**Option A: Toolforge ToolsDB (`DB_USE_REPLICA_CNF=true`, default)**
+
+User and password are read from the `[client]` section of `$HOME/replica.my.cnf`; the host defaults to `tools.db.svc.wikimedia.cloud`. Create the database once (its name must start with your credential user and `__`):
+```bash
+sql tools
+MariaDB [(none)]> CREATE DATABASE s12345__wikivault;
+```
+```
+DB_USE_REPLICA_CNF=true
+DB_NAME=s12345__wikivault
+# Optional: another location for the file, or another host
+# DB_REPLICA_CNF_PATH=/path/to/replica.my.cnf
+# DB_HOST=tools.db.svc.wikimedia.cloud
+```
+
+**Option B: your own MariaDB (`DB_USE_REPLICA_CNF=false`)**
+```
+DB_USE_REPLICA_CNF=false
+DB_HOST=db.example.org
+DB_PORT=3306
+DB_USER=wikivault
+DB_PASSWORD=change_me
+DB_NAME=wikivault
+```
+The user needs `CREATE`, `INSERT` and `SELECT` on that database.
+
+**When the database is unreachable**, the server still starts and translations still run. Events that could not be inserted are kept in `translate_events.pending.jsonl` (one JSON object per line, up to 100,000 lines) and inserted in one batch as soon as the database answers again: after the next successful insert, or by a retry every 60 seconds. Warnings go to `log/server.log`. Do not delete the `.pending.jsonl` or `.pending.jsonl.flushing` files while the server is running.
 
 ### Login (OAuth)
 - `GET /oauth/login?origin=<wiki origin>&state=<random>` - Opened by the gadget in a popup; redirects to `Special:OAuth/authorize`

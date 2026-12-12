@@ -33,13 +33,6 @@ const serverLogger = winston.createLogger({
   ]
 });
 
-const apiTranslateLogger = winston.createLogger({ 
-  format: logFormat, 
-  transports: [
-    new winston.transports.File({ filename: path.join(CONFIG.LOGS.DIR, CONFIG.LOGS.API_TRANSLATE), level: 'info' })
-  ]
-});
-
 const apiCreateLogger = winston.createLogger({ 
   format: logFormat, 
   transports: [
@@ -50,12 +43,10 @@ const apiCreateLogger = winston.createLogger({
 // In development environment, also output to console
 if (process.env.NODE_ENV !== 'production') {
   serverLogger.add(new winston.transports.Console());
-  apiTranslateLogger.add(new winston.transports.Console());
   apiCreateLogger.add(new winston.transports.Console());
 }
 
 module.exports = {
   serverLogger,
-  apiTranslateLogger,
   apiCreateLogger
-}; 
+}; 
