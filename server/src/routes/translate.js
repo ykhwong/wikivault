@@ -171,7 +171,17 @@ router.post('/translate', async (req, res) => {
       if (!isNaN(t)) generationConfig.temperature = t;
     }
 
-    let titles = await fetchKoLinks(title);
+    // Only keep reference phrases whose English title actually appears in <Content>.
+    // Spaces and underscores are treated as equivalent ("A B" matches "A_B").
+    const normalizedContent = String(prompt || '').replace(/_/g, ' ');
+    let titles = (await fetchKoLinks(title)).filter(entry => {
+      const enTitle = entry.split(' → ')[0].replace(/_/g, ' ').trim();
+      if (!enTitle) return false;
+      if (normalizedContent.includes(enTitle)) return true;
+      // MediaWiki titles are case-insensitive on the first letter ([[football]] → Football)
+      const lowerFirst = enTitle.charAt(0).toLowerCase() + enTitle.slice(1);
+      return lowerFirst !== enTitle && normalizedContent.includes(lowerFirst);
+    });
     if (titles.length > 0) {
       input_data += '\nIf you find any English article links([[ ... ]]), please refer to the following reference phrases for translation.\n' +
       '<Reference Phrases>\n';
