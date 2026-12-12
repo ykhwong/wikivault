@@ -7,7 +7,11 @@ function cleanupTemplates(text, templatenames) {
     const replacement = template.to;
 
     for (const target of targets) {
-      const regex = new RegExp(`{{\\s*${target}\\s*([|}])`, 'gi');
+      // Treat '_' and ' ' as interchangeable in the template name
+      const pattern = normalizeTemplateName(target)
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/ /g, '[ _]+');
+      const regex = new RegExp(`{{\\s*${pattern}\\s*([|}])`, 'gi');
       text = text.replace(regex, `{{${replacement}$1`);
     }
   }
@@ -16,7 +20,7 @@ function cleanupTemplates(text, templatenames) {
 }
 
 function removeTemplates(text, templateNames) {
-  const normalized = templateNames.map(n => n.trim().toLowerCase());
+  const normalized = templateNames.map(n => normalizeTemplateName(n));
   let result = '';
   let i = 0, MAX_ITER = 10000;
 
@@ -54,7 +58,7 @@ function removeTemplates(text, templateNames) {
       // This regular expression only works on the beginning of slice templateRaw,
       // so it's fine to use ^ as it is in multi-line body.
       const match = templateRaw.match(/^{{\s*([^|{}\n]+?)([\|}])/);
-      const name = match ? match[1].trim().toLowerCase() : null;
+      const name = match ? normalizeTemplateName(match[1]) : null;
 
       if (name && normalized.includes(name)) {
         // Skip if it's a removal target
@@ -103,14 +107,22 @@ function removeItalicsPreserveBold(str) {
   );
 }
 
+// Normalize a template name for comparison:
+// MediaWiki treats '_' and ' ' as the same character in page names,
+// so {{start_date|...}} and {{start date|...}} refer to the same template.
+function normalizeTemplateName(name) {
+  return name.replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
 function replaceTemplates(prompt, templatesArray) {
-  // Create a template replacement map (case-insensitive)
+  // Create a template replacement map (case-insensitive, '_' == ' ')
   const templateMap = {};
   templatesArray.forEach(line => {
       const [from, to] = line.split('\t');
       if (from && to) {
-          if (!from.trim().toLowerCase().startsWith('infobox ')) {
-              templateMap[from.trim().toLowerCase()] = to.trim();
+          const key = normalizeTemplateName(from);
+          if (!key.startsWith('infobox ')) {
+              templateMap[key] = to.trim();
           }
       }
   });
@@ -119,7 +131,7 @@ function replaceTemplates(prompt, templatesArray) {
   const regex = /(?<!\{)\{\{(?!\{)([^\|\}\n]+)([\s\S]*?)\}\}/gi;
 
   return prompt.replace(regex, (match, templateName, rest) => {
-      const lowerName = templateName.trim().toLowerCase();
+      const lowerName = normalizeTemplateName(templateName);
       if (templateMap[lowerName]) {
           return `{{${templateMap[lowerName]}${rest}}}`;
       }
