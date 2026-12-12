@@ -96,20 +96,50 @@ async function readUsageFile() {
 }
 
 /**
+ * Get the day before a YYYY-MM-DD date string.
+ * @param {string} date - YYYY-MM-DD
+ * @returns {string} YYYY-MM-DD
+ */
+function getPreviousDate(date) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Write usage atomically: write to a temp file, then rename over the target,
+ * so a crash mid-write never leaves a truncated translate_usage.json.
+ * @param {object} usage
+ * @returns {Promise<void>}
+ */
+async function writeUsageFileAtomic(usage) {
+  const filePath = CONFIG.API.TRANSLATE_USAGE_FILE;
+  const tmpPath = `${filePath}.tmp`;
+  await fs.writeFile(tmpPath, JSON.stringify(usage, null, 2), 'utf8');
+  await fs.rename(tmpPath, filePath);
+}
+
+/**
  * Increment usage for date/username and save. Serialized with a simple lock.
+ * Only the given date and the day before it are kept; older dates are dropped.
  * @param {string} date - YYYY-MM-DD (KST)
  * @param {string} username
  * @returns {Promise<void>}
  */
 async function incrementAndSaveUsage(date, username) {
-  const filePath = CONFIG.API.TRANSLATE_USAGE_FILE;
-  usageFileLock = usageFileLock.then(async () => {
+  const task = usageFileLock.then(async () => {
     const usage = await readUsageFile();
+    const keep = new Set([date, getPreviousDate(date)]);
+    for (const key of Object.keys(usage)) {
+      if (!keep.has(key)) delete usage[key];
+    }
     if (!usage[date]) usage[date] = {};
     usage[date][username] = (usage[date][username] || 0) + 1;
-    await fs.writeFile(filePath, JSON.stringify(usage, null, 2), 'utf8');
+    await writeUsageFileAtomic(usage);
   });
-  await usageFileLock;
+  // Keep the chain alive if this write fails, so later writes still run.
+  usageFileLock = task.catch(() => {});
+  await task;
 }
 
 /**
