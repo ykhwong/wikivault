@@ -12,7 +12,7 @@ WV.searchbox = {
 
 	create() {
 		this.wikiSelect = WV.h('select', { class: 'wv2-search-wiki', 'aria-label': '검색할 위키' },
-			Object.keys(WV.CONST.WIKIS).map((id) => WV.h('option', { value: id }, id)));
+			Object.keys(WV.CONST.WIKIS).map((id) => WV.h('option', { value: id, title: WV.CONST.WIKIS[id].label }, id)));
 		this.wikiSelect.value = WV.CONST.HOME_WIKI;
 		this.wikiSelect.addEventListener('change', () => {
 			this.input.focus();

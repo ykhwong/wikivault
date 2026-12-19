@@ -62,7 +62,7 @@ WV.explorer = {
 			class: 'wv2-input',
 			'aria-label': '위키',
 			onchange: () => this.setWiki(this.wikiSelect.value)
-		}, Object.keys(WV.CONST.WIKIS).map((id) => WV.h('option', { value: id, selected: id === this.state.wiki }, id)));
+		}, Object.keys(WV.CONST.WIKIS).map((id) => WV.h('option', { value: id, title: WV.CONST.WIKIS[id].label, selected: id === this.state.wiki }, id)));
 		this.redirectBox = WV.h('input', {
 			type: 'checkbox',
 			checked: this.state.redirects,

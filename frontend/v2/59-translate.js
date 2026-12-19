@@ -12,6 +12,10 @@
 WV.translate = {
 	/** Starts translating the page shown by a wiki page tab (enwiki) */
 	async start(view) {
+		if (view.wiki !== 'enwiki') { // the button is only on enwiki tabs; the server translates from English
+			await WV.dialog.alert('번역은 영어 위키백과(enwiki) 문서에서만 할 수 있습니다.', { title: '번역' });
+			return;
+		}
 		const doc = view.doc;
 		if (!doc || !doc.exists) {
 			await WV.dialog.alert('번역할 문서를 아직 불러오지 못했거나, 없는 문서입니다.', { title: '번역' });

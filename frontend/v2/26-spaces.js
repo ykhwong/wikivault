@@ -330,20 +330,21 @@ WV.WikiSpace = class {
 	 */
 	async deletionInfo(uri) {
 		const title = this.titleOf(uri);
-		const speedy = WV.CONST.WIKIS[this.wiki].speedy;
-		const res = await WV.wiki.call(WV.wiki.api(this.wiki).get({
+		const speedy = WV.CONST.WIKIS[this.wiki].speedy || null;
+		const params = {
 			action: 'query',
 			titles: title,
-			prop: 'info|templates|revisions',
+			prop: speedy ? 'info|templates|revisions' : 'info|revisions',
 			inprop: 'talkid',
 			intestactions: 'edit|delete',
-			tltemplates: speedy.tracking,
 			rvdir: 'newer',
 			rvlimit: 1,
 			rvprop: 'user|timestamp',
 			meta: 'userinfo',
 			formatversion: 2
-		}));
+		};
+		if (speedy) params.tltemplates = speedy.tracking;
+		const res = await WV.wiki.call(WV.wiki.api(this.wiki).get(params));
 		const page = (res.query.pages || [])[0] || {};
 		let talk = null;
 		if (page.talkid) {
@@ -359,6 +360,7 @@ WV.WikiSpace = class {
 			canDelete: !!(page.actions && page.actions.delete),
 			canEdit: !!(page.actions && page.actions.edit),
 			tagged: !!(page.templates && page.templates.length),
+			canRequestSpeedy: !!speedy,
 			talk,
 			creator: page.revisions && page.revisions[0] ? page.revisions[0].user : null,
 			me: user.name || null,

@@ -61,7 +61,10 @@ WV.CONST = {
 	HOME_WIKI: 'kowiki',
 	// Statistics page of WikiVault on the home wiki (loaded by gadget.js), opened in a new browser tab
 	STATS_PAGE: '특수:빈문서/WikiVault/Statistics',
-	// speedy: how a speedy deletion is requested on that wiki (69-delete.js, design §7.2).
+	// Wikis that can be opened (explorer, search, terminal spaces, tabs). Every entry:
+	//   host, lang (interwiki prefix and editor language), label.
+	// speedy (optional): how a speedy deletion is requested on that wiki (69-delete.js, design §7.2).
+	//   Wikis without it offer only direct deletion (to users with the delete right).
 	//   tracking: template every request transcludes (prop=templates: already requested?)
 	//   tag(code, detail) / custom(text, detail): wikitext put at the very top of the page
 	//   summary(label): edit summary of the tagging edit
@@ -70,6 +73,7 @@ WV.CONST = {
 	WIKIS: {
 		kowiki: {
 			host: 'ko.wikipedia.org',
+			lang: 'ko',
 			label: '한국어 위키백과',
 			speedy: {
 				tracking: '틀:삭제 신청',
@@ -82,6 +86,7 @@ WV.CONST = {
 		},
 		enwiki: {
 			host: 'en.wikipedia.org',
+			lang: 'en',
 			label: '영어 위키백과',
 			speedy: {
 				tracking: 'Template:Db-meta',
@@ -90,7 +95,13 @@ WV.CONST = {
 				summary: (label) => 'Requesting speedy deletion: ' + label,
 				notify: true
 			}
-		}
+		},
+		// Other language editions: read, edit, move, delete, protect with the user's own
+		// rights there. Translation stays enwiki only (55-wiki-page.js).
+		...Object.fromEntries([
+			['ja', '일본어'], ['zh', '중국어'], ['de', '독일어'], ['fr', '프랑스어'], ['es', '스페인어'],
+			['ru', '러시아어'], ['it', '이탈리아어'], ['pt', '포르투갈어'], ['vi', '베트남어']
+		].map(([lang, name]) => [lang + 'wiki', { host: lang + '.wikipedia.org', lang, label: name + ' 위키백과' }]))
 	},
 	STORAGE_KEYS: {
 		WORD_WRAP: 'wikivault2_word_wrap',

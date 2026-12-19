@@ -15,7 +15,7 @@ WV.termCommands = {
 	HELP: [
 		['help', '이 도움말'],
 		['pwd', '지금 위치'],
-		['space [이름]', '스페이스 바꾸기: ' + '(kowiki, enwiki, local, cloud)'],
+		['space [이름]', '스페이스 바꾸기: (' + Object.keys(WV.CONST.WIKIS).concat(['local', 'cloud']).join(', ') + ')'],
 		['cd [폴더]', '폴더 이동 (..: 위로, 인자 없음: 맨 위)'],
 		['ls [폴더]', '폴더 내용 (위키는 200개씩 나눠서 보여 줍니다)'],
 		['cat 문서.wiki', '문서 내용 보기'],

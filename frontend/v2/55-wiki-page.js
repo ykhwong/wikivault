@@ -282,7 +282,7 @@ WV.WikiPageView = class {
 		this.editorPromise = this.editorPromise || WV.SourceEditor.create(this.editorHost, {
 			text: this.baseText,
 			readOnly: !this.canEdit(),
-			lang: this.wiki.replace(/wiki$/, ''),
+			lang: WV.CONST.WIKIS[this.wiki].lang,
 			plain: this.doc.contentModel !== 'wikitext',
 			onChange: (text) => this.onEditorChange(text)
 		});

@@ -9,7 +9,8 @@
 //                   {{풀기:삭제 신청|G7}}, enwiki {{db-g7}} and a notice to the page's
 //                   creator. Reasons: the criteria of the same presets, or typed. Not
 //                   offered when a request is already on the page (prop=templates).
-//                   Success: the tab is reloaded.
+//                   Success: the tab is reloaded. Only on wikis with a speedy setup
+//                   (kowiki, enwiki); elsewhere only 바로 삭제.
 // Protection: 69-protect.js.
 
 WV.deletion = {
@@ -32,9 +33,11 @@ WV.deletion = {
 			await WV.dialog.alert(wiki + '에 로그인하지 않았습니다. 삭제나 삭제 신청은 로그인한 뒤에 해 주세요.', { title: '삭제' });
 			return;
 		}
-		const canRequest = info.canEdit && !info.tagged;
+		const canRequest = info.canRequestSpeedy && info.canEdit && !info.tagged;
 		if (!info.canDelete && !canRequest) {
-			await WV.dialog.alert(info.tagged
+			await WV.dialog.alert(!info.canRequestSpeedy
+				? wiki + '에서는 빠른 삭제 요청을 지원하지 않습니다. 이 위키에서 삭제 권한이 있을 때만 삭제할 수 있습니다.'
+				: info.tagged
 				? '이미 빠른 삭제가 신청된 문서이고, ' + wiki + '에서 이 문서를 삭제할 권한이 없습니다.'
 				: wiki + '에서 이 문서를 삭제하거나 편집할 권한이 없습니다.', { title: '삭제' });
 			return;
@@ -54,10 +57,10 @@ WV.deletion = {
 	/** @returns {Promise<Object|null>} { mode: 'delete'|'request', reason, label, code, detail, deletetalk, notify } */
 	async dialog(view, info, reasons) {
 		const wiki = view.wiki;
-		const speedy = WV.CONST.WIKIS[wiki].speedy;
+		const speedy = WV.CONST.WIKIS[wiki].speedy || { notify: false };
 		const modes = [];
 		if (info.canDelete) modes.push({ data: 'delete', label: '바로 삭제' });
-		if (info.canEdit && !info.tagged) modes.push({ data: 'request', label: '빠른 삭제 요청 (문서 맨 위에 삭제 신청 틀을 붙입니다)' });
+		if (info.canRequestSpeedy && info.canEdit && !info.tagged) modes.push({ data: 'request', label: '빠른 삭제 요청 (문서 맨 위에 삭제 신청 틀을 붙입니다)' });
 		const modeInput = new OO.ui.RadioSelectInputWidget({ options: modes, value: modes[0].data });
 		const reasonInput = new OO.ui.ComboBoxInputWidget({ placeholder: '목록에서 고르거나 직접 입력', menu: { filterFromInput: true } });
 		reasonInput.getMenu().$element.css('z-index', 1);

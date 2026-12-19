@@ -17,7 +17,7 @@ WV.attribution = (srcUri, srcDoc, targetWiki, verb) => {
 	const p = WV.uri.parse(srcUri);
 	if (!p || p.scheme !== 'wiki') return null;
 	const title = (srcDoc && srcDoc.title) || p.title;
-	const link = p.wiki === targetWiki ? '[[:' + title + ']]' : '[[:' + p.wiki.replace(/wiki$/, '') + ':' + title + ']]';
+	const link = p.wiki === targetWiki ? '[[:' + title + ']]' : '[[:' + (WV.CONST.WIKIS[p.wiki] ? WV.CONST.WIKIS[p.wiki].lang : p.wiki.replace(/wiki$/, '')) + ':' + title + ']]';
 	const rev = srcDoc && srcDoc.revision ? ' (판 ' + srcDoc.revision.id + ')' : '';
 	return link + rev + verb;
 };
