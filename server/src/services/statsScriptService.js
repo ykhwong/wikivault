@@ -1,7 +1,7 @@
 const fs = require('fs').promises;
 const path = require('path');
 
-// The statistics page script is served as plain source (no build step, no deploy.dat):
+// The statistics page script is served as plain source (no build step), like core.js:
 // shared/auth.js followed by stats/stats.js, joined into one script. It is re-read
 // whenever either file changes, so editing the files on the server is enough to deploy.
 const FRONTEND_DIR = path.join(__dirname, '../../../frontend');
