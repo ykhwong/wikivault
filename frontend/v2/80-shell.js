@@ -1,4 +1,4 @@
-// Full-screen layout (design §1, §10): title bar (logo, menus, search, statistics, close),
+// Full-screen layout (design §1, §10): title bar (logo, menus, search, light/dark, statistics, close),
 // sidebar (explorer), editor group (tabs, bar under the tabs, tab panels), status bar.
 
 WV.app = {
@@ -17,6 +17,7 @@ WV.app = {
 			this.menubar.element,
 			WV.h('div', { class: 'wv2-titlebar-spacer' }),
 			WV.searchbox.create(),
+			this.themeButton(),
 			WV.h('a', {
 				class: 'wv2-titlebar-button',
 				href: WV.wikiUrl(C.HOME_WIKI, C.STATS_PAGE),
@@ -143,6 +144,20 @@ WV.app = {
 		});
 	},
 
+	/** Light/dark toggle of the title bar (WV.theme): a moon in light mode, a sun in dark mode */
+	themeButton() {
+		const button = WV.h('button', { type: 'button', class: 'wv2-titlebar-button', onclick: () => WV.theme.toggle() });
+		const update = (dark) => {
+			const label = dark ? '라이트 모드로 전환' : '다크 모드로 전환';
+			button.replaceChildren(WV.icon(dark ? 'sun' : 'moon'));
+			button.title = label;
+			button.setAttribute('aria-label', label);
+		};
+		update(WV.theme.isDark());
+		WV.theme.onChange(update);
+		return button;
+	},
+
 	// --- Open / close ---
 
 	open() {
@@ -234,6 +249,11 @@ WV.app = {
 						checked: () => WV.settings.explorerVisible
 					},
 					'-',
+					{
+						label: '다크 모드',
+						run: () => WV.theme.toggle(),
+						checked: () => WV.theme.isDark()
+					},
 					{
 						label: '자동 줄 바꿈',
 						run: () => { WV.settings.wordWrap = !WV.settings.wordWrap; },

@@ -164,6 +164,10 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-close:hover { background: #e81123; color: #fff; }
 .wv2-titlebar-button {
 	display: flex;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
 	align-items: center;
 	justify-content: center;
 	width: 36px;
@@ -172,6 +176,9 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	text-decoration: none;
 }
 .wv2-titlebar-button:hover { background: var(--wv2-hover-bg); color: inherit; text-decoration: none; }
+/* the statistics link: the title bar's color, not the link color (#wv2-root a:not(...)) */
+#wv2-root .wv2-titlebar a.wv2-titlebar-button,
+#wv2-root .wv2-titlebar a.wv2-titlebar-button:visited { color: inherit; }
 
 /* Menu bar */
 .wv2-menubar { display: flex; height: 100%; align-items: center; }

@@ -45,6 +45,8 @@ WV.ICONS = {
 	trash: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9M7 7v4.5M9 7v4.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	lock: '<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	chart: '<svg viewBox="0 0 16 16"><path d="M2.5 13.5h11M4 13.5V9M7 13.5V5M10 13.5V7.5M13 13.5V3" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
+	moon: '<svg viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 016.5 3a5.5 5.5 0 106.5 6.5z" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	sun: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	home: '<svg viewBox="0 0 16 16"><path d="M2.5 7.5L8 2.5l5.5 5M4 6.5v7h8v-7" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>'
 };
 
@@ -52,6 +54,72 @@ WV.icon = (name, className) => {
 	const span = WV.h('span', { class: 'wv2-icon' + (className ? ' ' + className : ''), 'aria-hidden': 'true' });
 	span.innerHTML = WV.ICONS[name] || '';
 	return span;
+};
+
+// Light / dark (design §1): v2 follows the wiki's own theme (Vector's skin-theme:
+// day / night / os on <html>; 30-styles.js). The full-screen UI hides the wiki's
+// appearance menu, so the title bar switches the theme the way that menu does:
+// logged-in users get the 'vector-theme' option saved (it lasts, on every device),
+// others mw.user.clientPrefs (a cookie of this browser). The class is switched at once
+// here and in the kowiki editor frames.
+WV.theme = {
+	CLASSES: ['skin-theme-clientpref-day', 'skin-theme-clientpref-night', 'skin-theme-clientpref-os'],
+	OPTION: 'vector-theme',
+	listeners: [],
+
+	isDark() {
+		const list = document.documentElement.classList;
+		return list.contains('skin-theme-clientpref-night') ||
+			(list.contains('skin-theme-clientpref-os') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+	},
+
+	/** Switches the class of one window (this page or a same-origin editor frame) */
+	applyTo(win, value) {
+		try {
+			const list = win.document.documentElement.classList;
+			this.CLASSES.forEach((c) => list.remove(c));
+			list.add('skin-theme-clientpref-' + value);
+		} catch (e) {
+			// a frame of another site or one being unloaded: nothing to do
+		}
+	},
+
+	/** Keeps the choice for the next visits, as the wiki's appearance menu does */
+	save(value) {
+		if (mw.user.isAnon()) {
+			try {
+				mw.user.clientPrefs.set('skin-theme', value);
+			} catch (e) {
+				console.warn('WikiVault v2: theme not kept', e);
+			}
+			return Promise.resolve();
+		}
+		mw.user.options.set(this.OPTION, value);
+		return Promise.resolve(new mw.Api().saveOption(this.OPTION, value)).catch((e) => {
+			console.warn('WikiVault v2: theme option not saved', e);
+			WV.notify('다크 모드 설정을 위키에 저장하지 못했습니다. 이번 화면에만 적용됩니다.');
+		});
+	},
+
+	set(dark) {
+		const value = dark ? 'night' : 'day';
+		this.applyTo(window, value);
+		document.querySelectorAll('iframe').forEach((frame) => {
+			if (frame.contentWindow) this.applyTo(frame.contentWindow, value);
+		});
+		this.listeners.forEach((fn) => fn(this.isDark()));
+		return this.save(value);
+	},
+
+	toggle() {
+		return this.set(!this.isDark());
+	},
+
+	onChange(fn) {
+		this.listeners.push(fn);
+		// 'os' follows the system: tell the button when that changes
+		window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => fn(this.isDark()));
+	}
 };
 
 // localStorage that never throws (it is shared with the wiki and may be full)
