@@ -780,6 +780,14 @@ const CONFIG = {
     SPOOL_MAX_LINES: 100000,
     RETRY_INTERVAL_MS: 60 * 1000
   },
+  CLOUD: {
+    // Where the v2 cloud space keeps files: 'mariadb' (ToolsDB, the default when DB_NAME
+    // is set), 'memory' (local testing only: lost on restart) or 'off'
+    STORE: process.env.CLOUD_STORE || (process.env.DB_NAME ? 'mariadb' : 'off'),
+    MAX_FILE_BYTES: parseInt(process.env.CLOUD_MAX_FILE_BYTES, 10) || 2 * 1024 * 1024,     // kowiki's page size limit
+    MAX_TOTAL_BYTES: parseInt(process.env.CLOUD_MAX_TOTAL_BYTES, 10) || 50 * 1024 * 1024,  // per user
+    MAX_ENTRIES: parseInt(process.env.CLOUD_MAX_ENTRIES, 10) || 5000                       // files and folders per user
+  },
   STATS: {
     // Comma-separated wiki user names that are always statistics admins (e.g. "Ted,Other user").
     // They cannot be changed or removed through the admin UI, so access is never locked out.

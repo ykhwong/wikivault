@@ -1,0 +1,232 @@
+// Translation (design §9), after v1's translation (core.js §08): an English Wikipedia
+// page, with or without a Korean counterpart, is translated by the WikiVault server
+// (POST /api/translate, the AI; needs the WikiVault login) into a new untitled tab
+// (58-untitled.js). Saving that tab asks where to put it; on a wiki the edit summary
+// starts with the source page and revision.
+//
+// The server streams the model's answer (server-sent events of JSON chunks); the
+// "text" fields are the translation. When it ends, the text is cleaned up as in v1,
+// the Korean names of the page's categories are added, and the review template
+// {{WikiVault 번역 검토 필요}} is appended (not on templates).
+
+WV.translate = {
+	/** Starts translating the page shown by a wiki page tab (enwiki) */
+	async start(view) {
+		const doc = view.doc;
+		if (!doc || !doc.exists) {
+			await WV.dialog.alert('번역할 문서를 아직 불러오지 못했거나, 없는 문서입니다.', { title: '번역' });
+			return;
+		}
+		if (!await this.ensureLogin()) return;
+		let koTitle = null;
+		try {
+			koTitle = await this.koreanTitle(view.wiki, doc.title);
+		} catch (e) {
+			koTitle = null;
+		}
+		const options = await this.optionsDialog(doc.title, koTitle);
+		if (!options) return;
+		const source = { wiki: view.wiki, title: doc.title, revid: doc.revision ? doc.revision.id : null };
+		await WV.untitled.open({
+			meta: {
+				label: '번역: ' + doc.title,
+				name: options.koTitle || koTitle || doc.title,
+				source,
+				translation: { state: 'running' }
+			},
+			job: (tab) => this.run(tab, doc, options)
+		});
+	},
+
+	async ensureLogin() {
+		if (await WV.auth.whenVerified()) return true;
+		if (!mw.config.get('wgUserName')) {
+			await WV.dialog.alert('번역을 쓰려면 먼저 위키백과에 로그인해야 합니다.', { title: '번역' });
+			return false;
+		}
+		const ok = await WV.dialog.confirm('번역은 WikiVault 서버의 AI를 씁니다. 위키백과 계정으로 WikiVault에 로그인할까요?', {
+			title: '번역', okLabel: '로그인'
+		});
+		if (!ok) return false;
+		try {
+			await WV.auth.login();
+		} catch (e) {
+			await WV.dialog.alert('로그인하지 못했습니다: ' + ((e && e.message) || e), { title: '번역' });
+			return false;
+		}
+		return WV.auth.hasSession();
+	},
+
+	/** Title of the Korean counterpart (interlanguage link), or null */
+	async koreanTitle(wiki, title) {
+		const res = await WV.wiki.call(WV.wiki.api(wiki).get({
+			action: 'query', titles: title, prop: 'langlinks', lllang: 'ko', formatversion: 2
+		}));
+		const page = (res.query.pages || [])[0] || {};
+		return page.langlinks && page.langlinks[0] ? page.langlinks[0].title : null;
+	},
+
+	/** @returns {Promise<{koTitle: string, request: string}|null>} */
+	async optionsDialog(title, koTitle) {
+		const koInput = new OO.ui.TextInputWidget({ value: koTitle || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
+		const requestInput = new OO.ui.MultilineTextInputWidget({ rows: 3, placeholder: '선택: 번역할 때 추가로 요청할 사항' });
+		const $content = $('<div>').addClass('wv2-save-dialog').append(
+			$('<p>').text('영어 위키백과 "' + title + '" 문서를 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'),
+			koTitle ? $('<p>').addClass('wv2-dialog-help').text('한국어판 문서가 있습니다: ' + koTitle) : null,
+			new OO.ui.FieldLayout(koInput, { label: '한국어 제목', align: 'top' }).$element,
+			new OO.ui.FieldLayout(requestInput, { label: '추가 요청', align: 'top' }).$element,
+			$('<p>').addClass('wv2-dialog-help').text('⚡ 번역 결과는 반드시 직접 확인해 주세요. 하루 사용량 제한이 있습니다.')
+		);
+		const win = WV.dialog.manager.openWindow(WV.dialog.messageDialog, {
+			title: '번역',
+			message: $content,
+			size: 'medium',
+			actions: [
+				{ action: 'cancel', label: '취소', flags: 'safe' },
+				{ action: 'accept', label: '번역 시작', flags: ['primary', 'progressive'] }
+			]
+		});
+		const data = await Promise.resolve(win.closed);
+		if (!data || data.action !== 'accept') return null;
+		return { koTitle: koInput.getValue().trim(), request: requestInput.getValue().trim() };
+	},
+
+	/** Streams the translation into an untitled tab */
+	async run(view, doc, options) {
+		const controller = new AbortController();
+		let stopped = false;
+		view.onDispose = () => controller.abort();
+		view.beginStream('"' + doc.title + '" 번역 중… (서버가 답을 보내는 대로 채워집니다)', () => {
+			stopped = true;
+			controller.abort();
+		});
+		const payload = {
+			prompt: doc.text,
+			username: mw.config.get('wgUserName'),
+			title: doc.title,
+			thinking: false,
+			thinking_amount: 0,
+			temperature: 'auto',
+			supplement: { enabled: false }
+		};
+		if (options.koTitle) payload.korean_title = options.koTitle;
+		if (options.request) payload.translation_request = options.request;
+
+		const categories = this.koreanCategories(doc.text).catch(() => []);
+		const finish = async (state, message) => {
+			view.meta.translation = { state };
+			let text = view.text;
+			if (state === 'done') {
+				text = this.cleanup(text);
+				if (!/^(틀|template):/i.test(doc.title)) {
+					text = this.appendCategories(text, await categories);
+					text += '\n{{WikiVault 번역 검토 필요|번역된 원문=:en:' + doc.title + '}}\n';
+				}
+			}
+			await view.endStream(text, message);
+		};
+
+		let res;
+		try {
+			res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.TRANSLATE, {
+				method: 'POST',
+				headers: WV.auth.headers({ 'Content-Type': 'application/json' }),
+				body: JSON.stringify(payload),
+				signal: controller.signal
+			});
+		} catch (e) {
+			await finish('failed', stopped ? '번역을 중지했습니다.' : 'WikiVault 서버에 연결하지 못했습니다.');
+			return;
+		}
+		if (!res.ok) {
+			let info = '';
+			try {
+				info = (await res.json()).error || '';
+			} catch (e) {
+				info = '';
+			}
+			if (res.status === 401) WV.auth.handleUnauthorized();
+			const reason = res.status === 401 ? 'WikiVault 로그인이 필요하거나 만료되었습니다.'
+				: res.status === 429 ? '요청이 너무 많습니다. 진행 중인 번역이 끝난 뒤 다시 해 주세요.'
+					: '서버 오류 (' + res.status + ')';
+			await finish('failed', '번역하지 못했습니다: ' + reason + (info ? ' — ' + info : ''));
+			return;
+		}
+
+		const reader = res.body.getReader();
+		const decoder = new TextDecoder();
+		const textRe = /"text"\s*:\s*"((?:\\.|[^"\\])*)"/g;
+		let buffer = '';
+		let raw = '';
+		try {
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				const chunk = decoder.decode(value, { stream: true });
+				raw += chunk;
+				buffer += chunk;
+				textRe.lastIndex = 0;
+				let consumed = 0;
+				let m;
+				while ((m = textRe.exec(buffer)) !== null) {
+					try {
+						view.appendStream(JSON.parse('"' + m[1] + '"'));
+					} catch (e) {
+						console.warn('WikiVault v2: unreadable translation chunk', e);
+					}
+					consumed = textRe.lastIndex;
+				}
+				if (consumed) buffer = buffer.slice(consumed);
+			}
+		} catch (e) {
+			await finish('stopped', stopped ? '번역을 중지했습니다. 받은 부분까지 남겨 두었습니다.' : '번역이 중간에 끊겼습니다. 받은 부분까지 남겨 두었습니다.');
+			return;
+		}
+		if (/event: error/.test(raw)) {
+			await finish('stopped', '서버에서 번역이 중간에 실패했습니다. 받은 부분까지 남겨 두었습니다.');
+		} else if (!/event: end/.test(raw)) {
+			await finish('stopped', '번역이 끝나지 않고 끊겼습니다. 받은 부분까지 남겨 두었습니다.');
+		} else {
+			await finish('done', '번역을 마쳤습니다. 내용을 확인한 뒤 저장해 주세요. 저장할 때 원본 문서와 판이 편집 요약에 들어갑니다.');
+			WV.notify('"' + doc.title + '" 번역을 마쳤습니다.');
+		}
+	},
+
+	// v1's cleanupTranslation: leftovers of the prompt, redundant links, and templates
+	// that do not fit a new Korean page
+	cleanup(text) {
+		let out = text;
+		['</Content>', '</Content 1>', '</Content 2>', '</content>', '</content 1>', '</content 2>'].forEach((word) => {
+			out = out.split(word).join('');
+		});
+		out = out.replace(/\[\[([^|[\]]+)\|\1\]\]/ig, '[[$1]]');
+		out = out.replace(/\{\{\s*웨이백 머신\s*\|/mg, '{{웹아카이브|')
+			.replace(/(및|그리고)\/또는/mg, '및')
+			.replace(/\{\{(DEFAULTSORT|기본정렬)\s*:\s*[^{}]*\}\}/img, '');
+		out = out.replace(/(\|\s*)(archiveurl|archive-url)(\s*=\s*https:\/\/archive\.today\/[^}|]+)/img, '<!--$1$2$3-->');
+		out = out.replace(/\{\{\s*([^|}]+?)\s+(출처|필요|문단)\|date=\s*([^}|]+?)(?:\|\s*[^}]*)*\s*\}\}/img, '');
+		out = out.replace(/\{\{\s*(출처|어조|문서 등재 기준|1차 자료)\|date=\s*([^}|]+?)(?:\|\s*[^}]*)*\s*\}\}/img, '');
+		return out;
+	},
+
+	/** Korean names of the English page's categories (their interlanguage links) */
+	async koreanCategories(text) {
+		const names = [...String(text).matchAll(/\[\[Category\s*:\s*([^|\]]+)/gi)].map((m) => 'Category:' + m[1].trim());
+		if (!names.length) return [];
+		const result = [];
+		for (let i = 0; i < names.length; i += 50) {
+			const res = await WV.wiki.call(WV.wiki.api('enwiki').get({
+				action: 'query', titles: names.slice(i, i + 50).join('|'), prop: 'langlinks', lllang: 'ko', redirects: 1, formatversion: 2
+			}));
+			(res.query.pages || []).forEach((p) => {
+				if (p.langlinks && p.langlinks[0]) result.push(p.langlinks[0].title);
+			});
+		}
+		return result;
+	},
+
+	appendCategories(text, categories) {
+		const fresh = categories.filter((c) => !text.includes('[[' + c + ']]'));
+		return fresh.length ? text + '\n' + fresh.map((c) => '[[' + c + ']]').join('\n') : text;
+	}
+};

@@ -1,0 +1,609 @@
+// Tab of a wiki page (wiki://kowiki/컴퓨터), design §7.2.
+//
+// Modes (buttons on the bar under the tabs):
+//   read     rendered HTML (action=parse)
+//   source   wikitext. kowiki: the 2017 wikitext editor in an iframe (54-frame-editor.js);
+//            other wikis, non-wikitext pages and pages the user cannot edit:
+//            CodeMirror (53-source-editor.js) + preview, saved through mw.Api/ForeignApi
+//   visual   kowiki only: the visual editor in an iframe
+//
+// What the user may do comes from the target wiki (intestactions, 26-spaces.js read()):
+// without edit rights the source editor is read-only (copying still works).
+// Protected pages show a lock and the protection level on the tab.
+//
+// The CodeMirror editor keeps a draft in IndexedDB (23-drafts.js) while it has
+// unsaved changes; reopening the page restores it, and saving it still checks for
+// edits made since the draft's base revision (edit conflict).
+
+WV.PROTECTION_LABELS = {
+	autoconfirmed: '준보호',
+	extendedconfirmed: '확장 준보호',
+	templateeditor: '틀 편집자 보호',
+	sysop: '보호'
+};
+
+WV.WikiPageView = class {
+	constructor(uri, parsed, ctx) {
+		this.uri = uri;
+		this.ctx = ctx;
+		this.wiki = parsed.wiki;
+		this.pageTitle = parsed.title;
+		this.title = WV.uri.label(uri);
+		this.space = WV.spaces.wiki(this.wiki);
+		this.doc = null;        // Document of the revision being edited (26-spaces.js)
+		this.base = null;       // what conflicts are checked against (doc, or a restored draft's base)
+		this.baseText = '';     // text of base: the editor is dirty when it differs
+		this.mode = null;
+		this.started = false;
+		this.useFrame = false;
+		this.editor = null;     // WV.SourceEditor
+		this.frame = null;      // WV.FrameEditor
+		this.dirty = false;
+		this.readStale = true;
+		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
+	}
+
+	// --- Building ---
+
+	render(panel, toolbar) {
+		this.panel = panel;
+		this.lockEl = WV.h('span', { class: 'wv2-tab-lock', hidden: true });
+		this.modeButtons = {
+			read: this.modeButton('read', '읽기'),
+			source: this.modeButton('source', '원본 편집'),
+			visual: this.modeButton('visual', '시각 편집')
+		};
+		this.modeButtons.visual.hidden = !WV.wiki.isHome(this.wiki);
+		this.previewButton = WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action',
+			title: '원본 옆에 미리 보기 표시',
+			hidden: true,
+			onclick: () => this.togglePreview()
+		}, '미리 보기');
+		this.saveButton = WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action wv2-tab-action-primary',
+			title: '저장 (Ctrl+S)',
+			hidden: true,
+			onclick: () => this.save()
+		}, '저장');
+		// Translation (design §7.2, §9): English Wikipedia pages only
+		this.translateButton = this.wiki === 'enwiki' ? WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action',
+			title: '한국어로 번역해 새 탭(제목 없음)에 넣기',
+			disabled: true,
+			onclick: () => WV.translate.start(this)
+		}, '번역') : '';
+		// Delete dialog (design §7.2, 69-delete.js); shown once the page is known to exist
+		this.deleteButton = WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action',
+			title: '삭제 / 빠른 삭제 요청',
+			'aria-label': '삭제',
+			hidden: true,
+			onclick: () => WV.deletion.open(this)
+		}, WV.icon('trash'));
+		// Protect dialog (69-protect.js); shown only to users who may protect the page
+		this.protectButton = WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action',
+			title: '보호 설정',
+			'aria-label': '보호',
+			hidden: true,
+			onclick: () => WV.protection.open(this)
+		}, WV.icon('lock'));
+		toolbar.append(
+			this.lockEl,
+			WV.h('div', { class: 'wv2-tab-modes', role: 'group', 'aria-label': '보기 방식' },
+				this.modeButtons.read, this.modeButtons.source, this.modeButtons.visual),
+			this.previewButton,
+			this.saveButton,
+			this.translateButton,
+			WV.h('a', {
+				class: 'wv2-tab-action',
+				href: WV.wikiUrl(this.wiki, this.pageTitle, { action: 'history' }),
+				target: '_blank',
+				rel: 'noopener',
+				title: '문서 역사'
+			}, '역사'),
+			WV.h('a', {
+				class: 'wv2-tab-action',
+				href: WV.wikiUrl(this.wiki, this.pageTitle),
+				target: '_blank',
+				rel: 'noopener',
+				title: '위키백과에서 열기'
+			}, WV.icon('page'), '위키백과에서 열기'),
+			this.protectButton,
+			this.deleteButton
+		);
+
+		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
+		this.readEl = WV.h('div', { class: 'wv2-wiki-page wv2-page-surface', hidden: true });
+		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
+		this.frameEl = WV.h('div', { class: 'wv2-frame-host wv2-page-surface', hidden: true });
+		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' },
+			WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
+		panel.classList.add('wv2-page-panel');
+		panel.append(this.banner, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
+		this.updateModeButtons();
+	}
+
+	modeButton(mode, label) {
+		return WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action wv2-tab-mode',
+			'aria-pressed': 'false',
+			disabled: true,
+			onclick: () => this.setMode(mode)
+		}, label);
+	}
+
+	// Loads on first activation, so tabs restored in the background cost nothing
+	onActivate() {
+		if (!this.started) {
+			this.started = true;
+			this.load();
+		} else if (this.mode === 'source' && this.editor) {
+			this.editor.focus();
+		}
+	}
+
+	async load() {
+		let doc;
+		try {
+			doc = await this.space.read(this.uri);
+		} catch (e) {
+			console.warn('WikiVault v2: failed to read', this.uri, e);
+			this.statusEl.firstChild.textContent = '문서를 불러오지 못했습니다. (' + String((e && e.message) || e) + ')';
+			return;
+		}
+		this.setDoc(doc);
+		this.base = doc;
+		this.baseText = doc.text;
+
+		const draft = this.canEdit() ? await WV.drafts.get(this.uri) : null;
+		const hasDraft = !!(draft && draft.text !== doc.text);
+		// kowiki wikitext pages use kowiki's own editors, unless a draft of the
+		// CodeMirror editor is waiting (it is restored there, not lost)
+		this.useFrame = WV.wiki.isHome(this.wiki) && this.canEdit() && doc.contentModel === 'wikitext' && !hasDraft;
+		this.statusEl.hidden = true;
+
+		if (hasDraft) {
+			this.base = Object.assign({}, doc, {
+				revision: draft.baseTimestamp ? { id: draft.baseRevId, timestamp: draft.baseTimestamp } : null,
+				startTimestamp: draft.startTimestamp,
+				exists: draft.baseExists
+			});
+			this.baseText = draft.baseText !== undefined ? draft.baseText : doc.text;
+			await this.setMode('source');
+			this.editor.setValue(draft.text);
+			this.onEditorChange(draft.text, { skipDraft: true });
+			this.showDraftBanner(draft);
+		} else {
+			await this.setMode(this.canEdit() ? 'source' : 'read');
+		}
+	}
+
+	setDoc(doc) {
+		this.doc = doc;
+		const edit = (doc.protection || []).find((p) => p.type === 'edit');
+		const level = edit ? (WV.PROTECTION_LABELS[edit.level] || edit.level) : null;
+		const tips = [WV.uri.label(this.uri)];
+		if (!doc.exists) tips.push('아직 없는 문서');
+		if (edit) tips.push('편집 보호: ' + level + (edit.expiry && edit.expiry !== 'infinity' ? ' (' + edit.expiry + '까지)' : ''));
+		if (!this.canEdit()) tips.push('편집 권한이 없어 읽기 전용입니다');
+		this.ctx.setBadge(level || (!this.canEdit() ? '읽기 전용' : null));
+		this.tooltip = tips.join('\n');
+		this.lockEl.hidden = !level && this.canEdit();
+		this.lockEl.textContent = '🔒 ' + (level || '읽기 전용');
+		this.lockEl.title = tips.slice(1).join('\n');
+		this.deleteButton.hidden = !doc.exists;
+		this.protectButton.hidden = !(doc.actions && doc.actions.protect);
+		if (this.translateButton) {
+			this.translateButton.disabled = !doc.exists || doc.contentModel !== 'wikitext';
+			this.translateButton.title = doc.exists ? '한국어로 번역해 새 탭(제목 없음)에 넣기' : '없는 문서는 번역할 수 없습니다';
+		}
+		this.ctx.refresh();
+	}
+
+	canEdit() {
+		return !!(this.doc && this.doc.actions && this.doc.actions.edit);
+	}
+
+	// --- Modes ---
+
+	async setMode(mode) {
+		if (!this.doc) return;
+		if (mode === 'visual' && !this.useFrame) return;
+		this.mode = mode;
+		this.readEl.hidden = mode !== 'read';
+		this.sourceEl.hidden = !(mode === 'source' && !this.useFrame);
+		this.frameEl.hidden = !(mode !== 'read' && this.useFrame);
+		if (mode === 'read') {
+			if (this.readStale) {
+				this.readStale = false;
+				if (this.doc.exists) WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title);
+				else this.readEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
+			}
+		} else if (this.useFrame) {
+			if (!this.frame) {
+				this.frame = new WV.FrameEditor(this.frameEl, {
+					title: this.doc.title,
+					onDirty: () => this.updateDirty(),
+					onSaved: () => this.onFrameSaved(),
+					onClosed: () => this.onFrameClosed(),
+					onMode: (frameMode) => {
+						// switched with the editor's own button
+						if (this.mode !== 'read' && this.mode !== frameMode) {
+							this.mode = frameMode;
+							this.updateModeButtons();
+						}
+					}
+				});
+			}
+			this.frame.open(mode);
+		} else {
+			await this.ensureEditor();
+			this.editor.focus();
+		}
+		this.updateModeButtons();
+	}
+
+	updateModeButtons() {
+		Object.keys(this.modeButtons).forEach((mode) => {
+			const button = this.modeButtons[mode];
+			const selected = this.mode === mode;
+			button.classList.toggle('wv2-selected', selected);
+			button.setAttribute('aria-pressed', String(selected));
+			button.disabled = !this.doc;
+		});
+		this.modeButtons.source.textContent = this.canEdit() || !this.doc ? '원본 편집' : '원본 보기';
+		if (this.doc && !this.useFrame) {
+			this.modeButtons.visual.disabled = true;
+			this.modeButtons.visual.title = !this.canEdit() ? '편집 권한이 없습니다'
+				: this.doc.contentModel !== 'wikitext' ? '위키텍스트 문서가 아니어서 시각 편집기를 쓸 수 없습니다'
+					: '이 탭은 임시 저장본을 이어서 쓰도록 원본 편집기로 열었습니다. 저장하거나 버린 뒤 탭을 다시 열면 시각 편집기를 쓸 수 있습니다.';
+		}
+		const ownEditor = this.mode === 'source' && !this.useFrame;
+		this.previewButton.hidden = !ownEditor || this.doc.contentModel !== 'wikitext';
+		this.previewButton.classList.toggle('wv2-selected', this.previewVisible);
+		this.saveButton.hidden = !(this.canEdit() && this.mode !== 'read');
+	}
+
+	// --- CodeMirror editor and preview ---
+
+	async ensureEditor() {
+		if (this.editor) return;
+		this.editorHost = WV.h('div', { class: 'wv2-source-pane' });
+		this.previewEl = WV.h('div', { class: 'wv2-source-preview wv2-wiki-page', hidden: !this.previewVisible });
+		this.sourceEl.append(this.editorHost, this.previewEl);
+		this.editorPromise = this.editorPromise || WV.SourceEditor.create(this.editorHost, {
+			text: this.baseText,
+			readOnly: !this.canEdit(),
+			lang: this.wiki.replace(/wiki$/, ''),
+			plain: this.doc.contentModel !== 'wikitext',
+			onChange: (text) => this.onEditorChange(text)
+		});
+		this.editor = await this.editorPromise;
+		if (this.previewVisible) this.refreshPreview();
+	}
+
+	onEditorChange(text, options = {}) {
+		this.updateDirty();
+		if (!options.skipDraft) this.scheduleDraft();
+		if (this.previewVisible) {
+			clearTimeout(this.previewTimer);
+			this.previewTimer = setTimeout(() => this.refreshPreview(), 1500);
+		}
+	}
+
+	togglePreview() {
+		this.previewVisible = !this.previewVisible;
+		WV.storage.set(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, this.previewVisible);
+		if (this.previewEl) this.previewEl.hidden = !this.previewVisible;
+		if (this.previewVisible) this.refreshPreview();
+		this.updateModeButtons();
+	}
+
+	async refreshPreview() {
+		if (!this.editor || !this.previewEl) return;
+		const token = (this.previewToken || 0) + 1;
+		this.previewToken = token;
+		if (!this.previewEl.firstChild) this.previewEl.append(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만드는 중…'));
+		try {
+			const result = await this.space.preview(this.uri, this.editor.getValue());
+			if (token !== this.previewToken) return;
+			WV.wikiHtml.show(this.previewEl, this.wiki, result);
+		} catch (e) {
+			if (token !== this.previewToken) return;
+			this.previewEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만들지 못했습니다. (' + e.message + ')'));
+		}
+	}
+
+	// --- Dirty state and drafts ---
+
+	updateDirty() {
+		const editorDirty = !!(this.editor && this.editor.getValue() !== this.baseText);
+		const frameDirty = !!(this.frame && this.frame.modified);
+		this.dirty = editorDirty || frameDirty;
+		this.ctx.setDirty(this.dirty);
+	}
+
+	scheduleDraft() {
+		clearTimeout(this.draftTimer);
+		this.draftTimer = setTimeout(() => this.writeDraft(), 800);
+	}
+
+	writeDraft() {
+		clearTimeout(this.draftTimer);
+		if (!this.editor || !this.canEdit()) return Promise.resolve();
+		const text = this.editor.getValue();
+		if (text === this.baseText) return WV.drafts.remove(this.uri);
+		return WV.drafts.put({
+			uri: this.uri,
+			text,
+			baseText: this.baseText,
+			baseRevId: this.base.revision ? this.base.revision.id : null,
+			baseTimestamp: this.base.revision ? this.base.revision.timestamp : null,
+			startTimestamp: this.base.startTimestamp,
+			baseExists: this.base.exists
+		});
+	}
+
+	showDraftBanner(draft) {
+		const when = new Date(draft.savedAt).toLocaleString('ko-KR');
+		const changed = this.doc.revision && draft.baseRevId !== this.doc.revision.id;
+		this.banner.replaceChildren(
+			WV.h('span', null,
+				'저장하지 않은 임시 저장본(' + when + ')을 불러왔습니다.' +
+				(changed ? ' 그 뒤에 문서가 바뀌었으므로, 저장할 때 편집 충돌로 알려 드립니다.' : '')),
+			WV.h('button', { type: 'button', class: 'wv2-button', onclick: () => this.discardDraft() }, '임시 저장본 버리기'),
+			WV.h('button', { type: 'button', class: 'wv2-icon-button', title: '닫기', onclick: () => { this.banner.hidden = true; } }, WV.icon('close'))
+		);
+		this.banner.hidden = false;
+	}
+
+	async discardDraft() {
+		const ok = await WV.dialog.confirm('임시 저장본을 버리고 현재 판의 내용으로 되돌릴까요?', {
+			title: '임시 저장본 버리기', okLabel: '버리기', destructive: true
+		});
+		if (!ok) return;
+		this.banner.hidden = true;
+		await WV.drafts.remove(this.uri);
+		this.base = this.doc;
+		this.baseText = this.doc.text;
+		this.editor.setValue(this.doc.text);
+		this.updateDirty();
+		if (this.previewVisible) this.refreshPreview();
+	}
+
+	// --- Saving (design §7.2) ---
+
+	/** 파일 → 저장, Ctrl+S, the 저장 button */
+	async save() {
+		if (!this.doc || !this.canEdit()) return false;
+		if (this.useFrame) {
+			if (this.mode === 'read') await this.setMode((this.frame && this.frame.mode) || 'source');
+			if (!this.frame.showSaveDialog()) WV.notify('편집기를 아직 불러오는 중입니다.');
+			return false;
+		}
+		if (!this.editor) return false;
+		if (!this.dirty && this.doc.exists) {
+			WV.notify('저장할 변경 사항이 없습니다.');
+			return false;
+		}
+		const choice = await WV.dialog.saveDialog({ pages: [this.title], warning: this.saveWarning() });
+		if (!choice) return false;
+		return this.saveWith(choice);
+	}
+
+	/** Can 모두 저장 save this tab with one shared summary? (iframe editors save themselves) */
+	canBatchSave() {
+		return !!(this.dirty && this.editor && !this.useFrame && this.canEdit());
+	}
+
+	saveWarning() {
+		if (this.doc.user && this.doc.user.anon) {
+			return this.wiki + '에 로그인하지 않았습니다. 저장하면 편집자로 IP 주소가 공개됩니다.';
+		}
+		return null;
+	}
+
+	/**
+	 * Saves the editor's text with a summary. Edit conflicts ask whether to
+	 * overwrite; the editor keeps its text whatever happens.
+	 * @returns {Promise<boolean>} saved
+	 */
+	async saveWith(choice) {
+		const text = this.editor.getValue();
+		this.saveButton.disabled = true;
+		try {
+			let result;
+			try {
+				result = await this.space.write(this.uri, text, { summary: choice.summary, minor: choice.minor, base: this.base });
+			} catch (e) {
+				if (!(e instanceof WV.ApiError) || !['editconflict', 'pagedeleted', 'articleexists', 'missingtitle'].includes(e.code)) throw e;
+				const latest = await this.space.read(this.uri);
+				if (!await this.confirmOverwrite(e.code, latest)) return false;
+				// Save over the latest revision (still checked: a third edit in between is caught)
+				result = await this.space.write(this.uri, text, { summary: choice.summary, minor: choice.minor, base: latest });
+			}
+			await this.afterSave(text, result);
+			return true;
+		} catch (e) {
+			console.warn('WikiVault v2: save failed', this.uri, e);
+			await WV.dialog.alert(this.title + ' 문서를 저장하지 못했습니다: ' + ((e && e.message) || e) +
+				(e && e.code ? ' (' + e.code + ')' : ''), { title: '저장 실패' });
+			return false;
+		} finally {
+			this.saveButton.disabled = false;
+		}
+	}
+
+	async confirmOverwrite(code, latest) {
+		const messages = {
+			editconflict: '편집하는 동안 다른 사용자가 이 문서를 고쳤습니다' +
+				(latest.revision ? ' (최신 판 ' + new Date(latest.revision.timestamp).toLocaleString('ko-KR') + ')' : '') + '.',
+			pagedeleted: '편집하는 동안 이 문서가 삭제되었습니다.',
+			missingtitle: '편집하는 동안 이 문서가 삭제되었습니다.',
+			articleexists: '편집하는 동안 다른 사용자가 이 문서를 만들었습니다.'
+		};
+		const action = await WV.dialog.choose($('<div>').append(
+			$('<p>').text(messages[code]),
+			$('<p>').text('내 내용으로 저장하면 그 변경 사항을 덮어씁니다. 취소하면 내 내용은 편집기에 그대로 남습니다.'),
+			latest.exists ? $('<p>').append($('<a>', {
+				href: WV.wikiUrl(this.wiki, this.doc.title, { action: 'history' }), target: '_blank', rel: 'noopener'
+			}).text('문서 역사 보기')) : null
+		), {
+			title: '편집 충돌',
+			actions: [
+				{ action: 'cancel', label: '취소', flags: 'safe' },
+				{ action: 'overwrite', label: '내 내용으로 저장', flags: ['primary', 'destructive'] }
+			]
+		});
+		return action === 'overwrite';
+	}
+
+	async afterSave(text, result) {
+		await WV.drafts.remove(this.uri);
+		clearTimeout(this.draftTimer);
+		this.banner.hidden = true;
+		this.baseText = text;
+		this.readStale = true;
+		try {
+			const doc = await this.space.read(this.uri);
+			this.setDoc(doc);
+			this.base = doc;
+			// Pre-save transform (~~~~, subst:) changes the saved text: edit that from now on
+			// (only when that read is the new revision: a lagging replica must not revert the editor)
+			const isNew = doc.revision && result.revid && doc.revision.id === result.revid;
+			if (isNew && doc.text !== text && this.editor.getValue() === text) {
+				this.baseText = doc.text;
+				this.editor.setValue(doc.text);
+			}
+		} catch (e) {
+			// Saved, but not re-read: keep conflicts checked against the new revision
+			this.base = Object.assign({}, this.base, {
+				exists: true,
+				revision: { id: result.revid, timestamp: result.timestamp },
+				startTimestamp: result.timestamp
+			});
+		}
+		this.updateDirty();
+		WV.notify(result.nochange ? this.title + ': 바뀐 내용이 없어 새 판을 만들지 않았습니다.' : this.title + ' 문서를 저장했습니다.');
+	}
+
+	/**
+	 * Loads the page again from the wiki (after a speedy deletion tag was added).
+	 * Unsaved changes are never thrown away: then the tab is left as it is.
+	 */
+	refresh() {
+		if (this.dirty) {
+			WV.notify(this.title + ': 문서가 바뀌었지만 저장하지 않은 편집이 있어 새로 고치지 않았습니다.');
+			return;
+		}
+		if (this.editor) this.editor.destroy();
+		if (this.frame) this.frame.destroy();
+		this.editor = null;
+		this.editorPromise = null;
+		this.frame = null;
+		this.sourceEl.replaceChildren();
+		this.frameEl.replaceChildren();
+		this.readEl.replaceChildren();
+		this.readEl.hidden = this.sourceEl.hidden = this.frameEl.hidden = true;
+		this.doc = null;
+		this.mode = null;
+		this.readStale = true;
+		this.statusEl.hidden = false;
+		this.statusEl.firstChild.textContent = '불러오는 중…';
+		this.updateModeButtons();
+		this.load();
+	}
+
+	/** 파일 → 다른 이름으로 저장: the editor's text (or the current revision's) */
+	saveAsSource() {
+		return {
+			text: this.editor ? this.editor.getValue() : (this.doc ? this.doc.text : ''),
+			name: this.doc ? this.doc.title : this.pageTitle,
+			unsavedFrame: !!(this.frame && this.frame.modified),
+			attribution: (targetWiki) => WV.attribution(this.uri, this.doc, targetWiki, '에서 복사')
+		};
+	}
+
+	// kowiki iframe editor
+	onFrameSaved() {
+		this.justSaved = true;
+		this.readStale = true;
+		WV.notify(this.title + ' 문서를 저장했습니다.');
+		this.space.read(this.uri).then((doc) => this.setDoc(doc), () => {});
+	}
+
+	onFrameClosed() {
+		this.updateDirty();
+		if (this.justSaved) {
+			// Keep editing in the same editor, on the new revision
+			this.justSaved = false;
+			const mode = this.mode === 'read' ? 'source' : this.mode;
+			setTimeout(() => {
+				if (this.mode !== 'read' && this.frame) this.frame.open(mode);
+			}, 300);
+		} else if (this.mode !== 'read') {
+			this.setMode('read');
+		}
+	}
+
+	dispose() {
+		clearTimeout(this.draftTimer);
+		clearTimeout(this.previewTimer);
+		// The tab was closed: unsaved changes were given up (tabs.close asked first)
+		if (this.editor && this.canEdit()) WV.drafts.remove(this.uri);
+		if (this.editor) this.editor.destroy();
+		if (this.frame) this.frame.destroy();
+	}
+};
+
+WV.isSpecialTitle = (title) => /^(Special|특수|특수기능):/i.test(title);
+
+WV.wikiPageTabType = {
+	test: (parsed) => !!parsed && parsed.scheme === 'wiki' && WV.wiki.exists(parsed.wiki) && !WV.isSpecialTitle(parsed.title),
+	create: (uri, parsed, ctx) => new WV.WikiPageView(uri, parsed, ctx)
+};
+
+/**
+ * 모두 저장 (design §7.2): wiki pages are public, so they are saved only after one
+ * shared confirmation with the list of pages. Tabs in kowiki's own editor (iframe)
+ * save through that editor's dialog, so they are left out and named. Local and
+ * cloud files (needsSummary: false) are private: they are saved with the others,
+ * or at once when no wiki page is among them.
+ */
+WV.saveAll = async () => {
+	const dirty = WV.tabs.list.filter((t) => t.dirty);
+	const batch = dirty.filter((t) => t.view.canBatchSave && t.view.canBatchSave());
+	const left = dirty.filter((t) => !batch.includes(t));
+	const files = batch.filter((t) => t.view.needsSummary === false);
+	const pages = batch.filter((t) => !files.includes(t));
+	if (!batch.length) {
+		await WV.dialog.alert(left.length
+			? '위키 편집기(iframe) 탭은 각 탭에서 저장해 주세요: ' + left.map((t) => t.view.title).join(', ')
+			: '저장할 변경 사항이 없습니다.', { title: '모두 저장' });
+		return;
+	}
+	let choice = {};
+	if (pages.length) {
+		const warnings = [];
+		if (files.length) warnings.push('로컬·클라우드 파일 ' + files.length + '개도 함께 저장합니다.');
+		if (left.length) warnings.push('위키 편집기(iframe) 탭 ' + left.length + '개는 제외합니다. 각 탭에서 저장해 주세요.');
+		const anon = pages.find((t) => t.view.saveWarning());
+		if (anon) warnings.push(anon.view.saveWarning());
+		choice = await WV.dialog.saveDialog({ pages: pages.map((t) => t.view.title), warning: warnings.join(' ') || null });
+		if (!choice) return;
+	}
+	let saved = 0;
+	for (const tab of files.concat(pages)) {
+		if (WV.tabs.get(tab.id) && await tab.view.saveWith(choice)) saved++;
+	}
+	WV.notify(batch.length + '개 중 ' + saved + '개를 저장했습니다.' +
+		(!pages.length && left.length ? ' 위키 편집기(iframe) 탭 ' + left.length + '개는 각 탭에서 저장해 주세요.' : ''));
+};

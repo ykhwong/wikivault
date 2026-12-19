@@ -3,7 +3,7 @@
  *
  * Served by the server at /api/stats/app.js as shared/auth.js + this file, and run
  * by gadget.js as new Function('WIKIVAULT_MAIN_URI', code)(MAIN_URI).
- * Plain modern JS: no build step, no deploy.dat.
+ * Plain modern JS: no build step.
  *
  * Views: login -> (no access | error) -> app with tabs
  *   dashboard  KPIs, time series, heatmap, top users/titles (/api/stats/dashboard)

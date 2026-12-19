@@ -1,0 +1,127 @@
+// Source editor for wikitext (design §7.2): the wiki's own CodeMirror 6
+// (ext.CodeMirror + ext.CodeMirror.mode.mediawiki, as in the wiki's edit form),
+// or a plain textarea when that cannot be loaded.
+//
+//   const editor = await WV.SourceEditor.create(container, { text, readOnly, plain, lang, onChange })
+//   editor.getValue() / setValue(text) / focus() / setWrap(bool) / destroy()
+// onChange(text) is called on every edit made by the user (not by setValue).
+// Read-only editors can still be selected and copied (design: "복사는 가능하다").
+
+WV.SourceEditor = class {
+	static loadCodeMirror() {
+		if (!this.cmPromise) {
+			this.cmPromise = Promise.resolve(mw.loader.using(['ext.CodeMirror', 'ext.CodeMirror.mode.mediawiki']))
+				.then((req) => {
+					const CodeMirror = req('ext.CodeMirror');
+					const modeModule = req('ext.CodeMirror.mode.mediawiki');
+					const mediawiki = typeof modeModule === 'function' ? modeModule : modeModule.mediawiki;
+					if (typeof CodeMirror !== 'function' || typeof mediawiki !== 'function') throw new Error('Unexpected CodeMirror modules');
+					return { CodeMirror, mediawiki };
+				})
+				.catch((e) => {
+					console.warn('WikiVault v2: CodeMirror is unavailable, using a plain textarea', e);
+					return null;
+				});
+		}
+		return this.cmPromise;
+	}
+
+	static async create(container, options) {
+		const editor = new WV.SourceEditor(container, options);
+		await editor.init();
+		return editor;
+	}
+
+	constructor(container, options) {
+		this.container = container;
+		this.options = options;
+		this.settingValue = false;
+		this.cm = null;
+	}
+
+	async init() {
+		const o = this.options;
+		this.wrapper = WV.h('div', { class: 'wv2-source-editor' });
+		this.textarea = WV.h('textarea', {
+			class: 'wv2-source-textarea',
+			spellcheck: 'false',
+			lang: o.lang || null,
+			'aria-label': '원본 편집기'
+		});
+		this.textarea.value = o.text || '';
+		this.textarea.readOnly = !!o.readOnly;
+		this.wrapper.appendChild(this.textarea);
+		this.container.appendChild(this.wrapper);
+		this.setWrap(WV.settings.wordWrap);
+
+		// plain: not wikitext (JavaScript, CSS, JSON pages): no wikitext highlighting
+		const lib = o.plain ? null : await WV.SourceEditor.loadCodeMirror();
+		if (lib && this.wrapper.isConnected) {
+			try {
+				this.cm = new lib.CodeMirror(this.textarea, lib.mediawiki());
+				this.cm.initialize();
+				this.onCmInput = (update) => {
+					if (update.view === this.cm.view && update.docChanged && !this.settingValue) this.changed();
+				};
+				mw.hook('ext.CodeMirror.input').add(this.onCmInput);
+			} catch (e) {
+				console.warn('WikiVault v2: CodeMirror failed, using a plain textarea', e);
+				this.cm = null;
+			}
+		}
+		if (!this.cm) {
+			this.textarea.addEventListener('input', () => this.changed());
+		}
+		this.offSettings = WV.events.on('settings', (key, value) => {
+			if (key === 'wordWrap') this.setWrap(value);
+		});
+	}
+
+	changed() {
+		if (this.options.onChange) this.options.onChange(this.getValue());
+	}
+
+	getValue() {
+		return this.cm ? this.cm.view.state.doc.toString() : this.textarea.value;
+	}
+
+	setValue(text) {
+		this.settingValue = true;
+		try {
+			if (this.cm) {
+				const view = this.cm.view;
+				view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+			} else {
+				this.textarea.value = text;
+			}
+		} finally {
+			this.settingValue = false;
+		}
+	}
+
+	focus() {
+		if (this.cm) this.cm.view.focus();
+		else this.textarea.focus();
+	}
+
+	// Line wrapping follows 보기 → 자동 줄 바꿈. CodeMirror measures lines from the
+	// DOM, so a CSS switch plus a re-measure is enough.
+	setWrap(wrap) {
+		this.wrapper.classList.toggle('wv2-wrap', !!wrap);
+		this.wrapper.classList.toggle('wv2-nowrap', !wrap);
+		if (this.cm) this.cm.view.requestMeasure();
+	}
+
+	destroy() {
+		if (this.offSettings) this.offSettings();
+		if (this.onCmInput) mw.hook('ext.CodeMirror.input').remove(this.onCmInput);
+		if (this.cm) {
+			try {
+				this.cm.destroy();
+			} catch (e) {
+				console.warn('WikiVault v2: CodeMirror destroy failed', e);
+			}
+		}
+		this.wrapper.remove();
+	}
+};

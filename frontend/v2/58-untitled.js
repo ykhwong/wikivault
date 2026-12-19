@@ -1,0 +1,394 @@
+// Untitled tabs and "save as" (design §9, §10.2).
+//
+//   wv://untitled/3   text that has no place yet: 파일 → 새 페이지, or a translation
+//                     (59-translate.js). Its text lives in the drafts store (23-drafts.js)
+//                     under its URI, so a reload keeps it. Saving asks where to put it.
+//
+// WV.saveAs(text, options) asks for a place (kowiki sandbox subpage, draft namespace,
+// any kowiki title, the local or the cloud space), warns before overwriting, and saves.
+// Saving to a wiki asks for the edit summary; options.attribution(targetWiki) puts the
+// source in front of it (copies and translations: CC BY-SA attribution).
+
+/**
+ * Edit summary text naming a wiki source, e.g. '[[:en:Computer]] (판 123) 번역'.
+ * @returns {string|null} null when the source is no wiki page
+ */
+WV.attribution = (srcUri, srcDoc, targetWiki, verb) => {
+	const p = WV.uri.parse(srcUri);
+	if (!p || p.scheme !== 'wiki') return null;
+	const title = (srcDoc && srcDoc.title) || p.title;
+	const link = p.wiki === targetWiki ? '[[:' + title + ']]' : '[[:' + p.wiki.replace(/wiki$/, '') + ':' + title + ']]';
+	const rev = srcDoc && srcDoc.revision ? ' (판 ' + srcDoc.revision.id + ')' : '';
+	return link + rev + verb;
+};
+
+WV.untitled = {
+	jobs: {}, // uri -> function(view): work to start once the tab is shown (a translation)
+
+	/**
+	 * Opens a new untitled tab.
+	 * @param {Object} [options] text, meta: { label, name, source, translation }, job(view)
+	 */
+	async open(options = {}) {
+		const n = WV.storage.get(WV.CONST.STORAGE_KEYS.UNTITLED_NEXT, 1);
+		WV.storage.set(WV.CONST.STORAGE_KEYS.UNTITLED_NEXT, n + 1);
+		const uri = WV.uri.internal('untitled/' + n);
+		await WV.drafts.put({ uri, untitled: true, text: options.text || '', meta: options.meta || {} });
+		if (options.job) this.jobs[uri] = options.job;
+		return WV.tabs.open(uri);
+	}
+};
+
+WV.UntitledView = class {
+	constructor(uri, parsed, ctx) {
+		this.uri = uri;
+		this.ctx = ctx;
+		this.number = parsed.name.split('/')[1];
+		this.title = '제목 없음 ' + this.number;
+		this.breadcrumb = '제목 없음 (저장하면 위치를 고릅니다)';
+		this.text = '';
+		this.meta = {};
+		this.editor = null;
+		this.started = false;
+		this.streaming = false;
+		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
+	}
+
+	render(panel, toolbar) {
+		this.previewButton = WV.h('button', { type: 'button', class: 'wv2-tab-action', title: '원본 옆에 미리 보기 표시', onclick: () => this.togglePreview() }, '미리 보기');
+		this.saveButton = WV.h('button', { type: 'button', class: 'wv2-tab-action wv2-tab-action-primary', title: '저장 위치를 고르고 저장 (Ctrl+S)', onclick: () => this.save() }, '저장…');
+		toolbar.append(this.previewButton, this.saveButton);
+		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
+		this.streamEl = WV.h('pre', { class: 'wv2-untitled-stream wv2-page-surface', hidden: true });
+		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface' });
+		panel.classList.add('wv2-page-panel');
+		panel.append(this.banner, this.streamEl, this.sourceEl);
+	}
+
+	onActivate() {
+		if (!this.started) {
+			this.started = true;
+			this.load();
+		} else if (this.editor) {
+			this.editor.focus();
+		}
+	}
+
+	async load() {
+		const draft = await WV.drafts.get(this.uri);
+		this.text = (draft && draft.text) || '';
+		this.meta = (draft && draft.meta) || {};
+		this.applyMeta();
+		const job = WV.untitled.jobs[this.uri];
+		delete WV.untitled.jobs[this.uri];
+		if (job) {
+			job(this);
+			return;
+		}
+		const t = this.meta.translation;
+		if (t && t.state === 'running') {
+			// The page was reloaded during the translation: the stream is gone
+			t.state = 'stopped';
+			this.writeDraft();
+			this.showBanner('번역이 끝나기 전에 페이지를 다시 불러와 번역이 중단되었습니다. 받은 부분까지 남아 있습니다.');
+		}
+		await this.showEditor();
+	}
+
+	applyMeta() {
+		if (this.meta.label) this.title = this.meta.label;
+		this.tooltip = this.title + (this.meta.source ? '\n원본: [' + this.meta.source.wiki + '] ' + this.meta.source.title + ' (판 ' + this.meta.source.revid + ')' : '');
+		this.ctx.setTitle(this.title);
+		this.updateDirty();
+	}
+
+	showBanner(text, ...buttons) {
+		this.banner.replaceChildren(WV.h('span', null, text), ...buttons,
+			WV.h('button', { type: 'button', class: 'wv2-icon-button', title: '닫기', onclick: () => { this.banner.hidden = true; } }, WV.icon('close')));
+		this.banner.hidden = false;
+	}
+
+	async showEditor() {
+		this.streamEl.hidden = true;
+		this.sourceEl.hidden = false;
+		if (!this.editor) {
+			this.editorHost = WV.h('div', { class: 'wv2-source-pane' });
+			this.previewEl = WV.h('div', { class: 'wv2-source-preview wv2-wiki-page', hidden: !this.previewVisible });
+			this.sourceEl.append(this.editorHost, this.previewEl);
+			this.editor = await WV.SourceEditor.create(this.editorHost, {
+				text: this.text,
+				lang: 'ko',
+				onChange: (text) => {
+					this.text = text;
+					this.updateDirty();
+					clearTimeout(this.draftTimer);
+					this.draftTimer = setTimeout(() => this.writeDraft(), 800);
+					if (this.previewVisible) {
+						clearTimeout(this.previewTimer);
+						this.previewTimer = setTimeout(() => this.refreshPreview(), 1500);
+					}
+				}
+			});
+		} else {
+			this.editor.setValue(this.text);
+		}
+		if (this.previewVisible) this.refreshPreview();
+		this.updateDirty();
+		this.editor.focus();
+	}
+
+	// --- Streaming (translations) ---
+
+	beginStream(message, onStop) {
+		this.streaming = true;
+		this.text = '';
+		this.sourceEl.hidden = true;
+		this.streamEl.hidden = false;
+		this.streamEl.textContent = '';
+		this.showBanner(message, WV.h('button', { type: 'button', class: 'wv2-button', onclick: onStop }, '중지'));
+		this.saveButton.disabled = true;
+	}
+
+	appendStream(chunk) {
+		this.text += chunk;
+		this.streamEl.textContent = this.text;
+		this.streamEl.scrollTop = this.streamEl.scrollHeight;
+		clearTimeout(this.draftTimer);
+		this.draftTimer = setTimeout(() => this.writeDraft(), 1500);
+	}
+
+	async endStream(text, message) {
+		this.streaming = false;
+		this.text = text;
+		this.saveButton.disabled = false;
+		if (message) this.showBanner(message);
+		else this.banner.hidden = true;
+		await this.writeDraft();
+		await this.showEditor();
+	}
+
+	// --- Preview, dirty state, drafts ---
+
+	togglePreview() {
+		this.previewVisible = !this.previewVisible;
+		WV.storage.set(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, this.previewVisible);
+		if (this.previewEl) this.previewEl.hidden = !this.previewVisible;
+		this.previewButton.classList.toggle('wv2-selected', this.previewVisible);
+		if (this.previewVisible) this.refreshPreview();
+	}
+
+	async refreshPreview() {
+		if (!this.previewEl) return;
+		const token = (this.previewToken || 0) + 1;
+		this.previewToken = token;
+		const title = this.meta.name || '제목 없음';
+		try {
+			const result = await WV.spaces.wiki(WV.CONST.HOME_WIKI).preview(WV.uri.wiki(WV.CONST.HOME_WIKI, title), this.text);
+			if (token === this.previewToken) WV.wikiHtml.show(this.previewEl, WV.CONST.HOME_WIKI, result);
+		} catch (e) {
+			if (token === this.previewToken) this.previewEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만들지 못했습니다. (' + ((e && e.message) || e) + ')'));
+		}
+	}
+
+	updateDirty() {
+		this.ctx.setDirty(!!this.text);
+	}
+
+	writeDraft() {
+		clearTimeout(this.draftTimer);
+		return WV.drafts.put({ uri: this.uri, untitled: true, text: this.text, meta: this.meta });
+	}
+
+	// --- Saving ---
+
+	save() {
+		if (this.streaming) {
+			WV.notify('번역이 끝난 뒤에 저장할 수 있습니다.');
+			return Promise.resolve(false);
+		}
+		return this.saveAs();
+	}
+
+	saveAsSource() {
+		const source = this.meta.source;
+		return {
+			text: this.editor ? this.editor.getValue() : this.text,
+			name: this.meta.name || '',
+			attribution: source
+				? (targetWiki) => WV.attribution(WV.uri.wiki(source.wiki, source.title), { title: source.title, revision: { id: source.revid } }, targetWiki, ' 번역')
+				: null
+		};
+	}
+
+	async saveAs() {
+		const source = this.saveAsSource();
+		if (!source.text.trim()) {
+			WV.notify('저장할 내용이 없습니다.');
+			return false;
+		}
+		const uri = await WV.saveAs(source.text, source);
+		if (!uri) return false;
+		await WV.drafts.remove(this.uri);
+		this.text = '';
+		this.ctx.setDirty(false);
+		await WV.tabs.close(WV.tabs.list.find((t) => t.view === this).id);
+		WV.tabs.open(uri);
+		return true;
+	}
+
+	dispose() {
+		clearTimeout(this.draftTimer);
+		clearTimeout(this.previewTimer);
+		if (this.onDispose) this.onDispose();
+		WV.drafts.remove(this.uri); // tabs.close asked before giving the text up
+		if (this.editor) this.editor.destroy();
+	}
+};
+
+WV.untitledTabType = {
+	test: (parsed) => !!parsed && parsed.scheme === 'wv' && /^untitled\/\d+$/.test(parsed.name),
+	create: (uri, parsed, ctx) => new WV.UntitledView(uri, parsed, ctx)
+};
+
+// --- Save as ---
+
+WV.SAVE_PLACES = [
+	{ id: 'sandbox', label: '연습장 (내 사용자 문서 아래)', wiki: true },
+	{ id: 'draft', label: '초안 이름공간', wiki: true },
+	{ id: 'local', label: '로컬 스페이스 (내 컴퓨터의 연결한 폴더)' },
+	{ id: 'cloud', label: '클라우드 스페이스' },
+	{ id: 'wiki', label: '한국어 위키백과 (제목 직접 입력)', wiki: true }
+];
+
+/**
+ * URI a place and a name stand for.
+ * @returns {Promise<string>}
+ */
+WV.saveTarget = async (place, name) => {
+	const text = String(name || '').replace(/_/g, ' ').trim();
+	if (!text) throw new Error('이름을 입력해 주세요.');
+	const home = WV.CONST.HOME_WIKI;
+	if (place === 'sandbox') return WV.uri.wiki(home, '사용자:' + mw.config.get('wgUserName') + '/연습장/' + text);
+	if (place === 'draft') return WV.uri.wiki(home, '초안:' + text);
+	if (place === 'wiki') return WV.uri.wiki(home, text);
+	// Files: the path of the kowiki title (컴퓨터 -> /일반/컴퓨터.wiki)
+	const path = WV.titlePath.toPath(text, await WV.wiki.table(home)).path;
+	return WV.uri[place](path);
+};
+
+/**
+ * Asks where to save: a place and a name.
+ * @returns {Promise<string|null>} the target URI
+ */
+WV.dialog.saveAsDialog = async function (options = {}) {
+	const loggedIn = !!mw.config.get('wgUserName');
+	const places = WV.SAVE_PLACES.filter((p) => p.id !== 'sandbox' || loggedIn);
+	const placeInput = new OO.ui.RadioSelectInputWidget({
+		options: places.map((p) => ({ data: p.id, label: p.label })),
+		value: WV.storage.get(WV.CONST.STORAGE_KEYS.SAVE_PLACE, places[0].id)
+	});
+	if (!places.some((p) => p.id === placeInput.getValue())) placeInput.setValue(places[0].id);
+	const nameInput = new OO.ui.TextInputWidget({ value: options.name || '', placeholder: '문서 제목' });
+	const targetEl = $('<p>').addClass('wv2-dialog-help');
+	let current = null;
+	const update = async () => {
+		const token = {};
+		current = token;
+		try {
+			const uri = await WV.saveTarget(placeInput.getValue(), nameInput.getValue());
+			if (current === token) targetEl.text('저장 위치: ' + WV.uri.label(uri));
+		} catch (e) {
+			if (current === token) targetEl.text(e.message);
+		}
+	};
+	placeInput.on('change', update);
+	nameInput.on('change', update);
+	update();
+	const $content = $('<div>').addClass('wv2-save-dialog').append(
+		new OO.ui.FieldLayout(placeInput, { label: '저장할 곳', align: 'top' }).$element,
+		new OO.ui.FieldLayout(nameInput, { label: '제목', align: 'top' }).$element,
+		targetEl,
+		$('<p>').addClass('wv2-dialog-help').text('로컬·클라우드에는 제목에 맞는 경로(예: /일반/컴퓨터.wiki)로 저장합니다.')
+	);
+	const win = this.manager.openWindow(this.messageDialog, {
+		title: '다른 이름으로 저장',
+		message: $content,
+		size: 'medium',
+		actions: [
+			{ action: 'cancel', label: '취소', flags: 'safe' },
+			{ action: 'accept', label: '다음', flags: ['primary', 'progressive'] }
+		]
+	});
+	nameInput.on('enter', () => this.messageDialog.executeAction('accept'));
+	Promise.resolve(win.opened).then(() => nameInput.focus());
+	const data = await Promise.resolve(win.closed);
+	if (!data || data.action !== 'accept') return null;
+	WV.storage.set(WV.CONST.STORAGE_KEYS.SAVE_PLACE, placeInput.getValue());
+	return WV.saveTarget(placeInput.getValue(), nameInput.getValue());
+};
+
+/**
+ * Saves text to a place the user picks (design §9): warns before overwriting, asks
+ * for the edit summary on wikis (the attribution goes first), and saves.
+ * @param {Object} options name (suggested title), attribution(targetWiki) -> string|null
+ * @returns {Promise<string|null>} the saved URI
+ */
+WV.saveAs = async (text, options = {}) => {
+	let name = options.name;
+	for (;;) {
+		let uri;
+		try {
+			uri = await WV.dialog.saveAsDialog({ name });
+		} catch (e) {
+			await WV.dialog.alert(e.message, { title: '다른 이름으로 저장' });
+			continue;
+		}
+		if (!uri) return null;
+		name = null;
+		try {
+			if (await WV.saveTo(uri, text, options)) return uri;
+		} catch (e) {
+			console.warn('WikiVault v2: save as failed', uri, e);
+			await WV.dialog.alert(WV.uri.label(uri) + ' 에 저장하지 못했습니다: ' + ((e && e.message) || e) +
+				(e && e.code ? ' (' + e.code + ')' : ''), { title: '저장 실패' });
+		}
+		return null;
+	}
+};
+
+WV.saveTo = async (uri, text, options) => {
+	const space = WV.spaces.forUri(uri);
+	const label = WV.uri.label(uri);
+	const p = WV.uri.parse(uri);
+	if (p.scheme !== 'wiki') {
+		const status = await space.status();
+		if (status.state === 'prompt') await space.allow();
+		else if (status.state === 'login') await space.login();
+		else if (status.state === 'none') throw new Error('연결한 로컬 폴더가 없습니다. 탐색기의 로컬 스페이스에서 폴더를 먼저 연결해 주세요.');
+		else if (status.state === 'unsupported') throw new Error('이 브라우저는 로컬 스페이스를 지원하지 않습니다.');
+	}
+	const doc = await space.read(uri);
+	if (p.scheme === 'wiki' && doc.actions && !doc.actions.edit) throw new Error('이 문서를 편집할 권한이 없습니다.');
+	if (doc.exists) {
+		const ok = await WV.dialog.confirm(label + ' 은(는) 이미 있습니다. 저장하면 지금 내용을 덮어씁니다.', {
+			title: '덮어쓰기', okLabel: '덮어쓰기', destructive: true
+		});
+		if (!ok) return false;
+	}
+	let summary = '';
+	let minor = false;
+	if (p.scheme === 'wiki') {
+		const attribution = options.attribution ? options.attribution(p.wiki) : null;
+		const choice = await WV.dialog.saveDialog({
+			pages: [label],
+			prefix: attribution,
+			warning: doc.user && doc.user.anon ? p.wiki + '에 로그인하지 않았습니다. 저장하면 편집자로 IP 주소가 공개됩니다.' : null
+		});
+		if (!choice) return false;
+		summary = [attribution, choice.summary].filter(Boolean).join(' ');
+		minor = choice.minor;
+	}
+	const result = await space.write(uri, text, { summary, minor, base: doc });
+	WV.notify(result.nochange ? label + ': 바뀐 내용이 없습니다.' : label + ' 에 저장했습니다.');
+	return true;
+};

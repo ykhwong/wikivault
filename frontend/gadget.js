@@ -1,5 +1,9 @@
 $(document).ready(function() {
     if ($("#wikivault-floating-button").length) return;
+    // Pages framed by WikiVault v2 (its kowiki editor tabs) get no button of their own
+    try {
+        if (window.top !== window.self && window.top.document.getElementById('wv2-root')) return;
+    } catch (e) { /* framed by another site: carry on */ }
 
     const WIKI_VAULT = {
         MAIN_URI: 'https://tedbot.toolforge.org',
@@ -8,6 +12,12 @@ $(document).ready(function() {
         STATS_SCRIPT_API: '/api/stats/app.js',
         // Special:BlankPage/<STATS_SUBPAGE> shows the statistics page instead of the floating button
         STATS_SUBPAGE: 'WikiVault/Statistics',
+        V2_SCRIPT_API: '/api/v2/app.js',
+        // Special:BlankPage/<V2_SUBPAGE> shows the WikiVault v2 full-screen UI instead of the floating button
+        V2_SUBPAGE: 'WikiVault',
+        // While v2 is in development only these users get it (wgUserName); everyone else
+        // sees the plain blank page with the floating button. Empty the list to open v2 to all.
+        V2_ALLOWED_USERS: ['Ykhwong'],
         IS_DEMO: true,
         STORAGE_KEYS: {
             LAST_MODIFIED: 'wikivault_last_modified',
@@ -297,13 +307,30 @@ $(document).ready(function() {
         });
     }
 
-    // Special:BlankPage/WikiVault/Statistics, under any local name of BlankPage
-    // (e.g. 특수:빈문서/WikiVault/Statistics). wgTitle is "<page name>/<subpage>".
-    function isStatisticsPage() {
-        if (mw.config.get('wgCanonicalSpecialPageName') !== 'Blankpage') return false;
+    // The subpage of Special:BlankPage, under any local name of BlankPage
+    // (e.g. 특수:빈문서/WikiVault/Statistics -> "WikiVault/Statistics"), or null
+    // on any other page. wgTitle is "<page name>/<subpage>".
+    function getBlankPageSubpage() {
+        if (mw.config.get('wgCanonicalSpecialPageName') !== 'Blankpage') return null;
         const title = String(mw.config.get('wgTitle') || '').replace(/_/g, ' ');
         const slash = title.indexOf('/');
-        return slash !== -1 && title.slice(slash + 1) === WIKI_VAULT.STATS_SUBPAGE;
+        return slash === -1 ? null : title.slice(slash + 1);
+    }
+
+    // Special:BlankPage/WikiVault/Statistics
+    function isStatisticsPage() {
+        return getBlankPageSubpage() === WIKI_VAULT.STATS_SUBPAGE;
+    }
+
+    // Special:BlankPage/WikiVault (v2). Only entered by typing the address for now:
+    // the floating button still opens v1. Only for V2_ALLOWED_USERS while in development.
+    function isV2Page() {
+        return getBlankPageSubpage() === WIKI_VAULT.V2_SUBPAGE && isV2Allowed();
+    }
+
+    function isV2Allowed() {
+        const allowed = WIKI_VAULT.V2_ALLOWED_USERS;
+        return !allowed.length || allowed.indexOf(mw.config.get('wgUserName')) !== -1;
     }
 
     // The statistics script is plain source, not cached in localStorage and not
@@ -336,8 +363,41 @@ $(document).ready(function() {
         });
     }
 
+    // The v2 script is plain source like the statistics script (no-cache + ETag).
+    function loadV2Page() {
+        const content = $('#mw-content-text');
+        if (WIKI_VAULT.IS_DEMO) {
+            content.text('WikiVault: IS_DEMO가 true라서 WikiVault v2를 불러오지 않습니다.');
+            return;
+        }
+        content.text('WikiVault v2를 불러오는 중…');
+        $.ajax({
+            url: getWikiVaultUri(WIKI_VAULT.V2_SCRIPT_API),
+            type: 'GET',
+            dataType: 'text',
+            cache: true,
+            success: function(code) {
+                try {
+                    new Function('WIKIVAULT_MAIN_URI', code)(WIKI_VAULT.MAIN_URI);
+                } catch (e) {
+                    console.error("WikiVault v2 Script Error:", e);
+                    content.text('WikiVault v2를 실행하지 못했습니다. 콘솔을 확인해 주세요.');
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error("WikiVault v2 Script Fetch Failed:", status, error);
+                content.text('WikiVault v2를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+            }
+        });
+    }
+
     if (isStatisticsPage()) {
         loadStatisticsPage();
+        return;
+    }
+
+    if (isV2Page()) {
+        loadV2Page();
         return;
     }
 

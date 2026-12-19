@@ -12,6 +12,8 @@ const translateRoutes = require('./routes/translate');
 const otherRoutes = require('./routes/other');
 const oauthRoutes = require('./routes/oauth');
 const statsRoutes = require('./routes/stats');
+const v2Routes = require('./routes/v2');
+const cloudRoutes = require('./routes/cloud');
 
 const app = express();
 
@@ -39,6 +41,10 @@ app.use('/api', translateRoutes);
 app.use('/api', otherRoutes);
 // Statistics: every route checks the session itself (no OAUTH_ENFORCE=false fallback)
 app.use('/api/stats', statsRoutes);
+// WikiVault v2 (full-screen UI on Special:BlankPage/WikiVault)
+app.use('/api/v2', v2Routes);
+// v2 cloud space: private files per wiki user (needs a session token)
+app.use('/api/v2/cloud', cloudRoutes);
 
 // Global error handler
 app.use((err, req, res, next) => {

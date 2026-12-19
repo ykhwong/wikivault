@@ -1,0 +1,139 @@
+// DOM builder, icons, storage, events
+
+/**
+ * Creates an element.
+ * props: class, style (object), dataset, on<event> (function), anything else as an
+ * attribute (true = empty attribute, null/false = left out).
+ * children: nodes or strings (strings become text, never HTML); arrays are flattened.
+ */
+WV.h = (tag, props, ...children) => {
+	const el = document.createElement(tag);
+	if (props) {
+		Object.keys(props).forEach((key) => {
+			const value = props[key];
+			if (value === null || value === undefined || value === false) return;
+			if (key === 'class') {
+				el.className = value;
+			} else if (key === 'style' && typeof value === 'object') {
+				Object.assign(el.style, value);
+			} else if (key === 'dataset') {
+				Object.assign(el.dataset, value);
+			} else if (key.startsWith('on') && typeof value === 'function') {
+				el.addEventListener(key.slice(2).toLowerCase(), value);
+			} else {
+				el.setAttribute(key, value === true ? '' : String(value));
+			}
+		});
+	}
+	children.flat(Infinity).forEach((child) => {
+		if (child === null || child === undefined || child === false) return;
+		el.append(child instanceof Node ? child : String(child));
+	});
+	return el;
+};
+
+// Inline SVG icons (constant markup, 16x16, currentColor)
+WV.ICONS = {
+	logo: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="9" width="2" height="10" transform="rotate(55 12 12)" fill="currentColor"/><path d="M11.5 4.5h1.5v1.5h-1.5zM14.5 6h1.5v1.5h-1.5zM12.5 7.5h1.5v1.5h-1.5zM9.5 6h1.5v1.5h-1.5z" fill="currentColor"/></svg>',
+	close: '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
+	dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="currentColor"/></svg>',
+	check: '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>',
+	explorer: '<svg viewBox="0 0 16 16"><path d="M2 3.5h4l1.2 1.5H14v7.5H2z" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	bell: '<svg viewBox="0 0 16 16"><path d="M4 11V7a4 4 0 018 0v4l1 1.5H3zM6.5 13.5a1.5 1.5 0 003 0" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	tray: '<svg viewBox="0 0 16 16"><path d="M2 9l2-6h8l2 6v4H2zM2 9h3.5l1 1.5h3l1-1.5H14" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	page: '<svg viewBox="0 0 16 16"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5zM9.5 1.5v3h3" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	trash: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9M7 7v4.5M9 7v4.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	lock: '<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	chart: '<svg viewBox="0 0 16 16"><path d="M2.5 13.5h11M4 13.5V9M7 13.5V5M10 13.5V7.5M13 13.5V3" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
+	home: '<svg viewBox="0 0 16 16"><path d="M2.5 7.5L8 2.5l5.5 5M4 6.5v7h8v-7" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>'
+};
+
+WV.icon = (name, className) => {
+	const span = WV.h('span', { class: 'wv2-icon' + (className ? ' ' + className : ''), 'aria-hidden': 'true' });
+	span.innerHTML = WV.ICONS[name] || '';
+	return span;
+};
+
+// localStorage that never throws (it is shared with the wiki and may be full)
+WV.storage = {
+	get(key, fallback) {
+		try {
+			const raw = localStorage.getItem(key);
+			return raw === null ? fallback : JSON.parse(raw);
+		} catch (e) {
+			return fallback;
+		}
+	},
+	set(key, value) {
+		try {
+			localStorage.setItem(key, JSON.stringify(value));
+		} catch (e) {
+			console.warn('WikiVault v2: failed to write localStorage key ' + key, e);
+		}
+	}
+};
+
+// Minimal event emitter
+WV.Emitter = class {
+	constructor() {
+		this.listeners = {};
+	}
+	on(name, fn) {
+		(this.listeners[name] = this.listeners[name] || []).push(fn);
+		return () => this.off(name, fn);
+	}
+	off(name, fn) {
+		this.listeners[name] = (this.listeners[name] || []).filter((f) => f !== fn);
+	}
+	emit(name, ...args) {
+		(this.listeners[name] || []).slice().forEach((fn) => {
+			try {
+				fn(...args);
+			} catch (e) {
+				console.error('WikiVault v2: listener for "' + name + '" failed', e);
+			}
+		});
+	}
+};
+
+// App-wide events: 'settings' (key, value), 'tabs' ()
+WV.events = new WV.Emitter();
+
+// User settings kept in localStorage (per browser)
+WV.settings = {
+	get wordWrap() {
+		return WV.storage.get(WV.CONST.STORAGE_KEYS.WORD_WRAP, true);
+	},
+	set wordWrap(value) {
+		WV.storage.set(WV.CONST.STORAGE_KEYS.WORD_WRAP, !!value);
+		WV.events.emit('settings', 'wordWrap', !!value);
+	},
+	get explorerVisible() {
+		return WV.storage.get(WV.CONST.STORAGE_KEYS.EXPLORER_VISIBLE, true);
+	},
+	set explorerVisible(value) {
+		WV.storage.set(WV.CONST.STORAGE_KEYS.EXPLORER_VISIBLE, !!value);
+		WV.events.emit('settings', 'explorerVisible', !!value);
+	}
+};
+
+// Article URL on a wiki, e.g. wikiUrl('enwiki', 'Computer')
+WV.wikiUrl = (wiki, title, query) => {
+	const info = WV.CONST.WIKIS[wiki];
+	const host = info ? info.host : location.host;
+	let url = 'https://' + host + '/wiki/' + mw.util.wikiUrlencode(title);
+	if (query) url += '?' + new URLSearchParams(query).toString();
+	return url;
+};
+
+// Short message over the UI (mw.notify sits above #wv2-root)
+WV.notify = (message, options) => {
+	mw.notify(message, Object.assign({ tag: null }, options || {}));
+};
+
+// A template parameter value typed by the user: '|' would start the next parameter
+WV.escapeParam = (text) => String(text).replace(/\|/g, '{{!}}').replace(/\}\}/g, '}<nowiki />}');
+
+WV.openExternal = (url) => {
+	window.open(url, '_blank', 'noopener');
+};

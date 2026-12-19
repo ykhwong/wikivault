@@ -67,6 +67,19 @@ DB_USE_REPLICA_CNF=true
 STATS_ADMINS=Your username
 ```
 
+#### v2 cloud space
+
+`POST /api/v2/cloud/{list,read,write,mkdir,move,usage}` stores each wiki user's private `.wiki` files (keyed by the central user id of the OAuth login) in the `cloud_entries` table, created on first use in the same database as above. A session token is always required.
+```
+# mariadb (default when DB_NAME is set) | memory (local testing only, lost on restart) | off
+CLOUD_STORE=mariadb
+# Per-user limits (defaults: 2 MiB per file, 50 MiB in all, 5000 files and folders)
+# CLOUD_MAX_FILE_BYTES=2097152
+# CLOUD_MAX_TOTAL_BYTES=52428800
+# CLOUD_MAX_ENTRIES=5000
+```
+Tests (no `npm install` needed): `node --test tests/cloudStore.test.js`
+
 #### Database (translate request history)
 
 Each `/api/translate` request is stored as one row in the `translate_events` table. The server creates the table at startup if it does not exist (`utf8mb4`, timestamps in UTC).

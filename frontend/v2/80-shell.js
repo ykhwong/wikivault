@@ -1,0 +1,268 @@
+// Full-screen layout (design §1, §10): title bar (logo, menus, search, statistics, close),
+// sidebar (explorer), editor group (tabs, bar under the tabs, tab panels), status bar.
+
+WV.app = {
+	root: null,
+	sidebar: null,
+	sash: null,
+	menubar: null,
+
+	build() {
+		const C = WV.CONST;
+
+		// Title bar
+		this.menubar = new WV.MenuBar(this.menuDefinition(), null);
+		const titlebar = WV.h('header', { class: 'wv2-titlebar' },
+			WV.h('div', { class: 'wv2-logo', title: 'WikiVault ' + C.VERSION }, WV.icon('logo'), WV.h('span', { class: 'wv2-logo-text' }, 'WikiVault')),
+			this.menubar.element,
+			WV.h('div', { class: 'wv2-titlebar-spacer' }),
+			WV.searchbox.create(),
+			WV.h('a', {
+				class: 'wv2-titlebar-button',
+				href: WV.wikiUrl(C.HOME_WIKI, C.STATS_PAGE),
+				target: '_blank',
+				rel: 'noopener',
+				title: 'WikiVault 통계 (새 탭)',
+				'aria-label': 'WikiVault 통계 (새 탭)'
+			}, WV.icon('chart')),
+			WV.h('button', {
+				type: 'button',
+				class: 'wv2-close',
+				title: 'WikiVault 닫기',
+				'aria-label': 'WikiVault 닫기',
+				onclick: () => this.close()
+			}, WV.icon('close'))
+		);
+
+		// Sidebar: explorer (65-explorer.js)
+		this.sidebar = WV.h('aside', { class: 'wv2-sidebar', 'aria-label': '탐색기' },
+			WV.h('div', { class: 'wv2-sidebar-header' }, '탐색기'),
+			WV.h('div', { class: 'wv2-sidebar-body' }, WV.explorer.create())
+		);
+		this.sash = WV.h('div', { class: 'wv2-sash', role: 'separator', 'aria-orientation': 'vertical', title: '드래그해서 너비 조절' });
+		this.setupSash();
+
+		// Editor group
+		const tabbar = WV.h('div', { class: 'wv2-tabbar', role: 'tablist' });
+		const breadcrumb = WV.h('div', { class: 'wv2-breadcrumb' });
+		const actions = WV.h('div', { class: 'wv2-tab-actions' });
+		const panels = WV.h('div', { class: 'wv2-tab-panels' },
+			WV.h('div', { class: 'wv2-empty' }, '열린 탭이 없습니다. 도움말 → 환영합니다에서 다시 열 수 있습니다.'));
+		const editorGroup = WV.h('main', { class: 'wv2-editor-group' },
+			tabbar,
+			WV.h('div', { class: 'wv2-tab-toolbar' }, breadcrumb, actions),
+			panels,
+			WV.terminalPanel.create() // design §8, under the editors
+		);
+
+		this.root = WV.h('div', { id: 'wv2-root', class: 'wv2' },
+			titlebar,
+			WV.h('div', { class: 'wv2-main' }, this.sidebar, this.sash, editorGroup),
+			WV.statusbar.create()
+		);
+		this.menubar.root = this.root;
+		document.body.appendChild(this.root);
+
+		WV.dialog.init(this.root);
+		WV.tabs.init(tabbar, breadcrumb, actions, panels);
+		this.applySidebar();
+		WV.events.on('settings', (key) => {
+			if (key === 'explorerVisible') this.applySidebar();
+		});
+
+		// Ctrl+S saves the active tab (inside kowiki's editor frames, 54-frame-editor.js
+		// catches it); never the browser's "save page"
+		document.addEventListener('keydown', (e) => {
+			if (this.root.hidden || WV.dialog.isOpen()) return;
+			if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+				e.preventDefault();
+				if (e.shiftKey) WV.saveAll();
+				else this.saveActive();
+			}
+		}, true);
+	},
+
+	saveActive() {
+		const tab = WV.tabs.active();
+		if (tab && tab.view.save) tab.view.save();
+	},
+
+	/** 파일 → 다른 이름으로 저장: the active tab's text to a place the user picks */
+	async saveAsActive() {
+		const tab = WV.tabs.active();
+		if (!tab || !tab.view.saveAsSource) return;
+		if (tab.view.saveAs) {
+			tab.view.saveAs();
+			return;
+		}
+		const source = tab.view.saveAsSource();
+		if (source.unsavedFrame) {
+			const ok = await WV.dialog.confirm('위키 편집기(iframe)에서 저장하지 않은 변경 사항은 들어가지 않습니다. 현재 판의 내용으로 다른 이름으로 저장할까요?', {
+				title: '다른 이름으로 저장', okLabel: '계속'
+			});
+			if (!ok) return;
+		}
+		const uri = await WV.saveAs(source.text, source);
+		if (uri) WV.tabs.open(uri);
+	},
+
+	// --- Sidebar ---
+
+	applySidebar() {
+		const visible = WV.settings.explorerVisible;
+		const S = WV.CONST.SIDEBAR;
+		const width = Math.min(S.MAX, Math.max(S.MIN, WV.storage.get(WV.CONST.STORAGE_KEYS.SIDEBAR_WIDTH, S.DEFAULT)));
+		this.sidebar.hidden = !visible;
+		this.sash.hidden = !visible;
+		this.sidebar.style.width = width + 'px';
+	},
+
+	setupSash() {
+		this.sash.addEventListener('pointerdown', (e) => {
+			if (e.button !== 0) return;
+			e.preventDefault();
+			const S = WV.CONST.SIDEBAR;
+			const startX = e.clientX;
+			const startWidth = this.sidebar.getBoundingClientRect().width;
+			this.sash.setPointerCapture(e.pointerId);
+			this.sash.classList.add('wv2-dragging');
+			const move = (ev) => {
+				const width = Math.min(S.MAX, Math.max(S.MIN, startWidth + ev.clientX - startX));
+				this.sidebar.style.width = width + 'px';
+			};
+			const up = () => {
+				this.sash.classList.remove('wv2-dragging');
+				this.sash.removeEventListener('pointermove', move);
+				this.sash.removeEventListener('pointerup', up);
+				this.sash.removeEventListener('pointercancel', up);
+				WV.storage.set(WV.CONST.STORAGE_KEYS.SIDEBAR_WIDTH, Math.round(this.sidebar.getBoundingClientRect().width));
+			};
+			this.sash.addEventListener('pointermove', move);
+			this.sash.addEventListener('pointerup', up);
+			this.sash.addEventListener('pointercancel', up);
+		});
+	},
+
+	// --- Open / close ---
+
+	open() {
+		this.root.hidden = false;
+		document.documentElement.classList.add('wv2-open');
+		const reopen = document.getElementById('wv2-reopen');
+		if (reopen) reopen.remove();
+	},
+
+	// Hides the UI and leaves the blank page with a button to bring it back.
+	// Open tabs stay as they are (and in the URL hash), so nothing is lost.
+	close() {
+		this.menubar.close();
+		this.root.hidden = true;
+		document.documentElement.classList.remove('wv2-open');
+		const content = document.getElementById('mw-content-text');
+		if (content && !document.getElementById('wv2-reopen')) {
+			const button = new OO.ui.ButtonWidget({ label: 'WikiVault 다시 열기', flags: ['progressive', 'primary'] });
+			button.on('click', () => this.open());
+			content.prepend(WV.h('div', { id: 'wv2-reopen', class: 'wv2-reopen' }, button.$element[0]));
+		}
+	},
+
+	showAbout() {
+		return WV.dialog.alert($('<div>').append(
+			$('<p>').text('WikiVault ' + WV.CONST.VERSION),
+			$('<p>').text('위키백과 문서 편집·번역 작업 공간입니다. v2는 개발 중이며, 기존 WikiVault(v1)는 화면 오른쪽 버튼으로 계속 쓸 수 있습니다.')
+		), { title: '정보' });
+	},
+
+	// --- Menus (design §10.2) ---
+	// Entries without run are not built yet and show disabled.
+
+	menuDefinition() {
+		const closeActiveTab = () => {
+			const tab = WV.tabs.active();
+			if (tab) WV.tabs.close(tab.id);
+		};
+		return [
+			{
+				label: '파일',
+				items: [
+					{ label: '새 페이지', run: () => WV.untitled.open() },
+					{ label: '워크스페이스 열기' },
+					{ label: '최근 항목 열기' },
+					'-',
+					{
+						label: '저장',
+						shortcut: 'Ctrl+S',
+						run: () => this.saveActive(),
+						enabled: () => { const t = WV.tabs.active(); return !!(t && t.view.save); }
+					},
+					{
+						label: '다른 이름으로 저장',
+						run: () => this.saveAsActive(),
+						enabled: () => { const t = WV.tabs.active(); return !!(t && t.view.saveAsSource && (!t.view.doc || t.view.doc.exists || t.view.editor)); }
+					},
+					{ label: '모두 저장', shortcut: 'Ctrl+Shift+S', run: () => WV.saveAll(), enabled: () => WV.tabs.hasDirty() },
+					'-',
+					{ label: '기본 설정' },
+					{ label: '편집기 닫기', run: closeActiveTab, enabled: () => !!WV.tabs.active() }
+				]
+			},
+			{
+				label: '편집',
+				items: [
+					{ label: '실행 취소', shortcut: 'Ctrl+Z' },
+					{ label: '다시 실행', shortcut: 'Ctrl+Y' },
+					'-',
+					{ label: '잘라내기', shortcut: 'Ctrl+X' },
+					{ label: '복사', shortcut: 'Ctrl+C' },
+					{ label: '붙여넣기', shortcut: 'Ctrl+V' },
+					{ label: '지우기', shortcut: 'Delete' },
+					'-',
+					{ label: '찾기', shortcut: 'Ctrl+F' },
+					{ label: '바꾸기', shortcut: 'Ctrl+H' },
+					'-',
+					{ label: '모두 선택', shortcut: 'Ctrl+A' }
+				]
+			},
+			{
+				label: '보기',
+				items: [
+					{ label: '최근 바뀜', run: () => WV.tabs.open(WV.uri.wiki('kowiki', '특수:최근바뀜')) },
+					'-',
+					{
+						label: '탐색기',
+						run: () => { WV.settings.explorerVisible = !WV.settings.explorerVisible; },
+						checked: () => WV.settings.explorerVisible
+					},
+					'-',
+					{
+						label: '자동 줄 바꿈',
+						run: () => { WV.settings.wordWrap = !WV.settings.wordWrap; },
+						checked: () => WV.settings.wordWrap
+					}
+				]
+			},
+			{
+				label: '터미널',
+				items: [
+					{ label: '새 터미널', run: () => WV.terminalPanel.newTerminal() },
+					{
+						label: '터미널 패널',
+						shortcut: 'Ctrl+`',
+						run: () => WV.terminalPanel.toggle(),
+						checked: () => !WV.terminalPanel.element.hidden
+					}
+				]
+			},
+			{
+				label: '도움말',
+				items: [
+					{ label: '환영합니다', run: () => WV.tabs.open(WV.WELCOME_URI) },
+					{ label: 'WikiVault 통계 (새 탭)', run: () => WV.openExternal(WV.wikiUrl(WV.CONST.HOME_WIKI, WV.CONST.STATS_PAGE)) },
+					{ label: '위키백과 도움말', run: () => WV.openExternal(WV.wikiUrl('kowiki', '도움말:목차')) },
+					'-',
+					{ label: '정보', run: () => this.showAbout() }
+				]
+			}
+		];
+	}
+};

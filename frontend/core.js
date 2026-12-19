@@ -75,7 +75,7 @@ const HORIZONTAL_SCREEN_PADDING = 20; // Padding from left/right screen edges in
 
 //#region 01. Auth — OAuth session (wikiVaultAuth)
 
-// The session code lives in shared/auth.js, which util/deploy.js puts in front of
+// The session code lives in shared/auth.js, which the server puts in front of
 // this file. It is shared with the statistics page (stats/stats.js).
 const wikiVaultAuth = createWikiVaultAuth(CONSTANTS.API.MAIN_URI);
 

@@ -1,0 +1,116 @@
+/**
+ * WikiVault v2 frontend
+ *
+ * Runs on Special:BlankPage/WikiVault (특수:빈문서/WikiVault) only. v1 (core.js)
+ * is untouched: the floating button keeps opening v1.
+ *
+ * The server (server/src/services/v2ScriptService.js) serves shared/auth.js
+ * followed by every file of this folder in file-name order, joined into one
+ * script; gadget.js runs it as new Function('WIKIVAULT_MAIN_URI', code)(MAIN_URI).
+ * No build step: saving a file on the server is enough to deploy.
+ * All files share one function scope; everything lives on the WV object.
+ *
+ * Files
+ * 00-constants.js   Constants, wiki list, storage keys
+ * 10-util.js        DOM builder, icons, storage, events
+ * 20-uri.js         wiki:// local:// cloud:// wv:// identifiers
+ * 22-wiki-api.js    mw.Api / mw.ForeignApi per wiki, siteinfo cache, API errors
+ * 23-drafts.js      Drafts of unsaved tabs, local folder handle (IndexedDB)
+ * 25-title-path.js  Title <-> file path mapping (pure; tested in frontend/tests/v2)
+ * 26-spaces.js      Space interface, wiki space
+ * 27-file-spaces.js Local space (a folder of this computer), cloud space (WikiVault server)
+ * 30-styles.js      CSS
+ * 40-dialogs.js     OOUI dialogs inside the full-screen UI
+ * 41-menu.js        Menu bar
+ * 50-tabs.js        Tabs, URL hash, beforeunload
+ * 51-tab-views.js   Tab contents (placeholder for types not built yet)
+ * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
+ * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)
+ * 54-frame-editor.js   kowiki's own editors in an iframe (veaction=editsource / edit)
+ * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
+ * 56-search.js      Search tab (list=search)
+ * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
+ * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
+ * 59-translate.js   Translation of enwiki pages (server AI, streamed into an untitled tab)
+ * 60-welcome.js     Welcome tab
+ * 65-explorer.js    Explorer (sidebar)
+ * 66-term-fs.js     Terminal paths across spaces (kowiki:/일반/컴퓨터.wiki, local:/...)
+ * 67-terminal.js    Terminal panel, line input, questions
+ * 68-terminal-commands.js  Terminal commands: cd ls cat vi mv cp ... and Tab completion
+ * 69-delete.js      Delete dialog of wiki page tabs: delete now, or request a speedy deletion
+ * 69-protect.js     Protect dialog of wiki page tabs (and the terminal's pp)
+ * 70-statusbar.js   Status bar (notification counts)
+ * 75-searchbox.js   Search box in the title bar (autocomplete)
+ * 80-shell.js       Full-screen layout, open/close, menu definitions, Ctrl+S
+ * 99-bootstrap.js   Startup (must be last)
+ */
+
+/* global WIKIVAULT_MAIN_URI */
+
+const WV = {};
+
+WV.CONST = {
+	VERSION: '2.0.0-dev',
+	MAIN_URI: (typeof WIKIVAULT_MAIN_URI === 'string' && WIKIVAULT_MAIN_URI) || 'https://tedbot.toolforge.org',
+	API: {
+		SUGGESTED_PAGES: '/api/get-suggested-pages',
+		CLOUD: '/api/v2/cloud/',
+		TRANSLATE: '/api/translate'
+	},
+	// The tool runs on kowiki only; other wikis are opened in tabs.
+	HOME_WIKI: 'kowiki',
+	// Statistics page of WikiVault on the home wiki (loaded by gadget.js), opened in a new browser tab
+	STATS_PAGE: '특수:빈문서/WikiVault/Statistics',
+	// speedy: how a speedy deletion is requested on that wiki (69-delete.js, design §7.2).
+	//   tracking: template every request transcludes (prop=templates: already requested?)
+	//   tag(code, detail) / custom(text, detail): wikitext put at the very top of the page
+	//   summary(label): edit summary of the tagging edit
+	//   notify: tell the page's creator (enwiki convention), with db-<code>-notice
+	// Reason presets come from the wiki itself (MediaWiki:Deletereason-dropdown).
+	WIKIS: {
+		kowiki: {
+			host: 'ko.wikipedia.org',
+			label: '한국어 위키백과',
+			speedy: {
+				tracking: '틀:삭제 신청',
+				// 풀기: lets the template fill in 신청자 (틀:삭제 신청/설명문서)
+				tag: (code, detail) => '{{풀기:삭제 신청|' + code + (detail ? '|상세=' + WV.escapeParam(detail) : '') + '}}',
+				custom: (text, detail) => '{{풀기:삭제 신청|1=' + WV.escapeParam(text) + (detail ? '|상세=' + WV.escapeParam(detail) : '') + '}}',
+				summary: (label) => '빠른 삭제 신청: ' + label,
+				notify: false
+			}
+		},
+		enwiki: {
+			host: 'en.wikipedia.org',
+			label: '영어 위키백과',
+			speedy: {
+				tracking: 'Template:Db-meta',
+				tag: (code) => '{{db-' + code.toLowerCase() + '}}',
+				custom: (text) => '{{db|1=' + WV.escapeParam(text) + '}}',
+				summary: (label) => 'Requesting speedy deletion: ' + label,
+				notify: true
+			}
+		}
+	},
+	STORAGE_KEYS: {
+		WORD_WRAP: 'wikivault2_word_wrap',
+		EXPLORER_VISIBLE: 'wikivault2_explorer_visible',
+		SIDEBAR_WIDTH: 'wikivault2_sidebar_width',
+		SOURCE_PREVIEW: 'wikivault2_source_preview',
+		TERMINAL_HISTORY: 'wikivault2_terminal_history',
+		TERMINAL_HEIGHT: 'wikivault2_terminal_height',
+		UNTITLED_NEXT: 'wikivault2_untitled_next',
+		SAVE_PLACE: 'wikivault2_save_place'
+	},
+	SIDEBAR: { MIN: 200, MAX: 600, DEFAULT: 300 },
+	// Above the skin (Vector's sticky header etc.) and below mw.notify (z-index 10000),
+	// so wiki notifications still show on top. OOUI dialogs get their own window
+	// manager inside the UI (40-dialogs.js), so they are not hidden behind it.
+	Z_INDEX: 1000,
+	NOTIFICATION_REFRESH_MS: 2 * 60 * 1000,
+	SUGGEST_CATEGORIES: [
+		{ key: 'bothJaZh', label: '중요도 높음', className: 'wv2-badge-high' },
+		{ key: 'eitherJaZh', label: '중요도 보통', className: 'wv2-badge-mid' },
+		{ key: 'multiLang', label: '중요도 낮음', className: 'wv2-badge-low' }
+	]
+};
