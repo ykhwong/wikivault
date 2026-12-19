@@ -1,8 +1,9 @@
 /**
  * WikiVault frontend (logic.js)
  *
- * util/deploy.js transpiles and obfuscates this file into ../deploy/deploy.dat,
- * with shared/auth.js (createWikiVaultAuth) put in front of it.
+ * The server (server/src/services/fileService.js) serves this file directly,
+ * with shared/auth.js (createWikiVaultAuth) put in front of it; no build step.
+ * Saving this file is enough to deploy: the server compares file timestamps.
  * All top-level declarations share a single script scope.
  * Keep the order of code that runs at load time (Auth IIFE, Globals & State, Bootstrap).
  * VS Code: fold all sections with Ctrl+K Ctrl+0 to view them as a table of contents.
