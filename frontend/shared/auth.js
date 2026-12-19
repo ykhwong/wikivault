@@ -2,7 +2,7 @@
  * WikiVault shared OAuth session (createWikiVaultAuth)
  *
  * Used by both front ends:
- * - core.js: util/deploy.js puts this file in front of core.js before building deploy.dat
+ * - core.js: the server puts this file in front of core.js when serving it
  * - stats/stats.js: the server puts this file in front of stats.js when serving it
  * Both use the same localStorage key, so a login in one is reused by the other.
  * Keep this file free of references to anything defined in core.js or stats.js.
