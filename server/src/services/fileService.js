@@ -3,9 +3,9 @@ const path = require('path');
 const { serverLogger } = require('../config/logger');
 
 // --- Frontend script file caching ---
-// The script is read straight from the frontend source (no deploy.dat, no build step):
-// shared/auth.js followed by core.js, joined into one script in the same order that
-// util/deploy.js used (core.js uses createWikiVaultAuth from shared/auth.js).
+// The script is read straight from the frontend source (no build step):
+// shared/auth.js followed by core.js, joined into one script
+// (core.js uses createWikiVaultAuth from shared/auth.js).
 // Whenever a file's timestamp (or size) changes, the files are read again, so editing
 // core.js on the server is enough to deploy.
 const FRONTEND_DIR = path.join(__dirname, '../../../frontend');
@@ -18,7 +18,7 @@ let cachedData = null, lastModified = null;
 let cacheKey = null;
 let pendingLoad = null;
 
-// Same encoding that util/deploy.js applied to deploy.dat; gadget.js decodes it.
+// Simple character shift (+3); gadget.js decodes it (decodeResponse).
 function encode(text) {
   return text.split("").map(char =>
     String.fromCharCode(char.charCodeAt(0) + 3)
