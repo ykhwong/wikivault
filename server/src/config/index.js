@@ -2,16 +2,21 @@ require('dotenv').config();
 const path = require('path');
 const os = require('os');
 
+// Reads a non-negative integer environment variable, or the fallback when unset or invalid
+function envInt(name, fallback) {
+  const n = parseInt(process.env[name], 10);
+  return Number.isInteger(n) && n >= 0 ? n : fallback;
+}
+
 const CONFIG = {
   REQUEST: {
-    MIN_INTERVAL: 7000,      // Minimum interval per key is 7 seconds
     MAX_BATCH_SIZE: 50,      // Size of wiki request batch
     FILE_SIZE_LIMIT: '50mb'
   },
   API: {
-    KEYS: process.env.GEMINI_API_KEYS
-      ? process.env.GEMINI_API_KEYS.split(',')
-      : [],
+    // A single Gemini API key. GEMINI_API_KEYS is still read as a fallback for old .env files,
+    // but it must hold exactly one key (no commas).
+    KEY: (process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEYS || '').trim(),
     GEMINI_URL:
       "https://generativelanguage.googleapis.com/v1beta/models/" +
       "gemini-3.1-flash-lite:streamGenerateContent",
@@ -24,6 +29,20 @@ const CONFIG = {
     WIKI_USER_AGENT: 'WikiVault/1.0 (https://tedbot.toolforge.org)',
     CHECKPAGE_JSON_URL: "https://ko.wikipedia.org/w/index.php?title=위키백과:도구/WikiVault/CheckPageJSON&action=raw",
     TRANSLATE_USAGE_FILE: path.join(__dirname, '../../translate_usage.json')
+  },
+  GEMINI: {
+    // Each Gemini model gets its own limiter with these settings (Gemini quotas are per model).
+    // Defaults suit a paid key; lower them if the key's quota is small.
+    // Minimum gap between the starts of two requests to the same model
+    MIN_INTERVAL_MS: envInt('GEMINI_MIN_INTERVAL_MS', 100),
+    // Requests to the same model waiting for Gemini's first response at once
+    // (a slot is freed as soon as the response starts streaming)
+    MAX_CONCURRENT: envInt('GEMINI_MAX_CONCURRENT', 10),
+    // Retries after a 429 (quota) or 503 (overloaded) answer, before giving up
+    MAX_RETRIES: envInt('GEMINI_MAX_RETRIES', 3),
+    // First retry waits about this long, doubling each time (plus jitter); Retry-After wins if sent
+    RETRY_BASE_DELAY_MS: envInt('GEMINI_RETRY_BASE_DELAY_MS', 1000),
+    RETRY_MAX_DELAY_MS: 30 * 1000
   },
   CORS: {
     ALLOWED_ORIGINS: ["https://ko.wikipedia.org", "https://ko.m.wikipedia.org"]

@@ -2,7 +2,7 @@ const express = require('express');
 const axios = require('axios');
 const { APIError } = require('../utils/errors');
 const { getActiveRequests } = require('../utils/requestTracker');
-const { getKeyQueues } = require('../utils/rateLimiter');
+const { getQueueStatus } = require('../utils/rateLimiter');
 const { getCachedSuggestedPages } = require('../services/wikiService');
 const { getFileData } = require('../services/fileService');
 const { serverLogger } = require('../config/logger');
@@ -111,16 +111,15 @@ router.post('/get-source-info', async (req, res) => {
   }
 });
 
-// --- Status check endpoint: active requests + Bottleneck queue size per key ---
+// --- Status check endpoint: active requests + Gemini queue per model ---
 router.get('/status', (req, res) => {
   const active = getActiveRequests();
-  const keyQueues = getKeyQueues();
 
   res.json({
     activeCount: active.length,
     maxActiveRequestsPerUser: 3,
     active,
-    keyQueues
+    geminiQueues: getQueueStatus()
   });
 });
 

@@ -41,7 +41,16 @@ npm install
 2. Set environment variables:
 Create a `.env` file and set the following variables:
 ```
-GEMINI_API_KEYS=your_api_key
+# Exactly one key (no commas)
+GEMINI_API_KEY=your_api_key
+# Optional Gemini request limits, applied per model; the defaults below suit a paid key.
+# Gap between request starts:
+# GEMINI_MIN_INTERVAL_MS=100
+# Requests waiting for Gemini's first response at once (0 = no limit):
+# GEMINI_MAX_CONCURRENT=10
+# Retries after a 429/503 answer, and the first retry delay (doubles each time):
+# GEMINI_MAX_RETRIES=3
+# GEMINI_RETRY_BASE_DELAY_MS=1000
 GOOGLE_API_KEY=your_google_api_key
 PORT=3000
 NODE_ENV=development

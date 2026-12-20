@@ -128,8 +128,18 @@ function sanitizeResponseData(data) {
   return data;
 }
 
+/**
+ * Hides the API key in a request URL (e.g. "...?key=AIza..." → "...?key=REDACTED") so it never
+ * reaches the logs
+ */
+function redactUrl(url) {
+  if (typeof url !== 'string') return url;
+  return url.replace(/([?&]key=)[^&#]*/gi, '$1REDACTED');
+}
+
 module.exports = {
   APIError,
+  redactUrl,
   sanitizeResponseData,
   readErrorResponseData
 }; 

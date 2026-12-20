@@ -1,7 +1,7 @@
 const express = require('express');
 const { StringDecoder } = require('string_decoder');
 const axios = require('axios');
-const { APIError, sanitizeResponseData, readErrorResponseData } = require('../utils/errors');
+const { APIError, redactUrl, sanitizeResponseData, readErrorResponseData } = require('../utils/errors');
 const { hasActiveRequest, startRequest, endRequest } = require('../utils/requestTracker');
 const { requestWithRateLimiting } = require('../utils/rateLimiter');
 const { apiCreateLogger, serverLogger } = require('../config/logger');
@@ -64,7 +64,7 @@ router.post('/create', async (req, res) => {
       if (!isNaN(t)) generationConfig.temperature = t;
     }
 
-    const response = await requestWithRateLimiting(apiKey =>
+    const response = await requestWithRateLimiting('create', apiKey =>
       axios.post(
         `${CONFIG.API.GEMINI_OLD_URL}?key=${apiKey}`,
         {
@@ -135,7 +135,7 @@ router.post('/create', async (req, res) => {
         headers: err.response?.headers,
         errorMessage: errorResponseData,
         errorDetails: typeof errorResponseData === 'object' ? errorResponseData : { rawMessage: errorResponseData },
-        requestUrl: err.config?.url,
+        requestUrl: redactUrl(err.config?.url),
         requestMethod: err.config?.method
       };
       serverLogger.error('Gemini API Error in create endpoint:', logData);

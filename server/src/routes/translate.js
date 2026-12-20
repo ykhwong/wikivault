@@ -1,7 +1,7 @@
 const express = require('express');
 const { StringDecoder } = require('string_decoder');
 const axios = require('axios');
-const { APIError, sanitizeResponseData, readErrorResponseData } = require('../utils/errors');
+const { APIError, redactUrl, sanitizeResponseData, readErrorResponseData } = require('../utils/errors');
 const { hasActiveRequest, startRequest, endRequest } = require('../utils/requestTracker');
 const { requestWithRateLimiting } = require('../utils/rateLimiter');
 const { serverLogger } = require('../config/logger');
@@ -206,7 +206,7 @@ router.post('/translate', async (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
 
-    const response = await requestWithRateLimiting(apiKey =>
+    const response = await requestWithRateLimiting('translate', apiKey =>
       axios.post(
         `${CONFIG.API.GEMINI_URL}?key=${apiKey}`,
         {
@@ -272,7 +272,7 @@ router.post('/translate', async (req, res) => {
         headers: err.response?.headers,
         errorMessage: errorResponseData,
         errorDetails: typeof errorResponseData === 'object' ? errorResponseData : { rawMessage: errorResponseData },
-        requestUrl: err.config?.url,
+        requestUrl: redactUrl(err.config?.url),
         requestMethod: err.config?.method
       };
       serverLogger.error('Gemini API Error in translate endpoint:', logData);
