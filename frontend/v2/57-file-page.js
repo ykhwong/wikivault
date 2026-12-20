@@ -127,8 +127,14 @@ WV.FilePageView = class {
 			this.onEditorChange(draft.text, { skipDraft: true });
 			this.showDraftBanner(draft);
 		} else {
-			await this.setMode('source');
+			await this.setMode(this.requestedMode || 'source');
 		}
+	}
+
+	/** Mode asked for from outside (terminal: open → read, vi → source), as in 55-wiki-page.js */
+	requestMode(mode) {
+		if (this.doc && this.mode) this.setMode(mode);
+		else this.requestedMode = mode;
 	}
 
 	/** The button the space needs before it can be read: allow (local), log in (cloud) */

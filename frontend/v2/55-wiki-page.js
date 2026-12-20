@@ -1,7 +1,8 @@
 // Tab of a wiki page (wiki://kowiki/컴퓨터), design §7.2.
 //
 // Modes (buttons on the bar under the tabs):
-//   read     rendered HTML (action=parse)
+//   read     rendered HTML (action=parse); every page opens in this mode
+//            (except a CodeMirror draft waiting to be restored)
 //   source   wikitext. kowiki: the 2017 wikitext editor in an iframe (54-frame-editor.js);
 //            other wikis, non-wikitext pages and pages the user cannot edit:
 //            CodeMirror (53-source-editor.js) + preview, saved through mw.Api/ForeignApi
@@ -119,6 +120,7 @@ WV.WikiPageView = class {
 			this.deleteButton
 		);
 
+		this.categoryBar = new WV.CategoryBar(this.wiki);
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
 		this.readEl = WV.h('div', { class: 'wv2-wiki-page wv2-page-surface', hidden: true });
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
@@ -126,7 +128,7 @@ WV.WikiPageView = class {
 		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' },
 			WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
 		panel.classList.add('wv2-page-panel');
-		panel.append(this.banner, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
+		panel.append(this.categoryBar.el, this.banner, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
 		this.updateModeButtons();
 	}
 
@@ -182,7 +184,7 @@ WV.WikiPageView = class {
 			this.onEditorChange(draft.text, { skipDraft: true });
 			this.showDraftBanner(draft);
 		} else {
-			await this.setMode(this.canEdit() ? 'source' : 'read');
+			await this.setMode(this.requestedMode || 'read');
 		}
 	}
 
@@ -199,6 +201,7 @@ WV.WikiPageView = class {
 		this.lockEl.hidden = !level && this.canEdit();
 		this.lockEl.textContent = '🔒 ' + (level || '읽기 전용');
 		this.lockEl.title = tips.slice(1).join('\n');
+		this.categoryBar.set(doc.categories || []);
 		this.deleteButton.hidden = !doc.exists;
 		this.protectButton.hidden = !(doc.actions && doc.actions.protect);
 		if (this.translateButton) {
@@ -249,6 +252,15 @@ WV.WikiPageView = class {
 			this.editor.focus();
 		}
 		this.updateModeButtons();
+	}
+
+	/**
+	 * Mode asked for from outside (terminal: open → read, vi → source). Before the
+	 * page has loaded it becomes the first mode; a restored draft stays in source.
+	 */
+	requestMode(mode) {
+		if (this.doc && this.mode) this.setMode(mode);
+		else this.requestedMode = mode;
 	}
 
 	updateModeButtons() {
@@ -555,12 +567,85 @@ WV.WikiPageView = class {
 	}
 
 	dispose() {
+		this.categoryBar.dispose();
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		// The tab was closed: unsaved changes were given up (tabs.close asked first)
 		if (this.editor && this.canEdit()) WV.drafts.remove(this.uri);
 		if (this.editor) this.editor.destroy();
 		if (this.frame) this.frame.destroy();
+	}
+};
+
+/**
+ * Bar at the top of a wiki page tab with the page's categories (if it has any).
+ * One line; when they do not fit, a ▼ button on the right unfolds all of them.
+ * Hidden categories (__HIDDENCAT__) are dashed, muted and italic, after the others.
+ * A click opens the category page as a tab (Ctrl/Shift+click: on the wiki).
+ */
+WV.CategoryBar = class {
+	constructor(wiki) {
+		this.wiki = wiki;
+		this.expanded = false;
+		this.list = WV.h('div', { class: 'wv2-catbar-list' });
+		this.toggle = WV.h('button', {
+			type: 'button',
+			class: 'wv2-icon-button wv2-catbar-toggle',
+			title: '모든 분류 보기',
+			'aria-expanded': 'false',
+			hidden: true,
+			onclick: () => this.setExpanded(!this.expanded)
+		}, '▼');
+		this.el = WV.h('div', { class: 'wv2-catbar', hidden: true, role: 'navigation', 'aria-label': '분류' },
+			WV.h('span', { class: 'wv2-catbar-label' }, '분류'), this.list, this.toggle);
+		this.observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.measure()) : null;
+		if (this.observer) this.observer.observe(this.list);
+	}
+
+	set(categories) {
+		const sorted = categories.filter((c) => !c.hidden).concat(categories.filter((c) => c.hidden));
+		const host = WV.wiki.host(this.wiki);
+		this.list.replaceChildren(...sorted.map((c) => {
+			const name = c.title.replace(/^[^:]*:/, '');
+			return WV.h('a', {
+				class: 'wv2-catbar-item' + (c.hidden ? ' wv2-catbar-hidden' : ''),
+				href: 'https://' + host + '/wiki/' + encodeURIComponent(c.title.replace(/ /g, '_')),
+				target: '_blank',
+				rel: 'noopener',
+				title: c.title + (c.hidden ? ' (숨은 분류)' : ''),
+				onclick: (e) => {
+					if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+					e.preventDefault();
+					WV.tabs.open(WV.uri.wiki(this.wiki, c.title));
+				}
+			}, name);
+		}));
+		const hiddenCount = sorted.filter((c) => c.hidden).length;
+		this.el.title = '분류 ' + (sorted.length - hiddenCount) + '개' + (hiddenCount ? ', 숨은 분류 ' + hiddenCount + '개' : '');
+		this.el.hidden = !sorted.length;
+		this.measure();
+	}
+
+	setExpanded(expanded) {
+		this.expanded = expanded;
+		this.el.classList.toggle('wv2-catbar-expanded', expanded);
+		this.toggle.textContent = expanded ? '▲' : '▼';
+		this.toggle.title = expanded ? '분류 접기' : '모든 분류 보기';
+		this.toggle.setAttribute('aria-expanded', String(expanded));
+		this.measure();
+	}
+
+	// The ▼ button only when one line is not enough (it stays while unfolded)
+	measure() {
+		if (this.el.hidden || !this.list.firstChild) return;
+		const overflow = this.expanded
+			? this.list.scrollHeight > this.list.firstChild.offsetHeight * 1.5 + 8
+			: this.list.scrollWidth > this.list.clientWidth + 1;
+		this.toggle.hidden = !overflow;
+	}
+
+	dispose() {
+		if (this.observer) this.observer.disconnect();
 	}
 };
 

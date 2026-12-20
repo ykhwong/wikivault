@@ -6,7 +6,7 @@
 //   scheme                      'wiki' | 'local' | 'cloud'
 //   uriFor(path)                -> Promise<string>  path '/일반/컴퓨터.wiki' -> URI
 //   pathFor(uri)                -> Promise<string>  URI -> path (with '.wiki')
-//   read(uri)                   -> Promise<Document>
+//   read(uri)                   -> Promise<Document> (wiki: also categories [{title, hidden}])
 //   list(dirPath, options)      -> Promise<Listing>         (explorer step)
 //   write(uri, text, options)   -> Promise<SaveResult>      (editor step)
 //   preview(uri, text)          -> Promise<{displayTitle, html}>  rendered unsaved text
@@ -75,8 +75,10 @@ WV.WikiSpace = class {
 		const res = await WV.wiki.api(this.wiki).get({
 			action: 'query',
 			titles: title,
-			prop: 'revisions|info',
+			prop: 'revisions|info|categories',
 			rvprop: 'ids|timestamp|content',
+			clprop: 'hidden',
+			cllimit: 'max',
 			rvslots: 'main',
 			inprop: 'protection',
 			intestactions: 'edit|move|protect|delete',
@@ -99,6 +101,8 @@ WV.WikiSpace = class {
 			protection: page.protection || [],
 			actions: page.actions || {},
 			redirect: !!page.redirect,
+			// categories of the saved revision; hidden ones carry __HIDDENCAT__
+			categories: (page.categories || []).map((c) => ({ title: c.title, hidden: !!c.hidden })),
 			user: res.query && res.query.userinfo
 				? { name: res.query.userinfo.name, anon: !!res.query.userinfo.anon }
 				: null

@@ -19,15 +19,16 @@ WV.termCommands = {
 		['cd [폴더]', '폴더 이동 (..: 위로, 인자 없음: 맨 위)'],
 		['ls [폴더]', '폴더 내용 (위키는 200개씩 나눠서 보여 줍니다)'],
 		['cat 문서.wiki', '문서 내용 보기'],
-		['vi | vim | nano | ed 문서.wiki', '문서를 새 탭으로 열기 (없는 문서는 새로 만듦)'],
-		['vi | vim | nano | ed .', '지금 위치를 탐색기로 열기'],
+		['open 문서.wiki', '문서를 탭에서 읽기 모드로 열기'],
+		['vi | vim | nano | ed 문서.wiki', '문서를 탭에서 편집 모드로 열기 (없는 문서는 새로 만듦)'],
+		['open | vi | vim | nano | ed .', '지금 위치를 탐색기로 열기'],
 		['mv 문서A.wiki 문서B.wiki', '이름 바꾸기 / 문서 이동 (같은 스페이스 안에서)'],
 		['cp 문서A.wiki 문서B.wiki', '복사 (스페이스 사이도 가능, 예: cp 컴퓨터.wiki local:/일반/)'],
 		['pp 문서.wiki', '위키 문서 보호 설정 (보호 권한이 있을 때)'],
 		['clear', '화면 지우기 (Ctrl+L)']
 	],
 
-	COMMANDS: ['help', 'pwd', 'space', 'cd', 'ls', 'cat', 'vi', 'vim', 'nano', 'ed', 'mv', 'cp', 'pp', 'clear'],
+	COMMANDS: ['help', 'pwd', 'space', 'cd', 'ls', 'cat', 'open', 'vi', 'vim', 'nano', 'ed', 'mv', 'cp', 'pp', 'clear'],
 
 	// --- Parsing ---
 
@@ -92,7 +93,7 @@ WV.termCommands = {
 		const name = tokens[0].value;
 		const args = tokens.slice(1).map((t) => t.value);
 		const command = {
-			help: this.help, pwd: this.pwd, space: this.space, cd: this.cd, ls: this.ls, cat: this.cat,
+			help: this.help, pwd: this.pwd, space: this.space, cd: this.cd, ls: this.ls, cat: this.cat, open: this.view,
 			vi: this.edit, vim: this.edit, nano: this.edit, ed: this.edit, mv: this.mv, cp: this.cp, pp: this.pp, clear: this.clearScreen
 		}[name];
 		if (!command) {
@@ -205,7 +206,17 @@ WV.termCommands = {
 		if (!doc.text) term.print('(빈 문서)', 'wv2-term-dim');
 	},
 
-	async edit(term, args, name) {
+	/** open: the page in a tab, in read mode */
+	view(term, args, name) {
+		return this.openTab(term, args, name, 'read');
+	},
+
+	/** vi, vim, nano, ed: the page in a tab, in edit mode (source; read-only source without edit rights) */
+	edit(term, args, name) {
+		return this.openTab(term, args, name, 'source');
+	},
+
+	async openTab(term, args, name, mode) {
 		const arg = args[0];
 		if (!arg) throw new Error(name + ': 열 문서를 지정해 주세요. (지금 위치를 탐색기로 열려면 "' + name + ' .")');
 		const loc = WV.termfs.resolve(term.loc, arg);
@@ -223,8 +234,9 @@ WV.termCommands = {
 			}
 		}
 		const { uri } = await this.pageArg(term, name, arg);
-		WV.tabs.open(uri);
-		term.print(WV.uri.label(uri) + ' 을(를) 탭으로 열었습니다.', 'wv2-term-dim');
+		const tab = WV.tabs.open(uri);
+		if (tab && tab.view.requestMode) tab.view.requestMode(mode);
+		term.print(WV.uri.label(uri) + ' 을(를) ' + (mode === 'read' ? '읽기' : '편집') + ' 모드로 열었습니다.', 'wv2-term-dim');
 	},
 
 	/**
