@@ -579,8 +579,10 @@ WV.WikiPageView = class {
 
 /**
  * Bar at the top of a wiki page tab with the page's categories (if it has any).
- * One line; when they do not fit, a ▼ button on the right unfolds all of them.
- * Hidden categories (__HIDDENCAT__) are dashed, muted and italic, after the others.
+ * Folded: the ordinary categories on one line. The ▼ button on the right appears
+ * when that line is not enough or when there are hidden categories (__HIDDENCAT__),
+ * and unfolds everything: the ordinary ones, then on a new line the hidden ones
+ * (dashed, muted, italic), which are not shown while folded.
  * A click opens the category page as a tab (Ctrl/Shift+click: on the wiki).
  */
 WV.CategoryBar = class {
@@ -603,26 +605,27 @@ WV.CategoryBar = class {
 	}
 
 	set(categories) {
-		const sorted = categories.filter((c) => !c.hidden).concat(categories.filter((c) => c.hidden));
 		const host = WV.wiki.host(this.wiki);
-		this.list.replaceChildren(...sorted.map((c) => {
-			const name = c.title.replace(/^[^:]*:/, '');
-			return WV.h('a', {
-				class: 'wv2-catbar-item' + (c.hidden ? ' wv2-catbar-hidden' : ''),
-				href: 'https://' + host + '/wiki/' + encodeURIComponent(c.title.replace(/ /g, '_')),
-				target: '_blank',
-				rel: 'noopener',
-				title: c.title + (c.hidden ? ' (숨은 분류)' : ''),
-				onclick: (e) => {
-					if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
-					e.preventDefault();
-					WV.tabs.open(WV.uri.wiki(this.wiki, c.title));
-				}
-			}, name);
-		}));
-		const hiddenCount = sorted.filter((c) => c.hidden).length;
-		this.el.title = '분류 ' + (sorted.length - hiddenCount) + '개' + (hiddenCount ? ', 숨은 분류 ' + hiddenCount + '개' : '');
-		this.el.hidden = !sorted.length;
+		const item = (c) => WV.h('a', {
+			class: 'wv2-catbar-item' + (c.hidden ? ' wv2-catbar-hidden' : ''),
+			href: 'https://' + host + '/wiki/' + encodeURIComponent(c.title.replace(/ /g, '_')),
+			target: '_blank',
+			rel: 'noopener',
+			title: c.title + (c.hidden ? ' (숨은 분류)' : ''),
+			onclick: (e) => {
+				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+				e.preventDefault();
+				WV.tabs.open(WV.uri.wiki(this.wiki, c.title));
+			}
+		}, c.title.replace(/^[^:]*:/, ''));
+		const shown = categories.filter((c) => !c.hidden).map(item);
+		const hidden = categories.filter((c) => c.hidden).map(item);
+		// Line break before the hidden ones, used only while unfolded (CSS)
+		const brk = shown.length && hidden.length ? [WV.h('span', { class: 'wv2-catbar-break', 'aria-hidden': 'true' })] : [];
+		this.list.replaceChildren(...shown, ...brk, ...hidden);
+		this.hiddenCount = hidden.length;
+		this.el.hidden = !categories.length;
+		this.updateToggleTitle();
 		this.measure();
 	}
 
@@ -630,14 +633,24 @@ WV.CategoryBar = class {
 		this.expanded = expanded;
 		this.el.classList.toggle('wv2-catbar-expanded', expanded);
 		this.toggle.textContent = expanded ? '▲' : '▼';
-		this.toggle.title = expanded ? '분류 접기' : '모든 분류 보기';
 		this.toggle.setAttribute('aria-expanded', String(expanded));
+		this.updateToggleTitle();
 		this.measure();
 	}
 
-	// The ▼ button only when one line is not enough (it stays while unfolded)
+	updateToggleTitle() {
+		this.toggle.title = this.expanded ? '분류 접기'
+			: '모든 분류 보기' + (this.hiddenCount ? ' (숨은 분류 ' + this.hiddenCount + '개 포함)' : '');
+	}
+
+	// The ▼ button when there are hidden categories, or when one line is not
+	// enough for the ordinary ones (it stays while unfolded)
 	measure() {
 		if (this.el.hidden || !this.list.firstChild) return;
+		if (this.hiddenCount) {
+			this.toggle.hidden = false;
+			return;
+		}
 		const overflow = this.expanded
 			? this.list.scrollHeight > this.list.firstChild.offsetHeight * 1.5 + 8
 			: this.list.scrollWidth > this.list.clientWidth + 1;

@@ -496,6 +496,9 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-catbar-label { flex: none; line-height: 20px; color: var(--wv2-fg-muted); }
 .wv2-catbar-list { flex: 1; min-width: 0; display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
 .wv2-catbar-expanded .wv2-catbar-list { flex-wrap: wrap; }
+.wv2-catbar-break { display: none; }
+.wv2-catbar:not(.wv2-catbar-expanded) .wv2-catbar-hidden { display: none; }
+.wv2-catbar-expanded .wv2-catbar-break { display: block; flex-basis: 100%; height: 0; }
 .wv2-catbar-item {
 	flex: none;
 	line-height: 18px;
