@@ -41,7 +41,7 @@
  * 68-terminal-commands.js  Terminal commands: cd ls cat vi mv cp ... and Tab completion
  * 69-delete.js      Delete dialog of wiki page tabs: delete now, or request a speedy deletion
  * 69-protect.js     Protect dialog of wiki page tabs (and the terminal's pp)
- * 70-statusbar.js   Status bar (notification counts)
+ * 70-statusbar.js   Status bar (cursor Ln/Col, notification counts)
  * 75-searchbox.js   Search box in the title bar (autocomplete)
  * 80-shell.js       Full-screen layout, open/close, menu definitions, Ctrl+S
  * 99-bootstrap.js   Startup (must be last)

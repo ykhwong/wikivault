@@ -211,12 +211,13 @@ WV.openExternal = (url) => {
 };
 
 // A link that opens uri as a tab of WikiVault; its href (the page on the wiki) is
-// still there for Ctrl/Shift/middle click and "open in a new tab".
+// still there for Ctrl/Shift/middle click and "open in a new tab". A redirect is
+// followed to its target, like any link in a page (WV.redirects, 55-wiki-page.js).
 WV.tabLink = (uri, href, attrs, ...children) => WV.h('a', Object.assign({
 	href,
 	onclick: (e) => {
 		if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 		e.preventDefault();
-		WV.tabs.open(uri);
+		WV.redirects.open(uri);
 	}
 }, attrs || {}), ...children);

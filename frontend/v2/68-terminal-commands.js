@@ -19,8 +19,8 @@ WV.termCommands = {
 		['cd [폴더]', '폴더 이동 (..: 위로, 인자 없음: 맨 위)'],
 		['ls [폴더]', '폴더 내용 (위키는 200개씩 나눠서 보여 줍니다)'],
 		['cat 문서.wiki', '문서 내용 보기'],
-		['open 문서.wiki', '문서를 탭에서 읽기 모드로 열기'],
-		['vi | vim | nano | ed 문서.wiki', '문서를 탭에서 편집 모드로 열기 (없는 문서는 새로 만듦)'],
+		['open 문서.wiki', '문서를 탭에서 읽기 모드로 열기 (넘겨주기는 대상 문서로 이동)'],
+		['vi | vim | nano | ed 문서.wiki', '문서를 탭에서 편집 모드로 열기 (넘겨주기 문서는 그 자체를 엶, 없는 문서는 새로 만듦)'],
 		['open | vi | vim | nano | ed .', '지금 위치를 탐색기로 열기'],
 		['mv 문서A.wiki 문서B.wiki', '이름 바꾸기 / 문서 이동 (같은 스페이스 안에서)'],
 		['cp 문서A.wiki 문서B.wiki', '복사 (스페이스 사이도 가능, 예: cp 컴퓨터.wiki local:/일반/)'],
@@ -234,9 +234,13 @@ WV.termCommands = {
 			}
 		}
 		const { uri } = await this.pageArg(term, name, arg);
-		const tab = WV.tabs.open(uri);
+		// open follows a redirect like a link click ("X에서 넘어옴" on the target's tab);
+		// vi and the others edit the redirect page itself
+		const { tab, redirect } = mode === 'read' ? await WV.redirects.open(uri) : { tab: WV.tabs.open(uri), redirect: null };
 		if (tab && tab.view.requestMode) tab.view.requestMode(mode);
-		term.print(WV.uri.label(uri) + ' 을(를) ' + (mode === 'read' ? '읽기' : '편집') + ' 모드로 열었습니다.', 'wv2-term-dim');
+		const shown = redirect ? WV.uri.label(WV.uri.wiki(redirect.wiki, redirect.to)) : WV.uri.label(uri);
+		term.print(shown + ' 을(를) ' + (mode === 'read' ? '읽기' : '편집') + ' 모드로 열었습니다.' +
+			(redirect ? ' (' + redirect.from + '에서 넘어옴)' : ''), 'wv2-term-dim');
 	},
 
 	/**

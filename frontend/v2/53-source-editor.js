@@ -5,6 +5,7 @@
 //   const editor = await WV.SourceEditor.create(container, { text, readOnly, plain, lang, onChange })
 //   editor.getValue() / setValue(text) / focus() / setWrap(bool) / destroy()
 //   editor.getCursorLine() / goToLine(n) / onCursor(fn) (for the outline, 63-outline.js)
+//   editor.getCursor() → { line, col, selected, lines } (for the status bar, 70-statusbar.js)
 // onChange(text) is called on every edit made by the user (not by setValue).
 // Read-only editors can still be selected and copied (design: "복사는 가능하다").
 
@@ -98,6 +99,7 @@ WV.SourceEditor = class {
 		} finally {
 			this.settingValue = false;
 		}
+		WV.events.emit('cursor'); // a programmatic change fires no DOM event for the status bar
 	}
 
 	focus() {
@@ -112,6 +114,30 @@ WV.SourceEditor = class {
 			return state.doc.lineAt(state.selection.main.head).number;
 		}
 		return this.textarea.value.slice(0, this.textarea.selectionStart).split('\n').length;
+	}
+
+	/**
+	 * Cursor for the status bar (70-statusbar.js), like VS Code's "Ln 12, Col 5 (3 selected)":
+	 * line and col counted from 1, selected = characters in the selection(s), lines = total lines.
+	 */
+	getCursor() {
+		if (this.cm) {
+			const state = this.cm.view.state;
+			const head = state.selection.main.head;
+			const line = state.doc.lineAt(head);
+			const selected = state.selection.ranges.reduce((sum, r) => sum + (r.to - r.from), 0);
+			return { line: line.number, col: head - line.from + 1, selected, lines: state.doc.lines };
+		}
+		const ta = this.textarea;
+		const head = ta.selectionDirection === 'backward' ? ta.selectionStart : ta.selectionEnd;
+		const before = ta.value.slice(0, head);
+		const lineStart = before.lastIndexOf('\n') + 1;
+		return {
+			line: before.split('\n').length,
+			col: head - lineStart + 1,
+			selected: ta.selectionEnd - ta.selectionStart,
+			lines: ta.value.split('\n').length
+		};
 	}
 
 	/**
@@ -137,6 +163,7 @@ WV.SourceEditor = class {
 				scrollIntoView: typeof EditorView.scrollIntoView !== 'function'
 			});
 			view.focus();
+			WV.events.emit('cursor'); // a programmatic move fires no DOM event for the status bar
 			return;
 		}
 		const ta = this.textarea;
@@ -148,6 +175,7 @@ WV.SourceEditor = class {
 		// Approximate without wrapping: line height times the line number
 		const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 18;
 		ta.scrollTop = Math.max(0, (n - 1) * lineHeight - 8);
+		WV.events.emit('cursor');
 	}
 
 	// Line wrapping follows 보기 → 자동 줄 바꿈. CodeMirror measures lines from the

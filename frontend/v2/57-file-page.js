@@ -133,6 +133,11 @@ WV.FilePageView = class {
 		}
 	}
 
+	/** The editor whose cursor the status bar shows (70-statusbar.js), null in read mode */
+	cursorEditor() {
+		return this.mode === 'source' ? this.editor : null;
+	}
+
 	/** Mode asked for from outside (terminal: open → read, vi → source), as in 55-wiki-page.js */
 	requestMode(mode) {
 		if (this.doc && this.mode) this.setMode(mode);

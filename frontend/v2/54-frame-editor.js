@@ -12,6 +12,7 @@
 //   frame.open('source' | 'visual')   loads, or switches the open editor in place
 //   frame.showSaveDialog()             MediaWiki's save dialog (Ctrl+S, 파일 → 저장)
 //   frame.modified                     unsaved changes in the frame
+//   frame.getCursor() / goToLine(n)    cursor line/column of the source editor (70-statusbar.js)
 //   frame.destroy()
 
 WV.FrameEditor = class {
@@ -122,12 +123,20 @@ WV.FrameEditor = class {
 					// the frame now shows the page, not an editor
 					this.target = null;
 					this.setModified(false);
+					WV.events.emit('cursor');
 					if (this.options.onClosed) this.options.onClosed();
 				});
 			}
 			if (this.target) {
 				const surface = this.surface();
 				if (surface) {
+					// Cursor moves for the status bar (a new model after each mode switch)
+					const model = surface.getModel();
+					if (!this.bound.has(model)) {
+						this.bound.add(model);
+						model.on('select', () => WV.events.emit('cursor'));
+						WV.events.emit('cursor');
+					}
 					const mode = surface.getMode() === 'source' ? 'source' : 'visual';
 					if (mode !== this.mode) {
 						this.mode = mode;
@@ -139,6 +148,73 @@ WV.FrameEditor = class {
 				clearInterval(this.pollTimer);
 			}
 		}, 700);
+	}
+
+	// --- Cursor for the status bar (70-statusbar.js) ---
+	// The 2017 wikitext editor is VisualEditor in source mode: its document is one
+	// paragraph per line of wikitext, so the paragraph of the cursor is its line.
+	// (The visual editor has no lines: no cursor there.)
+
+	sourceLines() {
+		const surface = this.surface();
+		if (!surface || surface.getMode() !== 'source') return null;
+		const model = surface.getModel();
+		const lines = model.getDocument().getDocumentNode().children
+			.filter((node) => node.getType() !== 'internalList');
+		return lines.length ? { surface, model, lines } : null;
+	}
+
+	/** { line, col, selected, lines } like WV.SourceEditor#getCursor, null without a source editor */
+	getCursor() {
+		let src;
+		try {
+			src = this.sourceLines();
+		} catch (e) {
+			return null;
+		}
+		if (!src) return null;
+		const selection = src.model.getSelection();
+		if (!selection || selection.isNull() || !selection.getRange) return null;
+		const range = selection.getRange();
+		const lines = src.lines;
+		// Line of a linear-model offset: the first paragraph that ends after it (binary search)
+		const position = (offset) => {
+			let lo = 0;
+			let hi = lines.length - 1;
+			while (lo < hi) {
+				const mid = (lo + hi) >> 1;
+				if (lines[mid].getOuterRange().end > offset) hi = mid;
+				else lo = mid + 1;
+			}
+			const inner = lines[lo].getRange();
+			return { index: lo, col: Math.max(0, Math.min(offset - inner.start, inner.getLength())) };
+		};
+		const head = position(range.to);
+		let selected = 0;
+		if (!range.isCollapsed()) {
+			const a = position(range.start);
+			const b = position(range.end);
+			if (a.index === b.index) {
+				selected = b.col - a.col;
+			} else {
+				// rest of the first line, the newlines, the lines between, start of the last line
+				selected = lines[a.index].getRange().getLength() - a.col + 1 + b.col;
+				for (let i = a.index + 1; i < b.index; i++) selected += lines[i].getRange().getLength() + 1;
+			}
+		}
+		return { line: head.index + 1, col: head.col + 1, selected, lines: lines.length };
+	}
+
+	/** Puts the cursor at the start of a line (from 1) of the source editor */
+	goToLine(line) {
+		const src = this.sourceLines();
+		if (!src) return;
+		const node = src.lines[Math.max(1, Math.min(line, src.lines.length)) - 1];
+		const Range = this.iframe.contentWindow.ve.Range;
+		src.surface.getView().focus();
+		src.model.setLinearSelection(new Range(node.getRange().start));
+		if (src.surface.scrollSelectionIntoView) src.surface.scrollSelectionIntoView();
+		this.focus();
 	}
 
 	setModified(modified) {

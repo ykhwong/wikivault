@@ -95,6 +95,11 @@ WV.UntitledView = class {
 		await this.showEditor();
 	}
 
+	/** The editor whose cursor the status bar shows (70-statusbar.js), null while a translation streams in */
+	cursorEditor() {
+		return this.sourceEl && !this.sourceEl.hidden ? this.editor : null;
+	}
+
 	applyMeta() {
 		if (this.meta.label) this.title = this.meta.label;
 		this.tooltip = this.title + (this.meta.source ? '\n원본: [' + this.meta.source.wiki + '] ' + this.meta.source.title + ' (판 ' + this.meta.source.revid + ')' : '');

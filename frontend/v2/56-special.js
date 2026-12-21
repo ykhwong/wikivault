@@ -171,7 +171,8 @@ WV.special = {
 		const uri = a.dataset.wv2Uri || WV.wikiHtml.uriFromUrl(a.href, wiki);
 		if (uri && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
 			e.preventDefault();
-			if (!(inPlace && inPlace(uri))) WV.tabs.open(uri);
+			// redirects are followed to their target ("X에서 넘어옴", 55-wiki-page.js)
+			if (!(inPlace && inPlace(uri))) WV.redirects.open(uri);
 			return;
 		}
 		if (!a.target) {
@@ -547,7 +548,7 @@ WV.StatsFrame = class {
 		e.preventDefault();
 		const uri = WV.wikiHtml.uriFromUrl(a.href, this.view.wiki);
 		if (!uri || e.ctrlKey || e.metaKey || e.shiftKey) WV.openExternal(a.href);
-		else WV.tabs.open(uri);
+		else WV.redirects.open(uri);
 	}
 
 	dispose() {

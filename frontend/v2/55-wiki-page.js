@@ -122,6 +122,8 @@ WV.WikiPageView = class {
 		);
 
 		this.categoryBar = new WV.CategoryBar(this.wiki);
+		// "X에서 넘어옴" when a link (or the terminal's open) followed a redirect here
+		this.redirectNote = WV.h('div', { class: 'wv2-page-banner wv2-redirect-note', hidden: true });
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
 		this.readEl = WV.h('div', { class: 'wv2-wiki-page wv2-page-surface', hidden: true });
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
@@ -129,7 +131,7 @@ WV.WikiPageView = class {
 		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' },
 			WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
 		panel.classList.add('wv2-page-panel');
-		panel.append(this.categoryBar.el, this.banner, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
+		panel.append(this.redirectNote, this.categoryBar.el, this.banner, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
 		this.updateModeButtons();
 	}
 
@@ -266,8 +268,16 @@ WV.WikiPageView = class {
 		if (mode === 'read') {
 			if (this.readStale) {
 				this.readStale = false;
-				if (this.doc.exists) WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title);
-				else this.readEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
+				this.readReady = false;
+				if (this.doc.exists) {
+					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title).then((result) => {
+						if (!result) return;
+						this.readReady = true;
+						this.scrollToFragment();
+					});
+				} else {
+					this.readEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
+				}
 			}
 			if (this.doc.exists) this.outline.showHtml(this.readEl);
 			else this.outline.showMessage('이 문서는 아직 없습니다.');
@@ -295,6 +305,71 @@ WV.WikiPageView = class {
 			this.editor.focus();
 		}
 		this.updateModeButtons();
+	}
+
+	// --- Arrived through a redirect (WV.redirects.open) ---
+
+	/**
+	 * Shows "X에서 넘어옴" at the top of the tab, with a link to the redirect page
+	 * itself (read mode, not followed again) and one to edit it (source mode).
+	 * fragment: the section the redirect points to (scrolled to in read mode).
+	 */
+	showRedirectedFrom(fromTitle, fragment) {
+		const fromUri = WV.uri.wiki(this.wiki, fromTitle);
+		const openFrom = (mode) => {
+			const existed = !!WV.tabs.findByUri(fromUri);
+			const tab = WV.tabs.open(fromUri);
+			// an open tab keeps its mode (and unsaved edits) unless editing was asked for
+			if (tab && tab.view.requestMode && (mode === 'source' || !existed)) tab.view.requestMode(mode);
+		};
+		const fromLink = WV.h('a', {
+			href: WV.wikiUrl(this.wiki, fromTitle, { redirect: 'no' }),
+			title: fromTitle + ' (넘겨주기 문서 자체 열기)',
+			onclick: (e) => {
+				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+				e.preventDefault();
+				openFrom('read');
+			}
+		}, fromTitle);
+		this.redirectNote.replaceChildren(
+			WV.h('span', null, '↪ ', fromLink, '에서 넘어왔습니다.'),
+			WV.h('button', {
+				type: 'button',
+				class: 'wv2-button',
+				title: fromTitle + ' 넘겨주기 문서를 원본 편집 모드로 열기',
+				onclick: () => openFrom('source')
+			}, '넘겨주기 편집'),
+			WV.h('button', {
+				type: 'button',
+				class: 'wv2-icon-button',
+				title: '닫기',
+				onclick: () => this.clearRedirectedFrom()
+			}, WV.icon('close'))
+		);
+		this.redirectNote.hidden = false;
+		this.fragment = fragment || null;
+		if (this.readReady) this.scrollToFragment();
+	}
+
+	clearRedirectedFrom() {
+		this.redirectNote.hidden = true;
+		this.redirectNote.replaceChildren();
+	}
+
+	/** Scrolls read mode to the section a redirect pointed to (once) */
+	scrollToFragment() {
+		const fragment = this.fragment;
+		if (!fragment || this.mode !== 'read' || !this.readReady) return;
+		this.fragment = null;
+		const id = fragment.replace(/ /g, '_');
+		const target = this.readEl.querySelector('[id="' + CSS.escape(id) + '"]');
+		if (target) target.scrollIntoView({ block: 'start' });
+	}
+
+	/** The editor whose cursor the status bar shows (70-statusbar.js), null in read mode */
+	cursorEditor() {
+		if (!this.doc || this.mode === 'read') return null;
+		return (this.useFrame ? this.frame : this.editor) || null;
 	}
 
 	/**
@@ -663,7 +738,7 @@ WV.CategoryBar = class {
 			onclick: (e) => {
 				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
 				e.preventDefault();
-				WV.tabs.open(WV.uri.wiki(this.wiki, c.title));
+				WV.redirects.open(WV.uri.wiki(this.wiki, c.title));
 			}
 		}, c.title.replace(/^[^:]*:/, ''));
 		const shown = categories.filter((c) => !c.hidden).map(item);
@@ -752,4 +827,47 @@ WV.saveAll = async () => {
 	}
 	WV.notify(batch.length + '개 중 ' + saved + '개를 저장했습니다.' +
 		(!pages.length && left.length ? ' 위키 편집기(iframe) 탭 ' + left.length + '개는 각 탭에서 저장해 주세요.' : ''));
+};
+
+/**
+ * Opening a page the way a link click does: a redirect is followed to its target,
+ * whose tab then says where it came from (showRedirectedFrom: "X에서 넘어옴" with a
+ * link to edit the redirect). Used by links in pages and the terminal's open.
+ * The explorer and the terminal's vi open a redirect page itself (WV.tabs.open).
+ */
+WV.redirects = {
+	/**
+	 * The target of a redirect on the same wiki, or null (no redirect, special page,
+	 * missing page, a redirect to another wiki, or the lookup failed)
+	 * @returns {Promise<{wiki: string, from: string, to: string, fragment: string|null}|null>}
+	 */
+	async resolve(uri) {
+		const p = WV.uri.parse(uri);
+		if (!p || p.scheme !== 'wiki' || !WV.wiki.exists(p.wiki) || WV.isSpecialTitle(p.title)) return null;
+		// An open tab of a page known not to be a redirect: nothing to ask
+		const open = WV.tabs.findByUri(uri);
+		if (open && open.view.doc && !open.view.doc.redirect) return null;
+		let res;
+		try {
+			res = await WV.wiki.api(p.wiki).get({ action: 'query', titles: p.title, redirects: 1, formatversion: 2 });
+		} catch (e) {
+			console.warn('WikiVault v2: redirect lookup failed', uri, e);
+			return null;
+		}
+		const r = res.query && res.query.redirects && res.query.redirects[0];
+		if (!r || r.tointerwiki || !r.to) return null;
+		return { wiki: p.wiki, from: r.from, to: r.to, fragment: r.tofragment || null };
+	},
+
+	/**
+	 * Opens uri as a tab, following a redirect.
+	 * @returns {Promise<{tab: Object|null, redirect: Object|null}>}
+	 */
+	async open(uri, options) {
+		const redirect = await this.resolve(uri);
+		if (!redirect) return { tab: WV.tabs.open(uri, options), redirect: null };
+		const tab = WV.tabs.open(WV.uri.wiki(redirect.wiki, redirect.to), options);
+		if (tab && tab.view.showRedirectedFrom) tab.view.showRedirectedFrom(redirect.from, redirect.fragment);
+		return { tab, redirect };
+	}
 };
