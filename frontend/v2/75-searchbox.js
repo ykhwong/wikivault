@@ -1,7 +1,10 @@
 // Search box in the title bar (design §10.1).
-// Typing shows title suggestions (list=prefixsearch on the chosen wiki) without
-// opening anything. Enter on a suggestion opens it; Enter on the typed text opens
-// that page when it exists (redirects followed), else the search tab (56-search.js).
+// Typing shows the same suggestions as Wikipedia's own search box (as v1 did): the
+// completion search (generator=prefixsearch) of the chosen wiki with the profile of the
+// user's 환경 설정 → 검색 완성 (cirrussearch-pref-completion-profile), each with its
+// image, short description and the redirect it was found by ("X에서 넘어옴").
+// Nothing opens while typing. Enter on a suggestion opens it; Enter on the typed text
+// opens that page when it exists (redirects followed), else the search tab (56-search.js).
 
 WV.searchbox = {
 	DEBOUNCE_MS: 200,
@@ -48,22 +51,77 @@ WV.searchbox = {
 			this.show([]);
 			return;
 		}
-		let titles = [];
+		let pages = [];
 		try {
-			const res = await WV.wiki.call(WV.wiki.api(wiki).get({
-				action: 'query',
-				list: 'prefixsearch',
-				pssearch: query,
-				pslimit: this.LIMIT,
-				formatversion: 2
-			}));
-			titles = ((res.query && res.query.prefixsearch) || []).map((p) => p.title);
+			pages = await WV.searchbox.complete(wiki, query, { limit: this.LIMIT, ns: 0, details: true });
 		} catch (e) {
-			console.warn('WikiVault v2: prefixsearch failed', e);
+			console.warn('WikiVault v2: completion search failed', e);
 		}
 		if (token !== this.token) return; // a newer query is on its way
-		this.show(titles.map((title) => ({ kind: 'page', title }))
+		this.show(pages.map((p) => Object.assign({ kind: 'page' }, p))
 			.concat([{ kind: 'search', title: query }]));
+	},
+
+	/** The user's 검색 완성 preference (completion profile), or null for the wiki's default */
+	profile() {
+		const value = mw.user && mw.user.options ? mw.user.options.get('cirrussearch-pref-completion-profile') : null;
+		return typeof value === 'string' && value ? value : null;
+	},
+
+	/**
+	 * Wikipedia's title completion search (also used by the explorer, 65-explorer.js).
+	 * @param {Object} options limit, ns (namespace id), details (image + short description)
+	 * @returns {Promise<{title: string, from: string[], description?: string, thumb?: string}[]>}
+	 *   in the search's order; from: the redirects it was found by
+	 */
+	async complete(wiki, query, options = {}) {
+		const params = {
+			action: 'query',
+			generator: 'prefixsearch',
+			gpssearch: query,
+			gpsnamespace: options.ns || 0,
+			gpslimit: options.limit || 10,
+			redirects: 1,
+			formatversion: 2
+		};
+		if (options.details) {
+			Object.assign(params, { prop: 'pageimages|description', piprop: 'thumbnail', pithumbsize: 80, pilimit: 'max' });
+		}
+		const profile = this.profile();
+		let res;
+		try {
+			res = await WV.wiki.call(WV.wiki.api(wiki).get(Object.assign({ gpsprofile: profile || undefined }, params)));
+		} catch (e) {
+			if (!profile) throw e;
+			res = await WV.wiki.call(WV.wiki.api(wiki).get(params)); // that wiki does not know the profile
+		}
+		const q = res.query || {};
+		const from = {};
+		(q.redirects || []).forEach((r) => { (from[r.to] = from[r.to] || []).push(r.from); });
+		return (q.pages || [])
+			.filter((p) => !p.missing && !p.invalid)
+			.sort((a, b) => (a.index || 0) - (b.index || 0))
+			.map((p) => ({
+				title: p.title,
+				from: from[p.title] || [],
+				description: p.description || '',
+				thumb: p.thumbnail ? p.thumbnail.source : null
+			}));
+	},
+
+	/** One suggestion: image (or a placeholder), title (+ redirect), short description */
+	optionContent(item) {
+		if (item.kind === 'search') {
+			return [WV.h('span', { class: 'wv2-search-thumb wv2-search-thumb-icon' }, WV.icon('search')),
+				WV.h('span', { class: 'wv2-search-text' }, WV.h('span', { class: 'wv2-search-title' }, '"' + item.title + '"이(가) 포함된 문서 검색'))];
+		}
+		const thumb = item.thumb
+			? WV.h('img', { class: 'wv2-search-thumb', src: item.thumb, alt: '', loading: 'lazy' })
+			: WV.h('span', { class: 'wv2-search-thumb wv2-search-thumb-icon' }, WV.icon('image'));
+		return [thumb, WV.h('span', { class: 'wv2-search-text' },
+			WV.h('span', { class: 'wv2-search-title' }, item.title,
+				item.from && item.from.length ? WV.h('span', { class: 'wv2-search-from' }, ' (' + item.from.join(', ') + '에서 넘어옴)') : null),
+			item.description ? WV.h('span', { class: 'wv2-search-desc' }, item.description) : null)];
 	},
 
 	show(items) {
@@ -72,11 +130,12 @@ WV.searchbox = {
 		this.dropdown.replaceChildren(...items.map((item, index) => WV.h('li', {
 			class: 'wv2-search-option' + (item.kind === 'search' ? ' wv2-search-fulltext' : ''),
 			role: 'option',
+			title: item.kind === 'page' ? item.title : null,
 			onmousedown: (e) => {
 				e.preventDefault(); // keep the focus in the input
 				this.pick(index);
 			}
-		}, item.kind === 'search' ? '"' + item.title + '" 검색' : item.title)));
+		}, ...this.optionContent(item))));
 		this.dropdown.hidden = !items.length || document.activeElement !== this.input;
 	},
 

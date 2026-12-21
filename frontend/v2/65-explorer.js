@@ -10,6 +10,12 @@
 //   prefix search, shortcuts to 사용자:{me}/연습장 and 사용자:{me}/WikiVault,
 //   pages of 50/100/200 with previous/next (continuation tokens kept on a stack;
 //   no page numbers to jump to, no total count).
+//   Searching with 넘겨주기 포함 off: when the text is exactly a redirect's title (case
+//   aside), its target comes first ("컬러 — Color에서 넘어옴"), then the pages starting
+//   with the text as before. Redirects that only start with the text are not listed.
+//   Each page shows on the right in how many other languages it exists (the number of
+//   Wikipedia's 언어 button), and outside kowiki whether kowiki has it ("ko"; struck
+//   through when it does not; a click opens the Korean page).
 //   Click or Enter: own tab, in read mode; arrow keys: preview tab (debounced).
 // Defaults: kowiki, (일반), redirects left out. The last choice is kept per browser.
 
@@ -554,15 +560,23 @@ WV.explorer = {
 			return;
 		}
 
+		// Found through redirects (first page only, when redirects are not listed themselves)
+		const viaRedirects = s.prefix && !s.redirects && !s.stack.length
+			? this.redirectMatches(s.wiki, s.ns, s.prefix).catch((e) => {
+				console.warn('WikiVault v2: redirect search failed', e);
+				return [];
+			})
+			: Promise.resolve([]);
 		let result;
+		let redirected;
 		try {
-			result = await WV.spaces.wiki(s.wiki).listPages({
+			[result, redirected] = await Promise.all([WV.spaces.wiki(s.wiki).listPages({
 				ns: s.ns,
 				prefix: s.prefix,
 				redirects: s.redirects,
 				limit: s.pageSize,
 				next: s.current
-			});
+			}), viaRedirects]);
 		} catch (e) {
 			if (token !== this.loadToken) return;
 			console.warn('WikiVault v2: listing failed', e);
@@ -573,14 +587,123 @@ WV.explorer = {
 		if (token !== this.loadToken) return;
 		s.next = result.next;
 		const nsName = table.byId.get(s.ns).name;
-		this.setItems(result.pages.map((p) => ({
-			kind: 'page',
-			title: p.title,
-			redirect: p.redirect,
-			label: s.ns === 0 ? p.title : p.title.slice(nsName.length + 1)
-		})));
-		if (!result.pages.length) this.setStatus(s.prefix ? '"' + s.prefix + '"(으)로 시작하는 문서가 없습니다.' : '문서가 없습니다.');
+		const label = (title) => (s.ns === 0 || !title.startsWith(nsName + ':') ? title : title.slice(nsName.length + 1));
+		const items = redirected.map((r) => ({ kind: 'page', title: r.title, from: r.from, label: label(r.title) }))
+			.concat(result.pages.map((p) => ({ kind: 'page', title: p.title, redirect: p.redirect, label: label(p.title) })));
+		if (redirected.length && result.pages.length) items[redirected.length].sepBefore = true;
+		this.setItems(items);
+		if (!items.length) this.setStatus(s.prefix ? '"' + s.prefix + '"(으)로 시작하는 문서가 없습니다.' : '문서가 없습니다.');
+		else this.annotate(token, s.wiki, items);
 		this.updatePager(false);
+	},
+
+	/**
+	 * The redirect whose title is exactly the text (case aside), as its target:
+	 * [{ title, from: [redirects] }] (Color → [{ title: '컬러', from: ['Color'] }]).
+	 * Redirects that only start with the text (컬러 CRT…) are left out.
+	 */
+	async redirectMatches(wiki, ns, prefix) {
+		const norm = (t) => String(t).replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+		const table = await WV.wiki.table(wiki);
+		const nsName = ns === 0 ? '' : table.byId.get(ns).name;
+		const full = (t) => (ns === 0 || t.startsWith(nsName + ':') ? t : nsName + ':' + t);
+		const wanted = norm(full(prefix));
+		const result = [];
+		const add = (title, from) => {
+			if (norm(from) !== wanted) return;
+			const known = result.find((r) => r.title === title);
+			if (known) {
+				if (!known.from.includes(from)) known.from.push(from);
+			} else {
+				result.push({ title, from: [from] });
+			}
+		};
+		// The title itself (titles=X&redirects=1), and redirects Wikipedia's search
+		// reports for it whose title differs only in case (color, COLOR → 컬러)
+		const [exact, searched] = await Promise.all([
+			WV.wiki.call(WV.wiki.api(wiki).get({ action: 'query', titles: full(prefix), redirects: 1, formatversion: 2 })).catch(() => null),
+			WV.searchbox.complete(wiki, prefix, { ns, limit: 10 }).catch(() => [])
+		]);
+		((exact && exact.query && exact.query.redirects) || []).forEach((r) => add(r.to, r.from));
+		searched.forEach((p) => p.from.forEach((from) => add(p.title, from)));
+		return result;
+	},
+
+	// --- Languages (other Wikipedias, kowiki) ---
+
+	langCache: new Map(), // 'wiki|title' -> { count, ko: title|null }
+
+	/**
+	 * Puts the language count (and outside kowiki the Korean page) on the page items,
+	 * once known. Redirects count as their target. 50 titles per request.
+	 */
+	async annotate(token, wiki, items) {
+		const pages = items.filter((it) => it.kind === 'page' && it.title);
+		const missing = [...new Set(pages.map((it) => it.title))].filter((t) => !this.langCache.has(wiki + '|' + t));
+		const home = WV.wiki.isHome(wiki);
+		for (let i = 0; i < missing.length; i += 50) {
+			const batch = missing.slice(i, i + 50);
+			let res;
+			try {
+				const params = {
+					action: 'query',
+					titles: batch.join('|'),
+					redirects: 1,
+					prop: home ? 'langlinkscount' : 'langlinkscount|langlinks',
+					formatversion: 2
+				};
+				if (!home) Object.assign(params, { lllang: 'ko', lllimit: 'max' });
+				res = await WV.wiki.call(WV.wiki.api(wiki).get(params));
+			} catch (e) {
+				console.warn('WikiVault v2: language counts failed', e);
+				return;
+			}
+			const q = res.query || {};
+			const target = {};
+			batch.forEach((t) => { target[t] = t; });
+			(q.normalized || []).forEach((n) => { if (target[n.from] !== undefined) target[n.from] = n.to; });
+			const redirects = {};
+			(q.redirects || []).forEach((r) => { redirects[r.from] = r.to; });
+			const byTitle = {};
+			(q.pages || []).forEach((p) => { byTitle[p.title] = p; });
+			batch.forEach((t) => {
+				const resolved = redirects[target[t]] || target[t];
+				const p = byTitle[resolved];
+				if (!p || p.missing) return;
+				this.langCache.set(wiki + '|' + t, {
+					count: p.langlinkscount || 0,
+					ko: !home && p.langlinks && p.langlinks[0] ? p.langlinks[0].title : null
+				});
+			});
+			if (token !== this.loadToken) return;
+			pages.forEach((it) => this.showLangs(it, wiki));
+		}
+		if (token === this.loadToken) pages.forEach((it) => this.showLangs(it, wiki));
+	},
+
+	showLangs(item, wiki) {
+		const info = this.langCache.get(wiki + '|' + item.title);
+		if (!info || !item.metaEl || item.metaEl.firstChild) return;
+		const parts = [];
+		if (!WV.wiki.isHome(wiki)) {
+			parts.push(info.ko
+				? WV.h('button', {
+					type: 'button',
+					class: 'wv2-explorer-ko',
+					title: '한국어 위키백과: ' + info.ko + ' (클릭해서 열기)',
+					'aria-label': '한국어 위키백과에 있음: ' + info.ko,
+					onclick: (e) => {
+						e.stopPropagation();
+						this.openRead(WV.uri.wiki(WV.CONST.HOME_WIKI, info.ko));
+					}
+				}, 'ko')
+				: WV.h('span', { class: 'wv2-explorer-ko wv2-missing', title: '한국어 위키백과에 없음', 'aria-label': '한국어 위키백과에 없음' }, 'ko'));
+		}
+		parts.push(WV.h('span', {
+			class: 'wv2-explorer-langs' + (info.count ? '' : ' wv2-zero'),
+			title: info.count ? '다른 언어 위키백과 ' + info.count + '개' : '다른 언어 위키백과에 없음'
+		}, WV.icon('globe'), String(info.count)));
+		item.metaEl.append(...parts);
 	},
 
 	setStatus(text) {
@@ -606,33 +729,47 @@ WV.explorer = {
 			both: '폴더 (같은 이름의 문서도 있습니다. 오른쪽 아이콘으로 엽니다)',
 			other: '위키 문서(.wiki)가 아니어서 열 수 없습니다'
 		};
-		this.listEl.replaceChildren(...items.map((item, index) => {
-			const folderLike = item.kind === 'folder' || item.kind === 'both';
-			const openPage = item.kind === 'both' ? WV.h('button', {
-				type: 'button',
-				class: 'wv2-icon-button wv2-explorer-open',
-				title: '같은 이름의 문서 열기',
-				'aria-label': item.label + ' 문서 열기',
-				onclick: (e) => {
-					e.stopPropagation();
-					this.openRead(item.uri);
-				}
-			}, WV.icon('page')) : null;
-			item.el = WV.h('div', {
-				class: 'wv2-explorer-item' + (folderLike ? ' wv2-folder' : '') + (item.redirect ? ' wv2-redirect' : '') +
-					(item.kind === 'other' ? ' wv2-other' : ''),
-				role: 'option',
-				'aria-selected': 'false',
-				title: item.title ? item.title + (item.redirect ? ' (넘겨주기)' : '') : tips[item.kind] || item.label,
-				onclick: () => this.activateItem(index)
-			},
-			folderLike ? WV.icon('explorer') : WV.icon('page'),
-			WV.h('span', { class: 'wv2-explorer-label' }, item.label),
-			item.redirect ? WV.h('span', { class: 'wv2-explorer-tag' }, '↪') : null,
-			openPage);
-			return item.el;
-		}));
+		const rows = [];
+		items.forEach((item, index) => {
+			if (item.sepBefore) rows.push(WV.h('div', { class: 'wv2-explorer-sep', role: 'separator' }));
+			rows.push(this.itemElement(item, index, tips));
+		});
+		this.listEl.replaceChildren(...rows);
 		this.listEl.scrollTop = 0;
+	},
+
+	/** One row of the list (wiki pages get a slot for their languages, showLangs) */
+	itemElement(item, index, tips) {
+		const folderLike = item.kind === 'folder' || item.kind === 'both';
+		const openPage = item.kind === 'both' ? WV.h('button', {
+			type: 'button',
+			class: 'wv2-icon-button wv2-explorer-open',
+			title: '같은 이름의 문서 열기',
+			'aria-label': item.label + ' 문서 열기',
+			onclick: (e) => {
+				e.stopPropagation();
+				this.openRead(item.uri);
+			}
+		}, WV.icon('page')) : null;
+		const from = item.from && item.from.length ? item.from.join(', ') + '에서 넘어옴' : null;
+		item.metaEl = item.kind === 'page' && item.title && this.state.space === 'wiki' ? WV.h('span', { class: 'wv2-explorer-meta' }) : null;
+		item.el = WV.h('div', {
+			class: 'wv2-explorer-item' + (folderLike ? ' wv2-folder' : '') + (item.redirect ? ' wv2-redirect' : '') +
+				(item.kind === 'other' ? ' wv2-other' : '') + (from ? ' wv2-via-redirect' : ''),
+			role: 'option',
+			'aria-selected': 'false',
+			title: item.title ? item.title + (item.redirect ? ' (넘겨주기)' : '') + (from ? '\n' + from : '') : tips[item.kind] || item.label,
+			onclick: () => this.activateItem(index)
+		},
+		folderLike ? WV.icon('explorer') : WV.icon('page'),
+		from
+			? WV.h('span', { class: 'wv2-explorer-label wv2-explorer-label2' },
+				WV.h('span', { class: 'wv2-explorer-name' }, item.label), WV.h('span', { class: 'wv2-explorer-from' }, from))
+			: WV.h('span', { class: 'wv2-explorer-label' }, item.label),
+		item.redirect ? WV.h('span', { class: 'wv2-explorer-tag' }, '↪') : null,
+		item.metaEl,
+		openPage);
+		return item.el;
 	},
 
 	// --- Selection ---

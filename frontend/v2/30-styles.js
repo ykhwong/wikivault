@@ -146,10 +146,22 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	z-index: 10;
 }
 .wv2-search-dropdown[hidden] { display: none; }
-.wv2-search-option { margin: 0; padding: 4px 10px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-search-dropdown { width: 400px; }
+/* Suggestions like Wikipedia's search box: image, title (+ redirect), short description */
+.wv2-search-option { display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 10px; cursor: pointer; }
 .wv2-search-option:hover { background: var(--wv2-hover-bg); }
 .wv2-search-option.wv2-selected { background: var(--wv2-selection-bg); color: var(--wv2-selection-fg); }
 .wv2-search-fulltext { border-top: 1px solid var(--wv2-border); color: var(--wv2-fg-muted); }
+.wv2-search-thumb { flex: none; width: 40px; height: 40px; border-radius: 4px; object-fit: cover; background: var(--wv2-hover-bg); }
+.wv2-search-thumb-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--wv2-fg-muted); }
+.wv2-search-thumb-icon .wv2-icon { width: 20px; height: 20px; }
+.wv2-search-fulltext .wv2-search-thumb { height: 24px; background: none; }
+.wv2-search-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wv2-search-title, .wv2-search-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-search-option:not(.wv2-search-fulltext) .wv2-search-title { font-weight: 600; }
+.wv2-search-from { font-weight: normal; color: var(--wv2-fg-muted); }
+.wv2-search-desc { font-size: 12px; color: var(--wv2-fg-muted); }
+.wv2-search-option.wv2-selected .wv2-search-from, .wv2-search-option.wv2-selected .wv2-search-desc { color: inherit; opacity: 0.85; }
 .wv2-search :disabled { opacity: 0.6; cursor: not-allowed; }
 .wv2-close {
 	display: flex;
@@ -535,6 +547,32 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-explorer-item.wv2-redirect:not(.wv2-selected) { color: var(--wv2-fg-muted); font-style: italic; }
 .wv2-explorer-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wv2-explorer-tag { flex: none; }
+/* Found through a redirect (first, above the separator): title, then "X에서 넘어옴" */
+.wv2-explorer-item.wv2-via-redirect { height: 36px; }
+.wv2-explorer-label2 { display: flex; flex-direction: column; line-height: 1.25; }
+.wv2-explorer-name, .wv2-explorer-from { overflow: hidden; text-overflow: ellipsis; }
+.wv2-explorer-from { font-size: 11px; color: var(--wv2-fg-muted); }
+.wv2-explorer-item.wv2-selected .wv2-explorer-from { color: inherit; opacity: 0.85; }
+.wv2-explorer-sep { height: 1px; margin: 4px 8px; background: var(--wv2-border); }
+/* Right side of a wiki page: kowiki has it (ko, struck through when not), other languages */
+.wv2-explorer-meta { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--wv2-fg-muted); font-style: normal; }
+.wv2-explorer-meta:empty { display: none; }
+.wv2-explorer-langs { display: inline-flex; align-items: center; gap: 2px; min-width: 30px; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.wv2-explorer-langs .wv2-icon { width: 12px; height: 12px; }
+.wv2-explorer-langs.wv2-zero { opacity: 0.6; }
+.wv2-explorer-ko {
+	padding: 0 3px;
+	border: 1px solid currentColor;
+	border-radius: 3px;
+	background: none;
+	color: var(--wv2-link);
+	font: inherit;
+	font-size: 10px;
+	line-height: 13px;
+	cursor: pointer;
+}
+.wv2-explorer-ko.wv2-missing { color: var(--wv2-danger, #c0392b); text-decoration: line-through; cursor: default; opacity: 0.85; }
+.wv2-explorer-item.wv2-selected .wv2-explorer-meta, .wv2-explorer-item.wv2-selected .wv2-explorer-ko { color: inherit; }
 .wv2-explorer-status { padding: 8px 16px; color: var(--wv2-fg-muted); white-space: normal; }
 .wv2-explorer-pager { display: flex; align-items: center; gap: 6px; }
 .wv2-explorer-pager[hidden] { display: none; }

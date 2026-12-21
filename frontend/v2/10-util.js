@@ -48,6 +48,9 @@ WV.ICONS = {
 	moon: '<svg viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 016.5 3a5.5 5.5 0 106.5 6.5z" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	sun: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	home: '<svg viewBox="0 0 16 16"><path d="M2.5 7.5L8 2.5l5.5 5M4 6.5v7h8v-7" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	search: '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M10.3 10.3l3.5 3.5" stroke="currentColor" stroke-width="1.4"/></svg>',
+	image: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M3 12l3.5-4.5 2.5 3 2-2.5L13.5 12z" fill="currentColor"/></svg>',
+	globe: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.1" fill="none"/><path d="M2 8h12M8 2c-2 2-2 10 0 12M8 2c2 2 2 10 0 12" stroke="currentColor" stroke-width="1.1" fill="none"/></svg>',
 	chevron: '<svg viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>'
 };
 
