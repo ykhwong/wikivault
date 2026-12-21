@@ -192,6 +192,7 @@ WV.WikiSpace = class {
 			contentmodel: 'wikitext',
 			prop: 'text|displaytitle',
 			disableeditsection: 1,
+			disabletoc: 1, // headings are listed in the sidebar's 개요 (63-outline.js)
 			disablelimitreport: 1,
 			formatversion: 2
 		}));
@@ -258,6 +259,7 @@ WV.WikiSpace = class {
 				page: title,
 				prop: 'text|displaytitle|revid',
 				disableeditsection: 1,
+				disabletoc: 1, // headings are listed in the sidebar's 개요 (63-outline.js)
 				disablelimitreport: 1,
 				formatversion: 2
 			});

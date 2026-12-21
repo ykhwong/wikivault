@@ -25,6 +25,7 @@ WV.tabs = {
 	 *           italic?: bool (preview tabs), persist?: false (left out of the URL hash),
 	 *           badge?: string (e.g. protection level, shown with a lock),
 	 *           save?(), canBatchSave?(), saveWith?(choice), needsSummary?: false (private files),
+	 *           outline?: WV.Outline (section headings for the sidebar and breadcrumb, 63-outline.js),
  *           onActivate?(), dispose?() }
 	 *   ctx: { setDirty(bool), setTitle(string), setBadge(string|null), refresh() }
 	 * Types are tried in order; the fallback type is registered last.
@@ -166,9 +167,18 @@ WV.tabs = {
 		if (tab.id === this.activeId) this.refreshBreadcrumb();
 	},
 
+	// The page, then the path of section headings to the current one (63-outline.js)
 	refreshBreadcrumb() {
 		const tab = this.active();
-		this.breadcrumb.textContent = tab ? (tab.view.breadcrumb || WV.uri.label(tab.uri)) : '';
+		if (!tab) {
+			this.breadcrumb.replaceChildren();
+			return;
+		}
+		const label = tab.view.breadcrumb || WV.uri.label(tab.uri);
+		this.breadcrumb.replaceChildren(
+			WV.h('span', { class: 'wv2-breadcrumb-label', title: label }, label),
+			...WV.outlinePanel.breadcrumbParts(tab.view.outline)
+		);
 	},
 
 	activate(id) {
@@ -220,7 +230,7 @@ WV.tabs = {
 				this.activate(next.id);
 			} else {
 				this.toolbar.replaceChildren();
-				this.breadcrumb.textContent = '';
+				this.refreshBreadcrumb();
 				this.saveToHash();
 				WV.events.emit('tabs');
 			}

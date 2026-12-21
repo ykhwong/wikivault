@@ -32,10 +32,11 @@ WV.app = {
 			}, WV.icon('close'))
 		);
 
-		// Sidebar: explorer (65-explorer.js)
+		// Sidebar: explorer (65-explorer.js), and the active tab's outline under it (63-outline.js)
 		this.sidebar = WV.h('aside', { class: 'wv2-sidebar', 'aria-label': '탐색기' },
 			WV.h('div', { class: 'wv2-sidebar-header' }, '탐색기'),
-			WV.h('div', { class: 'wv2-sidebar-body' }, WV.explorer.create())
+			WV.h('div', { class: 'wv2-sidebar-body' }, WV.explorer.create()),
+			WV.outlinePanel.create()
 		);
 		this.sash = WV.h('div', { class: 'wv2-sash', role: 'separator', 'aria-orientation': 'vertical', title: '드래그해서 너비 조절' });
 		this.setupSash();
@@ -244,6 +245,18 @@ WV.app = {
 						label: '탐색기',
 						run: () => { WV.settings.explorerVisible = !WV.settings.explorerVisible; },
 						checked: () => WV.settings.explorerVisible
+					},
+					{
+						label: '개요',
+						run: () => {
+							if (!WV.settings.explorerVisible) {
+								WV.settings.explorerVisible = true;
+								WV.outlinePanel.setCollapsed(false);
+							} else {
+								WV.outlinePanel.setCollapsed(!WV.outlinePanel.collapsed);
+							}
+						},
+						checked: () => WV.settings.explorerVisible && !WV.outlinePanel.collapsed
 					},
 					'-',
 					{

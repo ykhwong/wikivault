@@ -42,6 +42,7 @@ WV.WikiPageView = class {
 		this.dirty = false;
 		this.readStale = true;
 		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
+		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)
 	}
 
 	// --- Building ---
@@ -159,6 +160,7 @@ WV.WikiPageView = class {
 		} catch (e) {
 			console.warn('WikiVault v2: failed to read', this.uri, e);
 			this.statusEl.firstChild.textContent = '문서를 불러오지 못했습니다. (' + String((e && e.message) || e) + ')';
+			this.outline.showMessage('문서를 불러오지 못했습니다.');
 			return;
 		}
 		this.setDoc(doc);
@@ -230,7 +232,10 @@ WV.WikiPageView = class {
 				if (this.doc.exists) WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title);
 				else this.readEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
 			}
+			if (this.doc.exists) this.outline.showHtml(this.readEl);
+			else this.outline.showMessage('이 문서는 아직 없습니다.');
 		} else if (this.useFrame) {
+			this.outline.showMessage('위키 편집기(iframe)에서는 개요를 표시하지 않습니다. 읽기 모드에서 볼 수 있습니다.');
 			if (!this.frame) {
 				this.frame = new WV.FrameEditor(this.frameEl, {
 					title: this.doc.title,
@@ -249,6 +254,7 @@ WV.WikiPageView = class {
 			this.frame.open(mode);
 		} else {
 			await this.ensureEditor();
+			this.outline.showEditor(this.editor);
 			this.editor.focus();
 		}
 		this.updateModeButtons();
@@ -304,6 +310,7 @@ WV.WikiPageView = class {
 
 	onEditorChange(text, options = {}) {
 		this.updateDirty();
+		this.outline.textChanged();
 		if (!options.skipDraft) this.scheduleDraft();
 		if (this.previewVisible) {
 			clearTimeout(this.previewTimer);
@@ -388,6 +395,7 @@ WV.WikiPageView = class {
 		this.baseText = this.doc.text;
 		this.editor.setValue(this.doc.text);
 		this.updateDirty();
+		this.outline.textChanged();
 		if (this.previewVisible) this.refreshPreview();
 	}
 
@@ -494,6 +502,7 @@ WV.WikiPageView = class {
 			if (isNew && doc.text !== text && this.editor.getValue() === text) {
 				this.baseText = doc.text;
 				this.editor.setValue(doc.text);
+				this.outline.textChanged();
 			}
 		} catch (e) {
 			// Saved, but not re-read: keep conflicts checked against the new revision
@@ -530,6 +539,7 @@ WV.WikiPageView = class {
 		this.readStale = true;
 		this.statusEl.hidden = false;
 		this.statusEl.firstChild.textContent = '불러오는 중…';
+		this.outline.showMessage('불러오는 중…');
 		this.updateModeButtons();
 		this.load();
 	}
@@ -568,6 +578,7 @@ WV.WikiPageView = class {
 
 	dispose() {
 		this.categoryBar.dispose();
+		this.outline.dispose();
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		// The tab was closed: unsaved changes were given up (tabs.close asked first)

@@ -119,12 +119,18 @@ WV.PreviewView = class {
 		this.italic = true;     // shown in italics, like VS Code's preview editor
 		this.persist = false;   // not saved in the URL hash
 		this.current = null;
+		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)
 	}
 
 	render(panel) {
 		this.content = WV.h('div', { class: 'wv2-wiki-page' },
 			WV.h('div', { class: 'wv2-wiki-status' }, '탐색기에서 문서를 고르면 여기에 미리 보기가 나옵니다.'));
 		panel.appendChild(this.content);
+		this.outline.showHtml(this.content);
+	}
+
+	dispose() {
+		this.outline.dispose();
 	}
 
 	show(wiki, title) {

@@ -118,9 +118,12 @@ WV.CONST = {
 		TERMINAL_HISTORY: 'wikivault2_terminal_history',
 		TERMINAL_HEIGHT: 'wikivault2_terminal_height',
 		UNTITLED_NEXT: 'wikivault2_untitled_next',
-		SAVE_PLACE: 'wikivault2_save_place'
+		SAVE_PLACE: 'wikivault2_save_place',
+		OUTLINE_HEIGHT: 'wikivault2_outline_height',
+		OUTLINE_COLLAPSED: 'wikivault2_outline_collapsed'
 	},
 	SIDEBAR: { MIN: 200, MAX: 600, DEFAULT: 300 },
+	OUTLINE: { MIN: 60, DEFAULT: 240, EXPLORER_MIN: 140 },
 	// Above the skin (Vector's sticky header etc.) and below mw.notify (z-index 10000),
 	// so wiki notifications still show on top. OOUI dialogs get their own window
 	// manager inside the UI (40-dialogs.js), so they are not hidden behind it.

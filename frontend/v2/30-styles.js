@@ -250,6 +250,49 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	color: var(--wv2-fg-muted);
 }
 .wv2-sidebar-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* 개요 (63-outline.js): bottom section of the sidebar, foldable and resizable */
+.wv2-outline { flex: none; position: relative; display: flex; flex-direction: column; min-height: 0; max-height: calc(100% - 175px); border-top: 1px solid var(--wv2-border); }
+.wv2-outline.wv2-collapsed { height: auto; }
+.wv2-outline-header {
+	width: 100%;
+	height: 26px;
+	padding: 0 8px 0 4px;
+	gap: 2px;
+	border: 0;
+	background: none;
+	font: inherit;
+	font-size: 11px;
+	font-weight: 600;
+	text-align: left;
+	cursor: pointer;
+}
+.wv2-outline-header:hover { color: var(--wv2-fg); }
+.wv2-outline-chevron { transform: rotate(90deg); transition: transform 0.1s; }
+.wv2-outline.wv2-collapsed .wv2-outline-chevron { transform: none; }
+.wv2-outline-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 6px; }
+.wv2-outline-body[hidden] { display: none; }
+.wv2-outline-empty { padding: 6px 20px; color: var(--wv2-fg-muted); font-size: 12px; }
+.wv2-outline-item {
+	display: flex;
+	align-items: center;
+	width: 100%;
+	height: 22px;
+	padding-right: 8px;
+	border: 0;
+	background: none;
+	color: var(--wv2-fg);
+	font: inherit;
+	font-size: 13px;
+	text-align: left;
+	cursor: pointer;
+}
+.wv2-outline-item:hover { background: var(--wv2-hover-bg); }
+.wv2-outline-item.wv2-current { background: var(--wv2-hover-bg); box-shadow: inset 2px 0 0 var(--wv2-selection-bg); font-weight: 600; }
+.wv2-outline-number { flex: none; margin-right: 6px; color: var(--wv2-fg-muted); font-size: 11px; font-weight: normal; font-variant-numeric: tabular-nums; }
+.wv2-outline-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-outline-sash { position: absolute; top: -3px; left: 0; right: 0; height: 5px; z-index: 1; cursor: ns-resize; }
+.wv2-outline-sash:hover, .wv2-outline-sash.wv2-dragging { background: var(--wv2-selection-bg); }
+.wv2-outline-sash[hidden] { display: none; }
 .wv2-sash { flex: none; width: 4px; margin-left: -2px; margin-right: -2px; z-index: 1; cursor: ew-resize; }
 .wv2-sash:hover, .wv2-sash.wv2-dragging { background: var(--wv2-selection-bg); }
 .wv2-sash[hidden] { display: none; }
@@ -320,7 +363,33 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	border-bottom: 1px solid var(--wv2-border);
 	background: var(--wv2-tab-active-bg);
 }
-.wv2-breadcrumb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wv2-fg-muted); font-size: 12px; }
+.wv2-breadcrumb { flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; color: var(--wv2-fg-muted); font-size: 12px; }
+/* Breadcrumb: page label, then the headings down to the current one (63-outline.js) */
+.wv2-breadcrumb-label { flex: 0 1 auto; min-width: 40px; overflow: hidden; text-overflow: ellipsis; }
+.wv2-crumb-sep { width: 14px; height: 14px; opacity: 0.7; }
+.wv2-crumb {
+	flex: 0 1 auto;
+	min-width: 24px;
+	max-width: 240px;
+	height: 22px;
+	padding: 0 4px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.wv2-crumb:last-child { color: var(--wv2-fg); }
+.wv2-crumb:hover, .wv2-crumb.wv2-open { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+.wv2-crumb-more { flex: none; min-width: 0; display: inline-flex; align-items: center; margin-left: 2px; padding: 0 2px; }
+.wv2-crumb-menu { max-width: 420px; max-height: 60vh; overflow-y: auto; }
+.wv2-crumb-menu .wv2-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-crumb-menu .wv2-outline-number { margin-right: 6px; }
+.wv2-crumb-menu .wv2-crumb-selected .wv2-menu-label { font-weight: 600; }
 .wv2-tab-actions { flex: none; display: flex; align-items: center; gap: 2px; }
 .wv2-tab-action {
 	display: inline-flex;
@@ -466,6 +535,8 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 /* Read-only wiki pages and the preview tab */
 .wv2-wiki-page { padding: 16px 32px 48px; }
 .wv2-wiki-status { padding: 24px 0; color: var(--wv2-fg-muted); }
+/* The table of contents is in the sidebar's 개요 instead (action=parse also gets disabletoc) */
+.wv2-wiki-html #toc, .wv2-wiki-html .toc, .wv2-wiki-html .mw-toc, .wv2-wiki-html meta[property="mw:PageProp/toc"] { display: none !important; }
 .wv2-wiki-html { max-width: 960px; font-size: 14px; line-height: 1.6; color: var(--color-base, var(--wv2-fg)); }
 .wv2-wiki-html .wv2-wiki-title { margin: 0 0 12px; font-family: 'Linux Libertine', Georgia, Times, serif; font-size: 1.8em; font-weight: normal; border-bottom: 1px solid var(--wv2-border); }
 

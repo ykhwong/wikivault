@@ -31,6 +31,7 @@ WV.FilePageView = class {
 		this.editor = null;
 		this.dirty = false;
 		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
+		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)
 		this.onSpace = (scheme) => {
 			if (scheme === this.scheme && this.gated) this.load();
 		};
@@ -108,6 +109,7 @@ WV.FilePageView = class {
 			}
 			console.warn('WikiVault v2: failed to read', this.uri, e);
 			this.setStatus('파일을 불러오지 못했습니다. (' + ((e && e.message) || e) + ')');
+			this.outline.showMessage('파일을 불러오지 못했습니다.');
 			return;
 		}
 		if (this.doc) return; // loaded meanwhile (two retries at once)
@@ -140,6 +142,7 @@ WV.FilePageView = class {
 	/** The button the space needs before it can be read: allow (local), log in (cloud) */
 	showGate(error) {
 		this.gated = true;
+		this.outline.showMessage(error.message);
 		const button = (label, onclick) => WV.h('button', { type: 'button', class: 'wv2-button wv2-button-primary', onclick }, label);
 		if (error.code === 'needpermission') {
 			this.setStatus(error.message + ' ', button('권한 허용', () => {
@@ -170,8 +173,10 @@ WV.FilePageView = class {
 		this.sourceEl.hidden = mode !== 'source';
 		if (mode === 'read') {
 			this.renderInto(this.readEl, this.editor ? this.editor.getValue() : this.baseText);
+			this.outline.showHtml(this.readEl);
 		} else {
 			await this.ensureEditor();
+			this.outline.showEditor(this.editor);
 			this.editor.focus();
 		}
 		this.updateModeButtons();
@@ -205,6 +210,7 @@ WV.FilePageView = class {
 
 	onEditorChange(text, options = {}) {
 		this.updateDirty();
+		this.outline.textChanged();
 		if (!options.skipDraft) this.scheduleDraft();
 		if (this.previewVisible) {
 			clearTimeout(this.previewTimer);
@@ -288,6 +294,7 @@ WV.FilePageView = class {
 		this.baseText = this.doc.text;
 		this.editor.setValue(this.doc.text);
 		this.updateDirty();
+		this.outline.textChanged();
 		if (this.previewVisible) this.refreshPreview();
 	}
 
@@ -393,6 +400,7 @@ WV.FilePageView = class {
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		WV.events.off('space', this.onSpace);
+		this.outline.dispose();
 		if (this.editor) {
 			WV.drafts.remove(this.uri); // closing the tab gave the changes up (tabs.close asked)
 			this.editor.destroy();

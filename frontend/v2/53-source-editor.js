@@ -4,6 +4,7 @@
 //
 //   const editor = await WV.SourceEditor.create(container, { text, readOnly, plain, lang, onChange })
 //   editor.getValue() / setValue(text) / focus() / setWrap(bool) / destroy()
+//   editor.getCursorLine() / goToLine(n) / onCursor(fn) (for the outline, 63-outline.js)
 // onChange(text) is called on every edit made by the user (not by setValue).
 // Read-only editors can still be selected and copied (design: "복사는 가능하다").
 
@@ -102,6 +103,51 @@ WV.SourceEditor = class {
 	focus() {
 		if (this.cm) this.cm.view.focus();
 		else this.textarea.focus();
+	}
+
+	/** Line of the cursor, counted from 1 (for the outline, 63-outline.js) */
+	getCursorLine() {
+		if (this.cm) {
+			const state = this.cm.view.state;
+			return state.doc.lineAt(state.selection.main.head).number;
+		}
+		return this.textarea.value.slice(0, this.textarea.selectionStart).split('\n').length;
+	}
+
+	/**
+	 * Calls fn whenever the cursor may have moved (keys, clicks, focus).
+	 * @returns {Function} stops calling it
+	 */
+	onCursor(fn) {
+		const events = ['keyup', 'mouseup', 'focusin'];
+		events.forEach((name) => this.wrapper.addEventListener(name, fn));
+		return () => events.forEach((name) => this.wrapper.removeEventListener(name, fn));
+	}
+
+	/** Puts the cursor at the start of a line (from 1) and scrolls it to the top */
+	goToLine(line) {
+		if (this.cm) {
+			const view = this.cm.view;
+			const doc = view.state.doc;
+			const pos = doc.line(Math.max(1, Math.min(line, doc.lines))).from;
+			const EditorView = view.constructor;
+			view.dispatch({
+				selection: { anchor: pos },
+				effects: typeof EditorView.scrollIntoView === 'function' ? EditorView.scrollIntoView(pos, { y: 'start', yMargin: 8 }) : undefined,
+				scrollIntoView: typeof EditorView.scrollIntoView !== 'function'
+			});
+			view.focus();
+			return;
+		}
+		const ta = this.textarea;
+		const lines = ta.value.split('\n');
+		const n = Math.max(1, Math.min(line, lines.length));
+		const pos = lines.slice(0, n - 1).reduce((sum, l) => sum + l.length + 1, 0);
+		ta.focus();
+		ta.setSelectionRange(pos, pos);
+		// Approximate without wrapping: line height times the line number
+		const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+		ta.scrollTop = Math.max(0, (n - 1) * lineHeight - 8);
 	}
 
 	// Line wrapping follows 보기 → 자동 줄 바꿈. CodeMirror measures lines from the
