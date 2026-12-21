@@ -159,10 +159,20 @@ WV.app = {
 	// --- Open / close ---
 
 	open() {
+		this.setDocumentTitle();
 		this.root.hidden = false;
 		document.documentElement.classList.add('wv2-open');
 		const reopen = document.getElementById('wv2-reopen');
 		if (reopen) reopen.remove();
+	},
+
+	// Browser tab title: "WikiVault v2 - 위키백과, …" instead of the blank page's "빈 문서 - 위키백과, …"
+	// (the wiki's own suffix after " - " is kept)
+	setDocumentTitle() {
+		const name = 'WikiVault v2';
+		if (document.title.startsWith(name)) return;
+		const cut = document.title.indexOf(' - ');
+		document.title = name + (cut >= 0 ? document.title.slice(cut) : '');
 	},
 
 	// Hides the UI and leaves the blank page with a button to bring it back.
@@ -182,7 +192,7 @@ WV.app = {
 	showAbout() {
 		return WV.dialog.alert($('<div>').append(
 			$('<p>').text('WikiVault ' + WV.CONST.VERSION),
-			$('<p>').text('위키백과 문서 편집·번역 작업 공간입니다. v2는 개발 중이며, 기존 WikiVault(v1)는 화면 오른쪽 버튼으로 계속 쓸 수 있습니다.')
+			$('<p>').text('위키백과 문서 편집·번역 작업 공간입니다.')
 		), { title: '정보' });
 	},
 

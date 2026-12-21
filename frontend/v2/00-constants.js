@@ -52,7 +52,7 @@
 const WV = {};
 
 WV.CONST = {
-	VERSION: '2.0.0-dev',
+	VERSION: '2.0.0',
 	MAIN_URI: (typeof WIKIVAULT_MAIN_URI === 'string' && WIKIVAULT_MAIN_URI) || 'https://tedbot.toolforge.org',
 	API: {
 		SUGGESTED_PAGES: '/api/get-suggested-pages',
