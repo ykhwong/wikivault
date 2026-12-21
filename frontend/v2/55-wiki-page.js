@@ -103,13 +103,11 @@ WV.WikiPageView = class {
 			this.previewButton,
 			this.saveButton,
 			this.translateButton,
-			WV.h('a', {
-				class: 'wv2-tab-action',
-				href: WV.wikiUrl(this.wiki, this.pageTitle, { action: 'history' }),
-				target: '_blank',
-				rel: 'noopener',
-				title: '문서 역사'
-			}, '역사'),
+			// The history and the pages linking here as tabs (특수:역사/문서, 특수:가리키는문서/문서;
+			// 56-special.js); Ctrl/Shift+click: a browser tab
+			this.specialLink('History', '역사', '문서 역사', WV.wikiUrl(this.wiki, this.pageTitle, { action: 'history' })),
+			this.specialLink('Whatlinkshere', '가리키는 문서', '이 문서를 가리키는 문서',
+				WV.wikiUrl(this.wiki, 'Special:WhatLinksHere/' + this.pageTitle)),
 			WV.h('a', {
 				class: 'wv2-tab-action',
 				href: WV.wikiUrl(this.wiki, this.pageTitle),
@@ -134,6 +132,22 @@ WV.WikiPageView = class {
 		panel.classList.add('wv2-page-panel');
 		panel.append(this.redirectNote, this.categoryBar.el, this.banner, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
 		this.updateModeButtons();
+	}
+
+	/** A toolbar link that opens a special page about this page (real name, sub = this page) as a tab */
+	specialLink(real, label, title, href) {
+		return WV.h('a', {
+			class: 'wv2-tab-action',
+			href,
+			title,
+			onclick: async (e) => {
+				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+				e.preventDefault();
+				// The wiki's own name (특수:역사), so the same page is always the same tab
+				await WV.special.aliases(this.wiki).catch(() => {});
+				WV.tabs.open(WV.special.uri(this.wiki, real, this.doc ? this.doc.title : this.pageTitle));
+			}
+		}, label);
 	}
 
 	modeButton(mode, label) {
