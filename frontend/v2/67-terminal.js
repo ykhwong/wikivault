@@ -79,6 +79,7 @@ WV.Terminal = class {
 	}
 
 	showPrompt() {
+		if (this.closed) return; // exit closed it
 		this.busy = false;
 		this.promptEl.textContent = this.promptText();
 		this.input.value = '';
@@ -329,6 +330,7 @@ WV.terminalPanel = {
 		const term = this.terminals.find((t) => t.id === id);
 		if (!term) return;
 		term.aborted = true;
+		term.closed = true;
 		if (term.pending) term.pending.resolve(null);
 		term.element.remove();
 		this.terminals = this.terminals.filter((t) => t !== term);

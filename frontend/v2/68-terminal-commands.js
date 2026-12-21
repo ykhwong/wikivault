@@ -17,7 +17,7 @@ WV.termCommands = {
 		['pwd', '지금 위치'],
 		['space [이름]', '스페이스 바꾸기: (' + Object.keys(WV.CONST.WIKIS).concat(['local', 'cloud']).join(', ') + ')'],
 		['cd [폴더]', '폴더 이동 (..: 위로, 인자 없음: 맨 위)'],
-		['ls [폴더]', '폴더 내용 (위키는 200개씩 나눠서 보여 줍니다)'],
+		['ls [-a] [폴더]', '폴더 내용 (위키는 200개씩 나눠서 보여 줍니다. 넘겨주기 문서는 -a일 때만)'],
 		['cat 문서.wiki', '문서 내용 보기'],
 		['open 문서.wiki', '문서를 탭에서 읽기 모드로 열기 (넘겨주기는 대상 문서로 이동)'],
 		['vi | vim | nano | ed 문서.wiki', '문서를 탭에서 편집 모드로 열기 (넘겨주기 문서는 그 자체를 엶, 없는 문서는 새로 만듦)'],
@@ -25,10 +25,11 @@ WV.termCommands = {
 		['mv 문서A.wiki 문서B.wiki', '이름 바꾸기 / 문서 이동 (같은 스페이스 안에서)'],
 		['cp 문서A.wiki 문서B.wiki', '복사 (스페이스 사이도 가능, 예: cp 컴퓨터.wiki local:/일반/)'],
 		['pp 문서.wiki', '위키 문서 보호 설정 (보호 권한이 있을 때)'],
-		['clear', '화면 지우기 (Ctrl+L)']
+		['clear', '화면 지우기 (Ctrl+L)'],
+		['exit', '이 터미널 끝내기 (탭 닫기)']
 	],
 
-	COMMANDS: ['help', 'pwd', 'space', 'cd', 'ls', 'cat', 'open', 'vi', 'vim', 'nano', 'ed', 'mv', 'cp', 'pp', 'clear'],
+	COMMANDS: ['help', 'pwd', 'space', 'cd', 'ls', 'cat', 'open', 'vi', 'vim', 'nano', 'ed', 'mv', 'cp', 'pp', 'clear', 'exit'],
 
 	// --- Parsing ---
 
@@ -94,7 +95,7 @@ WV.termCommands = {
 		const args = tokens.slice(1).map((t) => t.value);
 		const command = {
 			help: this.help, pwd: this.pwd, space: this.space, cd: this.cd, ls: this.ls, cat: this.cat, open: this.view,
-			vi: this.edit, vim: this.edit, nano: this.edit, ed: this.edit, mv: this.mv, cp: this.cp, pp: this.pp, clear: this.clearScreen
+			vi: this.edit, vim: this.edit, nano: this.edit, ed: this.edit, mv: this.mv, cp: this.cp, pp: this.pp, clear: this.clearScreen, exit: this.exit
 		}[name];
 		if (!command) {
 			term.error(name + ': 없는 명령어입니다. help로 명령어를 볼 수 있습니다.' +
@@ -120,6 +121,11 @@ WV.termCommands = {
 
 	clearScreen(term) {
 		term.clear();
+	},
+
+	/** exit: closes this terminal's tab (the panel hides with the last one) */
+	exit(term) {
+		WV.terminalPanel.closeTerminal(term.id);
 	},
 
 	access(term, spaceId) {
@@ -154,8 +160,11 @@ WV.termCommands = {
 		term.setLocation(loc);
 	},
 
+	// Redirects are left out of a folder listing unless -a is given (-la, -al too);
+	// a redirect named directly (ls 넘겨주기.wiki) is always shown.
 	async ls(term, args) {
-		const paths = args.filter((a) => !a.startsWith('-'));
+		const paths = args.filter((a) => !a.startsWith('-') || a === '-');
+		const all = args.some((a) => /^-[a-zA-Z]*a/.test(a) || a === '--all');
 		const loc = WV.termfs.resolve(term.loc, paths[0] || '.');
 		await this.access(term, loc.space);
 		if (WV.termfs.isPage(loc)) {
@@ -168,7 +177,7 @@ WV.termCommands = {
 		for (;;) {
 			let result;
 			try {
-				result = await WV.termfs.list(loc, next, 200);
+				result = await WV.termfs.list(loc, next, 200, '', { redirects: all });
 			} catch (e) {
 				if (e.code === 'notfound') throw new Error('ls: 없는 폴더입니다: ' + WV.termfs.show(loc));
 				throw e;

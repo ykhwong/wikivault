@@ -151,8 +151,10 @@ WV.termfs = {
 	 * Local and cloud folders come whole; wiki folders in batches of `limit` pages
 	 * (pass the returned next back for the following batch).
 	 * @param {string} [prefix] only names starting with it (tab completion)
+	 * @param {{redirects?: boolean}} [options] redirects: false leaves wiki redirects out (ls without -a)
 	 */
-	async list(loc, next, limit, prefix) {
+	async list(loc, next, limit, prefix, options) {
+		const redirects = !options || options.redirects !== false;
 		if (this.isWiki(loc.space)) {
 			if (!loc.segments.length) {
 				const table = await WV.wiki.table(loc.space);
@@ -161,7 +163,7 @@ WV.termfs = {
 					.filter((e) => !prefix || e.name.startsWith(prefix));
 				return { entries, next: null };
 			}
-			return this.listWikiFolder(loc, next, limit, prefix);
+			return this.listWikiFolder(loc, next, limit, prefix, redirects);
 		}
 		const result = await this.space(loc.space).list(loc.path);
 		const entries = result.entries
@@ -172,7 +174,7 @@ WV.termfs = {
 
 	// Pages whose title starts with the folder's prefix, grouped by the next path
 	// segment. next: { api: continuation, seen: folder names already shown }.
-	async listWikiFolder(loc, next, limit, prefix) {
+	async listWikiFolder(loc, next, limit, prefix, redirects) {
 		const table = await WV.wiki.table(loc.space);
 		const info = WV.titlePath.folderInfo(loc.segments, table);
 		if (!info) throw WV.spaceError('notfound', '이름공간 폴더가 아닙니다: ' + loc.path);
@@ -180,7 +182,7 @@ WV.termfs = {
 		const result = await WV.spaces.wiki(loc.space).listPages({
 			ns: info.ns,
 			prefix: titlePrefix,
-			redirects: true,
+			redirects: redirects !== false,
 			limit: limit || 200,
 			next: next ? next.api : null
 		});
