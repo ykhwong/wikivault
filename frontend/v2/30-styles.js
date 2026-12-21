@@ -483,6 +483,24 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-status-item:hover { background: rgba(255, 255, 255, 0.12); }
 .wv2-status-item[hidden] { display: none; }
 .wv2-status-item .wv2-icon { width: 14px; height: 14px; }
+/* 파일 → 기본 설정 (72-preferences.js) */
+.wv2-prefs { text-align: left; font-size: 13px; }
+.wv2-pref-section + .wv2-pref-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--wv2-border); }
+.wv2-pref-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.wv2-pref-item { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 6px 0; }
+.wv2-pref-label { font-weight: 600; padding-top: 2px; }
+.wv2-pref-controls { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wv2-pref-option { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.wv2-pref-option label { cursor: pointer; }
+.wv2-pref-description { flex-basis: 100%; margin: 0; color: var(--wv2-fg-muted); font-size: 12px; }
+.wv2-pref-range { display: flex; align-items: center; gap: 8px; }
+.wv2-pref-slider { flex: 1; min-width: 0; }
+.wv2-pref-value { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.wv2-pref-warning { margin: 0; color: var(--wv2-fg-muted); font-size: 12px; }
+.wv2-pref-foot { margin-top: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.wv2-pref-reset { padding: 4px 12px; border: 1px solid var(--wv2-border); border-radius: 4px; background: var(--wv2-hover-bg); color: var(--wv2-fg); cursor: pointer; font: inherit; }
+.wv2-pref-reset:hover { border-color: var(--wv2-link); }
+.wv2-pref-note { margin: 0; color: var(--wv2-fg-muted); font-size: 12px; }
 .wv2-about-update { margin: 4px 0; color: var(--wv2-fg-muted); font-size: 13px; }
 .wv2-status-item.wv2-selected { background: rgba(255, 255, 255, 0.2); }
 

@@ -189,10 +189,29 @@ WV.app = {
 		}
 	},
 
+	// The update times come from the server (GET /api/v2/info: newest modification
+	// time of the backend code and of the v2 script files); they fill in once it answers.
 	showAbout() {
+		const format = (ms) => new Date(ms).toLocaleString('ko-KR', {
+			year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+		});
+		const backend = $('<span>').text('불러오는 중…');
+		const frontend = $('<span>').text('불러오는 중…');
+		fetch(WV.CONST.MAIN_URI + WV.CONST.API.INFO)
+			.then((res) => (res.ok ? res.json() : Promise.reject(new Error('HTTP ' + res.status))))
+			.then((info) => {
+				backend.text(info.backendUpdatedAt ? format(info.backendUpdatedAt) : '알 수 없음');
+				frontend.text(info.frontendUpdatedAt ? format(info.frontendUpdatedAt) : '알 수 없음');
+			})
+			.catch(() => {
+				backend.text('알 수 없음 (서버에 연결하지 못했습니다)');
+				frontend.text('알 수 없음');
+			});
 		return WV.dialog.alert($('<div>').append(
 			$('<p>').text('WikiVault ' + WV.CONST.VERSION),
-			$('<p>').text('위키백과 문서 편집·번역 작업 공간입니다.')
+			$('<p>').text('위키백과 문서 편집·번역 작업 공간입니다.'),
+			$('<p>').addClass('wv2-about-update').append('백엔드 업데이트 일시: ', backend),
+			$('<p>').addClass('wv2-about-update').append('프론트엔드 업데이트 일시: ', frontend)
 		), { title: '정보' });
 	},
 
@@ -225,8 +244,8 @@ WV.app = {
 					},
 					{ label: '모두 저장', shortcut: 'Ctrl+Shift+S', run: () => WV.saveAll(), enabled: () => WV.tabs.hasDirty() },
 					'-',
-					{ label: '기본 설정' },
-					{ label: '편집기 닫기', run: closeActiveTab, enabled: () => !!WV.tabs.active() }
+					{ label: '기본 설정', run: () => WV.preferences.open() },
+					{ label: '편집 탭 닫기', run: closeActiveTab, enabled: () => !!WV.tabs.active() }
 				]
 			},
 			{

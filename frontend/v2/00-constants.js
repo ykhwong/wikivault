@@ -43,6 +43,7 @@
  * 69-protect.js     Protect dialog of wiki page tabs (and the terminal's pp)
  * 70-statusbar.js   Status bar (cursor Ln/Col, notification counts)
  * 71-notifications.js Notification boxes of the status bar (Echo alerts / notices)
+ * 72-preferences.js 파일 → 기본 설정 (AI / 일반 설정, shared with v1)
  * 75-searchbox.js   Search box in the title bar (autocomplete)
  * 80-shell.js       Full-screen layout, open/close, menu definitions, Ctrl+S
  * 99-bootstrap.js   Startup (must be last)
@@ -58,6 +59,7 @@ WV.CONST = {
 	API: {
 		SUGGESTED_PAGES: '/api/get-suggested-pages',
 		CLOUD: '/api/v2/cloud/',
+		INFO: '/api/v2/info',
 		TRANSLATE: '/api/translate',
 		STATS_SCRIPT: '/api/stats/app.js'
 	},

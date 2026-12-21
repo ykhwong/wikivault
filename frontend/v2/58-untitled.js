@@ -221,7 +221,9 @@ WV.UntitledView = class {
 			name: this.meta.name || '',
 			attribution: source
 				? (targetWiki) => WV.attribution(WV.uri.wiki(source.wiki, source.title), { title: source.title, revision: { id: source.revid } }, targetWiki, ' 번역')
-				: null
+				: null,
+			// 일반 설정 → 토론 문서에 번역된 문서 틀 부착 (72-preferences.js)
+			afterSave: source && this.meta.translation ? (uri) => WV.preferences.attachTemplate(uri, source) : null
 		};
 	}
 
@@ -335,7 +337,8 @@ WV.dialog.saveAsDialog = async function (options = {}) {
 /**
  * Saves text to a place the user picks (design §9): warns before overwriting, asks
  * for the edit summary on wikis (the attribution goes first), and saves.
- * @param {Object} options name (suggested title), attribution(targetWiki) -> string|null
+ * @param {Object} options name (suggested title), attribution(targetWiki) -> string|null,
+ *   afterSave(uri): run once it is saved (not awaited)
  * @returns {Promise<string|null>} the saved URI
  */
 WV.saveAs = async (text, options = {}) => {
@@ -395,5 +398,6 @@ WV.saveTo = async (uri, text, options) => {
 	}
 	const result = await space.write(uri, text, { summary, minor, base: doc });
 	WV.notify(result.nochange ? label + ': 바뀐 내용이 없습니다.' : label + ' 에 저장했습니다.');
+	if (options.afterSave) options.afterSave(uri);
 	return true;
 };

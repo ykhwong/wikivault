@@ -35,12 +35,13 @@ WV.dialog = {
 
 	/**
 	 * @param {string|jQuery} message
-	 * @param {Object} [options] title
+	 * @param {Object} [options] title, size (OOUI: small, the default, medium, large)
 	 * @returns {Promise<void>}
 	 */
 	alert(message, options = {}) {
 		const win = this.manager.openWindow(this.messageDialog, {
 			title: options.title || null,
+			size: options.size || 'small',
 			message,
 			actions: [{ action: 'accept', label: '확인', flags: ['primary', 'progressive'] }]
 		});

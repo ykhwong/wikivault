@@ -230,16 +230,23 @@ WV.Terminal = class {
 
 	async start() {
 		this.print('WikiVault 터미널 (가상 터미널입니다. 실제 셸이 아닙니다.) "help"로 명령어를 볼 수 있습니다.', 'wv2-term-dim');
+		// local [l] and cloud [c] first, then the wikis by number ([1] kowiki, the default)
 		const spaces = WV.termfs.SPACES();
-		this.print('작업할 스페이스를 고르세요: ' + spaces.map((s, i) => '[' + (i + 1) + '] ' + s).join('  '));
+		const keys = { l: 'local', c: 'cloud', 'ㅣ': 'local', 'ㅊ': 'cloud' }; // ㅣ ㅊ: l c typed in Korean
+		const wikis = spaces.filter((s) => s !== 'local' && s !== 'cloud');
+		const choices = ['local', 'cloud'].filter((s) => spaces.includes(s)).map((s) => '[' + s[0] + '] ' + s)
+			.concat(wikis.map((s, i) => '[' + (i + 1) + '] ' + s));
+		this.print('작업할 스페이스를 고르세요: ' + choices.join('  '));
 		this.busy = true;
 		let space = null;
 		while (!space) {
-			const answer = await this.ask('번호나 이름 (기본 1): ');
+			const answer = await this.ask('번호, 글자나 이름 (기본 1): ');
 			const a = (answer || '').trim();
-			if (answer === null || !a) space = spaces[0];
+			const key = keys[a.toLowerCase()];
+			if (answer === null || !a) space = wikis[0];
 			else if (spaces.includes(a)) space = a;
-			else if (/^\d+$/.test(a) && spaces[Number(a) - 1]) space = spaces[Number(a) - 1];
+			else if (key && spaces.includes(key)) space = key;
+			else if (/^\d+$/.test(a) && wikis[Number(a) - 1]) space = wikis[Number(a) - 1];
 			else this.print('없는 스페이스입니다: ' + a);
 		}
 		this.aborted = false;

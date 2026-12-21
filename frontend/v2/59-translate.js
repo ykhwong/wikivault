@@ -129,9 +129,8 @@ WV.translate = {
 			prompt: job.text,
 			username: mw.config.get('wgUserName'),
 			title: job.title,
-			thinking: false,
-			thinking_amount: 0,
-			temperature: 'auto',
+			// AI 설정 of 기본 설정 (shared with v1, 72-preferences.js)
+			...WV.preferences.translationParams(),
 			supplement: { enabled: false }
 		};
 		if (options.koTitle) payload.korean_title = options.koTitle;
