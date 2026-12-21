@@ -96,8 +96,10 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 #wv2-root[hidden] { display: none; }
 /* Rendered wiki HTML (.wv2-wiki-html) and CodeMirror keep their own styles */
 #wv2-root :is(*, *::before, *::after):not(.wv2-wiki-html *, .cm-editor *) { box-sizing: border-box; }
-#wv2-root a:not(.wv2-wiki-html a) { color: var(--wv2-link); }
-#wv2-root button { font: inherit; color: inherit; }
+/* OOUI buttons are <a> elements: they keep OOUI's own colors (e.g. white text on a primary button) */
+#wv2-root a:not(.wv2-wiki-html a, .oo-ui-buttonElement-button) { color: var(--wv2-link); }
+/* :where() keeps this reset at element specificity, so class rules (selected, hover) can set color */
+:where(#wv2-root) button { font: inherit; color: inherit; }
 
 .wv2-icon { display: inline-flex; width: 16px; height: 16px; flex: none; }
 .wv2-icon svg { width: 100%; height: 100%; }
