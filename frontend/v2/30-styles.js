@@ -483,6 +483,51 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-status-item:hover { background: rgba(255, 255, 255, 0.12); }
 .wv2-status-item[hidden] { display: none; }
 .wv2-status-item .wv2-icon { width: 14px; height: 14px; }
+.wv2-status-item.wv2-selected { background: rgba(255, 255, 255, 0.2); }
+
+/* Notification box above the status bar (71-notifications.js) */
+.wv2-notif-popup {
+	position: fixed;
+	z-index: 30;
+	width: min(420px, calc(100vw - 16px));
+	max-height: min(70vh, 560px);
+	display: flex;
+	flex-direction: column;
+	background: var(--wv2-menu-bg);
+	color: var(--wv2-fg);
+	border: 1px solid var(--wv2-border);
+	border-radius: 4px;
+	box-shadow: var(--wv2-menu-shadow);
+	font-size: 13px;
+}
+.wv2-notif-head, .wv2-notif-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.wv2-notif-head { justify-content: space-between; border-bottom: 1px solid var(--wv2-border); }
+.wv2-notif-foot { border-top: 1px solid var(--wv2-border); padding: 0; }
+.wv2-notif-link { border: 0; background: none; padding: 0; color: var(--wv2-link); cursor: pointer; font: inherit; }
+.wv2-notif-link:hover { text-decoration: underline; }
+.wv2-notif-link[hidden] { display: none; }
+.wv2-notif-list { flex: 1; min-height: 0; overflow: auto; }
+.wv2-notif-status { padding: 24px 12px; text-align: center; color: var(--wv2-fg-muted); }
+.wv2-notif-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--wv2-border); }
+.wv2-notif-item:last-child { border-bottom: 0; }
+.wv2-notif-clickable { cursor: pointer; }
+.wv2-notif-item:hover { background: var(--wv2-hover-bg); }
+.wv2-notif-unread { background: var(--wv2-badge-low-bg); }
+.wv2-notif-icon { flex: none; width: 24px; height: 24px; margin-top: 1px; }
+.wv2-notif-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wv2-notif-header { line-height: 1.4; }
+.wv2-notif-item:not(.wv2-notif-unread) .wv2-notif-header { color: var(--wv2-fg-muted); }
+.wv2-notif-body { margin-top: 2px; color: var(--wv2-fg-muted); font-size: 12px; line-height: 1.4; }
+.wv2-notif-meta { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--wv2-fg-muted); }
+.wv2-notif-secondary { color: var(--wv2-link); }
+.wv2-notif-time { margin-left: auto; }
+.wv2-notif-dot { flex: none; width: 16px; height: 16px; margin-top: 4px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.wv2-notif-dot::after { content: ''; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--wv2-fg-muted); }
+.wv2-notif-dot-unread::after { background: var(--wv2-link); border-color: var(--wv2-link); }
+.wv2-notif-foot-button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border: 0; background: none; color: var(--wv2-link); cursor: pointer; font: inherit; text-decoration: none; }
+.wv2-notif-foot-button + .wv2-notif-foot-button { border-left: 1px solid var(--wv2-border); }
+.wv2-notif-foot-button:hover { background: var(--wv2-hover-bg); }
+.wv2-notif-foot-button .wv2-icon { width: 14px; height: 14px; }
 
 /* Shared controls */
 .wv2-input {

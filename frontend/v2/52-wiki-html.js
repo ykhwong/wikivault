@@ -65,7 +65,8 @@ WV.wikiHtml = {
 	 *   /w/index.php?title=X&redlink=1  page X
 	 *   /w/index.php?title=특수:…&…     that special page with its query
 	 *   ?diff=N(&oldid=M), ?oldid=M     특수:차이/M/N, 특수:고유링크/M
-	 * Other index.php links (history, edit, raw…) are left to the browser.
+	 *   X?action=history(&offset…)      특수:역사/X (with the rest of the query)
+	 * Other index.php links (edit, raw…) are left to the browser.
 	 */
 	uriFromUrl(url, wiki) {
 		const host = WV.wiki.host(wiki);
@@ -101,6 +102,10 @@ WV.wikiHtml = {
 		}
 		if (!title) return null;
 		title = title.replace(/_/g, ' ');
+		if (q.get('action') === 'history' && !WV.isSpecialTitle(title)) {
+			q.delete('action');
+			return WV.special.uri(wiki, 'History', title, q);
+		}
 		if (WV.isSpecialTitle(title)) {
 			const s = q.toString();
 			return WV.uri.wiki(wiki, s ? title + '?' + s : title);

@@ -1,7 +1,8 @@
 // Status bar (design §12): unread notification counts of the kowiki account.
 // Echo has two sections: 'alert' (bell) is shown as 중요 알림, 'message' (tray) as 알림.
 // Refreshed every few minutes and when the window gets focus again.
-// A click opens 특수:알림 as a tab (meta=notifications list, 56-special-lists.js).
+// A click opens that section's box, like Wikipedia's (71-notifications.js); its
+// 모든 알림 opens 특수:알림 as a tab (meta=notifications list, 56-special-lists.js).
 //
 // Cursor position of the active tab's source editor, like VS Code's "Ln 12, Col 5
 // (3 selected)": CodeMirror (WV.SourceEditor) and kowiki's 2017 wikitext editor in
@@ -15,18 +16,20 @@ WV.statusbar = {
 	lastRefresh: 0,
 
 	create() {
-		const item = (icon, label) => {
+		const item = (section, icon, label) => {
 			const count = WV.h('span', null, '–');
 			const button = WV.h('button', {
 				type: 'button',
 				class: 'wv2-status-item',
 				hidden: true,
-				onclick: () => WV.tabs.open(WV.special.uri('kowiki', 'Notifications'))
+				title: label + ' 보기',
+				'aria-haspopup': 'dialog',
+				onclick: () => WV.notifPopup.toggle(section, button)
 			}, WV.icon(icon), label + ': ', count, '건');
 			return { button, count };
 		};
-		this.alert = item('bell', '중요 알림');
-		this.message = item('tray', '알림');
+		this.alert = item('alert', 'bell', '중요 알림');
+		this.message = item('message', 'tray', '알림');
 		this.cursorButton = WV.h('button', {
 			type: 'button',
 			class: 'wv2-status-item',
