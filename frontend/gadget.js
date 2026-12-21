@@ -15,9 +15,6 @@ $(document).ready(function() {
         V2_SCRIPT_API: '/api/v2/app.js',
         // Special:BlankPage/<V2_SUBPAGE> shows the WikiVault v2 full-screen UI instead of the floating button
         V2_SUBPAGE: 'WikiVault',
-        // While v2 is in development only these users get it (wgUserName); everyone else
-        // sees the plain blank page with the floating button. Empty the list to open v2 to all.
-        V2_ALLOWED_USERS: ['Ykhwong'],
         IS_DEMO: true,
         STORAGE_KEYS: {
             LAST_MODIFIED: 'wikivault_last_modified',
@@ -323,14 +320,9 @@ $(document).ready(function() {
     }
 
     // Special:BlankPage/WikiVault (v2). Only entered by typing the address for now:
-    // the floating button still opens v1. Only for V2_ALLOWED_USERS while in development.
+    // the floating button still opens v1.
     function isV2Page() {
-        return getBlankPageSubpage() === WIKI_VAULT.V2_SUBPAGE && isV2Allowed();
-    }
-
-    function isV2Allowed() {
-        const allowed = WIKI_VAULT.V2_ALLOWED_USERS;
-        return !allowed.length || allowed.indexOf(mw.config.get('wgUserName')) !== -1;
+        return getBlankPageSubpage() === WIKI_VAULT.V2_SUBPAGE;
     }
 
     // The statistics script is plain source, not cached in localStorage and not
@@ -404,4 +396,3 @@ $(document).ready(function() {
     createFloatingButton();
     loadAndExecuteScript();
 });
-
