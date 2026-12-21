@@ -691,7 +691,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	line-height: 1.5;
 }
 .wv2-nowrap .wv2-source-textarea { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
-.wv2-frame-host { position: relative; }
+.wv2-frame-host { position: relative; flex: 1; min-width: 0; }
 .wv2-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--wv2-bg); }
 .wv2-frame-status { position: absolute; top: 16px; left: 24px; color: var(--wv2-fg-muted); }
 .wv2-frame-status[hidden] { display: none; }

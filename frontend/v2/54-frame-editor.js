@@ -13,6 +13,8 @@
 //   frame.showSaveDialog()             MediaWiki's save dialog (Ctrl+S, 파일 → 저장)
 //   frame.modified                     unsaved changes in the frame
 //   frame.getCursor() / goToLine(n)    cursor line/column of the source editor (70-statusbar.js)
+//   frame.getText()                    the source editor's wikitext (side preview), null otherwise
+// options.onChange() is called when the source editor's text changes, and once it is ready.
 //   frame.destroy()
 
 WV.FrameEditor = class {
@@ -135,7 +137,11 @@ WV.FrameEditor = class {
 					if (!this.bound.has(model)) {
 						this.bound.add(model);
 						model.on('select', () => WV.events.emit('cursor'));
+						model.on('documentUpdate', () => {
+							if (this.options.onChange) this.options.onChange();
+						});
 						WV.events.emit('cursor');
+						if (this.options.onChange) this.options.onChange();
 					}
 					const mode = surface.getMode() === 'source' ? 'source' : 'visual';
 					if (mode !== this.mode) {
@@ -203,6 +209,17 @@ WV.FrameEditor = class {
 			}
 		}
 		return { line: head.index + 1, col: head.col + 1, selected, lines: lines.length };
+	}
+
+	/** The source editor's wikitext (for the side preview); null in the visual editor or while loading */
+	getText() {
+		try {
+			const surface = this.surface();
+			if (!surface || surface.getMode() !== 'source') return null;
+			return surface.getDom(); // in source mode: the wikitext
+		} catch (e) {
+			return null;
+		}
 	}
 
 	/** Puts the cursor at the start of a line (from 1) of the source editor */

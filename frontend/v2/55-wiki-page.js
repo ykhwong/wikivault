@@ -127,7 +127,8 @@ WV.WikiPageView = class {
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
 		this.readEl = WV.h('div', { class: 'wv2-wiki-page wv2-page-surface', hidden: true });
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
-		this.frameEl = WV.h('div', { class: 'wv2-frame-host wv2-page-surface', hidden: true });
+		// kowiki iframe editor | side preview (filled when the editor is first opened)
+		this.frameEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
 		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' },
 			WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
 		panel.classList.add('wv2-page-panel');
@@ -284,8 +285,12 @@ WV.WikiPageView = class {
 		} else if (this.useFrame) {
 			this.outline.showMessage('위키 편집기(iframe)에서는 개요를 표시하지 않습니다. 읽기 모드에서 볼 수 있습니다.');
 			if (!this.frame) {
-				this.frame = new WV.FrameEditor(this.frameEl, {
+				const host = WV.h('div', { class: 'wv2-frame-host' });
+				this.framePreviewEl = WV.h('div', { class: 'wv2-source-preview wv2-wiki-page', hidden: true });
+				this.frameEl.append(host, this.framePreviewEl);
+				this.frame = new WV.FrameEditor(host, {
 					title: this.doc.title,
+					onChange: () => this.schedulePreview(),
 					onDirty: () => this.updateDirty(),
 					onSaved: () => this.onFrameSaved(),
 					onClosed: () => this.onFrameClosed(),
@@ -294,6 +299,7 @@ WV.WikiPageView = class {
 						if (this.mode !== 'read' && this.mode !== frameMode) {
 							this.mode = frameMode;
 							this.updateModeButtons();
+							this.updatePreviewPane();
 						}
 					}
 				});
@@ -305,6 +311,8 @@ WV.WikiPageView = class {
 			this.editor.focus();
 		}
 		this.updateModeButtons();
+		this.updatePreviewPane();
+		if (this.useFrame && mode === 'source' && this.previewVisible) this.refreshPreview();
 	}
 
 	// --- Arrived through a redirect (WV.redirects.open) ---
@@ -396,8 +404,8 @@ WV.WikiPageView = class {
 				: this.doc.contentModel !== 'wikitext' ? '위키텍스트 문서가 아니어서 시각 편집기를 쓸 수 없습니다'
 					: '이 탭은 임시 저장본을 이어서 쓰도록 원본 편집기로 열었습니다. 저장하거나 버린 뒤 탭을 다시 열면 시각 편집기를 쓸 수 있습니다.';
 		}
-		const ownEditor = this.mode === 'source' && !this.useFrame;
-		this.previewButton.hidden = !ownEditor || this.doc.contentModel !== 'wikitext';
+		// Side preview: in source mode, with WikiVault's editor or kowiki's 2017 wikitext editor
+		this.previewButton.hidden = this.mode !== 'source' || this.doc.contentModel !== 'wikitext';
 		this.previewButton.classList.toggle('wv2-selected', this.previewVisible);
 		this.saveButton.hidden = !(this.canEdit() && this.mode !== 'read');
 	}
@@ -424,32 +432,51 @@ WV.WikiPageView = class {
 		this.updateDirty();
 		this.outline.textChanged();
 		if (!options.skipDraft) this.scheduleDraft();
-		if (this.previewVisible) {
-			clearTimeout(this.previewTimer);
-			this.previewTimer = setTimeout(() => this.refreshPreview(), 1500);
-		}
+		this.schedulePreview();
+	}
+
+	// Refreshes the preview a moment after the last change
+	schedulePreview() {
+		if (!this.previewVisible) return;
+		clearTimeout(this.previewTimer);
+		this.previewTimer = setTimeout(() => this.refreshPreview(), 1500);
 	}
 
 	togglePreview() {
 		this.previewVisible = !this.previewVisible;
 		WV.storage.set(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, this.previewVisible);
-		if (this.previewEl) this.previewEl.hidden = !this.previewVisible;
+		this.updatePreviewPane();
 		if (this.previewVisible) this.refreshPreview();
 		this.updateModeButtons();
 	}
 
+	// The iframe's preview pane only in source mode (the visual editor shows the result itself)
+	updatePreviewPane() {
+		if (this.previewEl) this.previewEl.hidden = !this.previewVisible;
+		if (this.framePreviewEl) this.framePreviewEl.hidden = !(this.previewVisible && this.mode === 'source');
+	}
+
 	async refreshPreview() {
-		if (!this.editor || !this.previewEl) return;
+		const el = this.useFrame ? this.framePreviewEl : this.previewEl;
+		const text = this.useFrame ? (this.frame && this.frame.getText()) : (this.editor && this.editor.getValue());
+		if (!el || el.hidden) return;
 		const token = (this.previewToken || 0) + 1;
 		this.previewToken = token;
-		if (!this.previewEl.firstChild) this.previewEl.append(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만드는 중…'));
+		if (typeof text !== 'string') {
+			// The iframe editor is still loading: its onChange refreshes once it is ready
+			el.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '편집기를 불러오는 중…'));
+			return;
+		}
+		if (!el.firstChild || el.querySelector(':scope > .wv2-wiki-status')) {
+			el.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만드는 중…'));
+		}
 		try {
-			const result = await this.space.preview(this.uri, this.editor.getValue());
+			const result = await this.space.preview(this.uri, text);
 			if (token !== this.previewToken) return;
-			WV.wikiHtml.show(this.previewEl, this.wiki, result);
+			WV.wikiHtml.show(el, this.wiki, result);
 		} catch (e) {
 			if (token !== this.previewToken) return;
-			this.previewEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만들지 못했습니다. (' + e.message + ')'));
+			el.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만들지 못했습니다. (' + e.message + ')'));
 		}
 	}
 
@@ -642,6 +669,7 @@ WV.WikiPageView = class {
 		this.editor = null;
 		this.editorPromise = null;
 		this.frame = null;
+		this.framePreviewEl = null;
 		this.sourceEl.replaceChildren();
 		this.frameEl.replaceChildren();
 		this.readEl.replaceChildren();
