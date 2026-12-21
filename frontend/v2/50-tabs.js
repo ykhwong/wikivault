@@ -119,7 +119,11 @@ WV.tabs = {
 		tab.tabEl = WV.h('div', {
 			class: 'wv2-tab',
 			role: 'tab',
-			onclick: () => this.activate(tab.id),
+			onclick: () => {
+				if (this.justDragged) return; // the click that ends a drag
+				this.activate(tab.id);
+			},
+			onpointerdown: (e) => this.startDrag(tab, e),
 			onauxclick: (e) => {
 				if (e.button === 1) {
 					e.preventDefault();
@@ -225,6 +229,80 @@ WV.tabs = {
 			WV.events.emit('tabs');
 		}
 		return true;
+	},
+
+	// --- Reordering by drag ---
+
+	/**
+	 * Starts watching a press on a tab. Once the pointer moves a few pixels it
+	 * becomes a drag: the tab is activated and moves to wherever the pointer
+	 * passes the middle of another tab. The new order is saved on release.
+	 */
+	startDrag(tab, e) {
+		if (e.button !== 0 || e.target.closest('.wv2-tab-close')) return;
+		const tabEl = tab.tabEl;
+		const startX = e.clientX;
+		let dragging = false;
+
+		const onMove = (ev) => {
+			if (!dragging) {
+				if (Math.abs(ev.clientX - startX) < 5) return;
+				dragging = true;
+				tabEl.classList.add('wv2-dragging');
+				this.tabbar.classList.add('wv2-tabbar-dragging');
+				if (this.activeId !== tab.id) this.activate(tab.id);
+			}
+
+			// Scroll the bar when the pointer nears its edges
+			const bar = this.tabbar.getBoundingClientRect();
+			if (ev.clientX < bar.left + 30) this.tabbar.scrollLeft -= 12;
+			else if (ev.clientX > bar.right - 30) this.tabbar.scrollLeft += 12;
+
+			// Target index: how many of the other tabs have their middle left of the pointer
+			const others = this.list.filter((t) => t !== tab);
+			let target = 0;
+			others.forEach((t) => {
+				const r = t.tabEl.getBoundingClientRect();
+				if (r.left + r.width / 2 < ev.clientX) target++;
+			});
+			const from = this.list.indexOf(tab);
+			if (from === target) return;
+			// Move the tabs in between, not the dragged one: taking the dragged
+			// element out of the DOM would drop its pointer capture.
+			if (target > from) {
+				this.list.slice(from + 1, target + 1).forEach((t) => this.tabbar.insertBefore(t.tabEl, tabEl));
+			} else {
+				this.list.slice(target, from).reverse().forEach((t) => this.tabbar.insertBefore(t.tabEl, tabEl.nextSibling));
+			}
+			others.splice(target, 0, tab);
+			this.list = others;
+		};
+
+		const pointerId = e.pointerId;
+		const onWindowMove = (ev) => { if (ev.pointerId === pointerId) onMove(ev); };
+		const onEnd = (ev) => {
+			if (ev.pointerId !== pointerId) return;
+			window.removeEventListener('pointermove', onWindowMove);
+			window.removeEventListener('pointerup', onEnd);
+			window.removeEventListener('pointercancel', onEnd);
+			if (!dragging) return;
+			tabEl.classList.remove('wv2-dragging');
+			this.tabbar.classList.remove('wv2-tabbar-dragging');
+			// Swallow the click that follows this pointerup
+			this.justDragged = true;
+			setTimeout(() => { this.justDragged = false; }, 0);
+			this.saveToHash();
+			WV.events.emit('tabs');
+		};
+
+		// Capture keeps the events coming while the pointer is over an iframe;
+		// the listeners are on window so a lost capture cannot end the drag early.
+		try {
+			tabEl.setPointerCapture(pointerId);
+		} catch (err) { /* pointer already gone */ }
+		window.addEventListener('pointermove', onWindowMove);
+		window.addEventListener('pointerup', onEnd);
+		window.addEventListener('pointercancel', onEnd);
 	},
 
 	setDirty(id, dirty) {
