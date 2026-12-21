@@ -501,6 +501,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-pref-reset { padding: 4px 12px; border: 1px solid var(--wv2-border); border-radius: 4px; background: var(--wv2-hover-bg); color: var(--wv2-fg); cursor: pointer; font: inherit; }
 .wv2-pref-reset:hover { border-color: var(--wv2-link); }
 .wv2-pref-note { margin: 0; color: var(--wv2-fg-muted); font-size: 12px; }
+.wv2-dialog-help.wv2-dialog-error { color: var(--wv2-danger, #c0392b); }
 .wv2-about-update { margin: 4px 0; color: var(--wv2-fg-muted); font-size: 13px; }
 .wv2-status-item.wv2-selected { background: rgba(255, 255, 255, 0.2); }
 

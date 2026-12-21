@@ -222,6 +222,9 @@ WV.UntitledView = class {
 			attribution: source
 				? (targetWiki) => WV.attribution(WV.uri.wiki(source.wiki, source.title), { title: source.title, revision: { id: source.revid } }, targetWiki, ' 번역')
 				: null,
+			// A fresh translation goes somewhere to be reviewed first (WikiVault subpage,
+			// draft…), not straight into an article: 일반 문서로 게시 moves it later (73-publish.js)
+			noArticle: !!this.meta.translation,
 			// 일반 설정 → 토론 문서에 번역된 문서 틀 부착 (72-preferences.js)
 			afterSave: source && this.meta.translation ? (uri) => WV.preferences.attachTemplate(uri, source) : null
 		};
@@ -260,6 +263,7 @@ WV.untitledTabType = {
 // --- Save as ---
 
 WV.SAVE_PLACES = [
+	{ id: 'wikivault', label: 'WikiVault 하위 문서 (내 사용자 문서 아래)', wiki: true },
 	{ id: 'sandbox', label: '연습장 (내 사용자 문서 아래)', wiki: true },
 	{ id: 'draft', label: '초안 이름공간', wiki: true },
 	{ id: 'local', label: '로컬 스페이스 (내 컴퓨터의 연결한 폴더)' },
@@ -275,6 +279,7 @@ WV.saveTarget = async (place, name) => {
 	const text = String(name || '').replace(/_/g, ' ').trim();
 	if (!text) throw new Error('이름을 입력해 주세요.');
 	const home = WV.CONST.HOME_WIKI;
+	if (place === 'wikivault') return WV.uri.wiki(home, '사용자:' + mw.config.get('wgUserName') + '/WikiVault/' + text);
 	if (place === 'sandbox') return WV.uri.wiki(home, '사용자:' + mw.config.get('wgUserName') + '/연습장/' + text);
 	if (place === 'draft') return WV.uri.wiki(home, '초안:' + text);
 	if (place === 'wiki') return WV.uri.wiki(home, text);
@@ -283,16 +288,33 @@ WV.saveTarget = async (place, name) => {
 	return WV.uri[place](path);
 };
 
+/** Is the URI a kowiki article (namespace 0)? Fresh translations may not be saved there. */
+WV.isHomeArticle = (uri) => {
+	const p = WV.uri.parse(uri);
+	if (!p || p.scheme !== 'wiki' || !WV.wiki.isHome(p.wiki)) return false;
+	try {
+		return new mw.Title(p.title).getNamespaceId() === 0;
+	} catch (e) {
+		return false;
+	}
+};
+
+WV.NO_ARTICLE_MESSAGE = '번역한 문서는 일반 문서에 바로 게시할 수 없습니다. 먼저 WikiVault 하위 문서나 초안 등에 게시해 검토한 뒤, ' +
+	'그 문서 탭의 \'일반 문서로 게시\'로 옮겨 주세요.';
+
 /**
  * Asks where to save: a place and a name.
+ * @param {Object} [options] name, noArticle (a fresh translation: kowiki articles are refused)
  * @returns {Promise<string|null>} the target URI
  */
 WV.dialog.saveAsDialog = async function (options = {}) {
 	const loggedIn = !!mw.config.get('wgUserName');
-	const places = WV.SAVE_PLACES.filter((p) => p.id !== 'sandbox' || loggedIn);
+	const places = WV.SAVE_PLACES.filter((p) => (p.id !== 'sandbox' && p.id !== 'wikivault') || loggedIn);
+	// A translation starts on the WikiVault subpage (as v1 publishes); other text where it was last saved
+	const lastPlace = WV.storage.get(WV.CONST.STORAGE_KEYS.SAVE_PLACE, places[0].id);
 	const placeInput = new OO.ui.RadioSelectInputWidget({
 		options: places.map((p) => ({ data: p.id, label: p.label })),
-		value: WV.storage.get(WV.CONST.STORAGE_KEYS.SAVE_PLACE, places[0].id)
+		value: options.noArticle && loggedIn ? 'wikivault' : lastPlace
 	});
 	if (!places.some((p) => p.id === placeInput.getValue())) placeInput.setValue(places[0].id);
 	const nameInput = new OO.ui.TextInputWidget({ value: options.name || '', placeholder: '문서 제목' });
@@ -303,7 +325,10 @@ WV.dialog.saveAsDialog = async function (options = {}) {
 		current = token;
 		try {
 			const uri = await WV.saveTarget(placeInput.getValue(), nameInput.getValue());
-			if (current === token) targetEl.text('저장 위치: ' + WV.uri.label(uri));
+			if (current !== token) return;
+			const blocked = !!options.noArticle && WV.isHomeArticle(uri);
+			targetEl.toggleClass('wv2-dialog-error', blocked)
+				.text(blocked ? '⚠ ' + WV.uri.label(uri) + ': ' + WV.NO_ARTICLE_MESSAGE : '저장 위치: ' + WV.uri.label(uri));
 		} catch (e) {
 			if (current === token) targetEl.text(e.message);
 		}
@@ -315,7 +340,10 @@ WV.dialog.saveAsDialog = async function (options = {}) {
 		new OO.ui.FieldLayout(placeInput, { label: '저장할 곳', align: 'top' }).$element,
 		new OO.ui.FieldLayout(nameInput, { label: '제목', align: 'top' }).$element,
 		targetEl,
-		$('<p>').addClass('wv2-dialog-help').text('로컬·클라우드에는 제목에 맞는 경로(예: /일반/컴퓨터.wiki)로 저장합니다.')
+		$('<p>').addClass('wv2-dialog-help').text('로컬·클라우드에는 제목에 맞는 경로(예: /일반/컴퓨터.wiki)로 저장합니다.'),
+		options.noArticle
+			? $('<p>').addClass('wv2-dialog-help').text('번역한 문서는 검토를 위해 일반 문서가 아닌 곳(WikiVault 하위 문서, 초안 등)에 먼저 게시합니다.')
+			: null
 	);
 	const win = this.manager.openWindow(this.messageDialog, {
 		title: '다른 이름으로 저장',
@@ -338,6 +366,7 @@ WV.dialog.saveAsDialog = async function (options = {}) {
  * Saves text to a place the user picks (design §9): warns before overwriting, asks
  * for the edit summary on wikis (the attribution goes first), and saves.
  * @param {Object} options name (suggested title), attribution(targetWiki) -> string|null,
+ *   noArticle: refuse kowiki articles (a fresh translation),
  *   afterSave(uri): run once it is saved (not awaited)
  * @returns {Promise<string|null>} the saved URI
  */
@@ -346,12 +375,17 @@ WV.saveAs = async (text, options = {}) => {
 	for (;;) {
 		let uri;
 		try {
-			uri = await WV.dialog.saveAsDialog({ name });
+			uri = await WV.dialog.saveAsDialog({ name, noArticle: options.noArticle });
 		} catch (e) {
 			await WV.dialog.alert(e.message, { title: '다른 이름으로 저장' });
 			continue;
 		}
 		if (!uri) return null;
+		if (options.noArticle && WV.isHomeArticle(uri)) {
+			await WV.dialog.alert(WV.NO_ARTICLE_MESSAGE, { title: '일반 문서에는 저장할 수 없습니다' });
+			name = WV.uri.parse(uri).title;
+			continue;
+		}
 		name = null;
 		try {
 			if (await WV.saveTo(uri, text, options)) return uri;

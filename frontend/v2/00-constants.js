@@ -44,6 +44,7 @@
  * 70-statusbar.js   Status bar (cursor Ln/Col, notification counts)
  * 71-notifications.js Notification boxes of the status bar (Echo alerts / notices)
  * 72-preferences.js 파일 → 기본 설정 (AI / 일반 설정, shared with v1)
+ * 73-publish.js     일반 문서로 게시 (move a reviewed translation to an article, interwiki)
  * 75-searchbox.js   Search box in the title bar (autocomplete)
  * 80-shell.js       Full-screen layout, open/close, menu definitions, Ctrl+S
  * 99-bootstrap.js   Startup (must be last)

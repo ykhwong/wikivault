@@ -78,6 +78,15 @@ WV.WikiPageView = class {
 			disabled: true,
 			onclick: () => WV.translate.start(this)
 		}, '번역') : '';
+		// 일반 문서로 게시 (73-publish.js): kowiki translations outside the article
+		// namespace that still have {{WikiVault 번역 검토 필요}}
+		this.publishButton = WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action wv2-tab-action-primary',
+			title: '일반 문서로 옮기고 인터위키를 연결합니다',
+			hidden: true,
+			onclick: () => WV.publish.open(this)
+		}, '일반 문서로 게시');
 		// Delete dialog (design §7.2, 69-delete.js); shown once the page is known to exist
 		this.deleteButton = WV.h('button', {
 			type: 'button',
@@ -105,6 +114,7 @@ WV.WikiPageView = class {
 			this.previewButton,
 			this.saveButton,
 			this.translateButton,
+			this.publishButton,
 			this.langsEl,
 			// The history and the pages linking here as tabs (특수:역사/문서, 특수:가리키는문서/문서;
 			// 56-special.js); Ctrl/Shift+click: a browser tab
@@ -236,6 +246,11 @@ WV.WikiPageView = class {
 		this.categoryBar.set(doc.categories || []);
 		this.deleteButton.hidden = !doc.exists;
 		this.protectButton.hidden = !(doc.actions && doc.actions.protect);
+		// The template, or (사용자:이름/WikiVault/…) v1's publish summary in the history
+		this.publishButton.hidden = true;
+		WV.publish.applies(this).then((shown) => {
+			if (this.doc === doc) this.publishButton.hidden = !shown;
+		}, () => {});
 		if (this.translateButton) {
 			this.translateButton.disabled = !doc.exists || doc.contentModel !== 'wikitext';
 			this.translateButton.title = doc.exists ? '한국어로 번역해 새 탭(제목 없음)에 넣기' : '없는 문서는 번역할 수 없습니다';
