@@ -1,5 +1,5 @@
 // Explorer (design §6), in the sidebar.
-//   Space: 로컬 / 위키 / 클라우드
+//   Space: 위키 / 로컬 / 클라우드
 //   Local and cloud spaces (27-file-spaces.js): the real folders and files, no
 //   '.wiki' shown; a page and a folder of the same name ('A.wiki' + 'A/') are one
 //   folder you can also open as a page. Other files of a local folder are listed
@@ -10,7 +10,7 @@
 //   prefix search, shortcuts to 사용자:{me}/연습장 and 사용자:{me}/WikiVault,
 //   pages of 50/100/200 with previous/next (continuation tokens kept on a stack;
 //   no page numbers to jump to, no total count).
-//   Click or arrow keys: preview tab (debounced); double click or Enter: own tab.
+//   Click or Enter: own tab, in read mode; arrow keys: preview tab (debounced).
 // Defaults: kowiki, (일반), redirects left out. The last choice is kept per browser.
 
 WV.explorer = {
@@ -53,8 +53,8 @@ WV.explorer = {
 			onclick: () => this.setSpace(id)
 		}, label);
 		this.spaceButtons = {
-			local: spaceButton('local', '로컬', '내 컴퓨터의 폴더 하나'),
 			wiki: spaceButton('wiki', '위키', '위키백과 문서'),
+			local: spaceButton('local', '로컬', '내 컴퓨터의 폴더 하나'),
 			cloud: spaceButton('cloud', '클라우드', 'WikiVault 서버의 내 비공개 폴더')
 		};
 
@@ -141,7 +141,7 @@ WV.explorer = {
 
 		this.element = WV.h('div', { class: 'wv2-explorer' },
 			WV.h('div', { class: 'wv2-seg', role: 'group', 'aria-label': '스페이스' },
-				this.spaceButtons.local, this.spaceButtons.wiki, this.spaceButtons.cloud),
+				this.spaceButtons.wiki, this.spaceButtons.local, this.spaceButtons.cloud),
 			this.wikiRow,
 			this.shortcutsEl,
 			this.fileBar,
@@ -615,7 +615,7 @@ WV.explorer = {
 				'aria-label': item.label + ' 문서 열기',
 				onclick: (e) => {
 					e.stopPropagation();
-					WV.tabs.open(item.uri);
+					this.openRead(item.uri);
 				}
 			}, WV.icon('page')) : null;
 			item.el = WV.h('div', {
@@ -624,8 +624,7 @@ WV.explorer = {
 				role: 'option',
 				'aria-selected': 'false',
 				title: item.title ? item.title + (item.redirect ? ' (넘겨주기)' : '') : tips[item.kind] || item.label,
-				onclick: () => this.activateItem(index, false),
-				ondblclick: () => this.activateItem(index, true)
+				onclick: () => this.activateItem(index)
 			},
 			folderLike ? WV.icon('explorer') : WV.icon('page'),
 			WV.h('span', { class: 'wv2-explorer-label' }, item.label),
@@ -638,7 +637,7 @@ WV.explorer = {
 
 	// --- Selection ---
 
-	select(index) {
+	select(index, preview = true) {
 		if (!this.items.length) return;
 		index = Math.max(0, Math.min(this.items.length - 1, index));
 		if (this.items[this.selected]) {
@@ -650,7 +649,7 @@ WV.explorer = {
 		item.el.classList.add('wv2-selected');
 		item.el.setAttribute('aria-selected', 'true');
 		item.el.scrollIntoView({ block: 'nearest' });
-		if (item.kind === 'page' || (item.kind === 'both' && item.uri)) {
+		if (preview && (item.kind === 'page' || (item.kind === 'both' && item.uri))) {
 			clearTimeout(this.previewTimer);
 			const wiki = this.state.wiki;
 			this.previewTimer = setTimeout(() => {
@@ -660,8 +659,8 @@ WV.explorer = {
 		}
 	},
 
-	// Click: select (folders open at once); double click / Enter: open in its own tab
-	activateItem(index, open) {
+	// Click / double click / Enter: folders open at once; pages open in their own tab, in read mode
+	activateItem(index) {
 		const item = this.items[index];
 		if (!item) return;
 		if (item.kind === 'folder' || item.kind === 'both') {
@@ -669,12 +668,17 @@ WV.explorer = {
 			else this.setNamespace(item.ns);
 			return;
 		}
-		this.select(index);
-		if (open) {
-			clearTimeout(this.previewTimer);
-			if (item.kind === 'other') WV.notify('"' + item.label + '"은(는) 위키 문서(.wiki)가 아니어서 열 수 없습니다.');
-			else WV.tabs.open(item.uri || WV.uri.wiki(this.state.wiki, item.title));
-		}
+		this.select(index, false);
+		clearTimeout(this.previewTimer);
+		if (item.kind === 'other') WV.notify('"' + item.label + '"은(는) 위키 문서(.wiki)가 아니어서 열 수 없습니다.');
+		else this.openRead(item.uri || WV.uri.wiki(this.state.wiki, item.title));
+	},
+
+	/** A page in its own tab, in read mode. A tab already open keeps its mode (and any unsaved edit). */
+	openRead(uri) {
+		const existed = !!WV.tabs.findByUri(uri);
+		const tab = WV.tabs.open(uri);
+		if (tab && !existed && tab.view.requestMode) tab.view.requestMode('read');
 	},
 
 	onListKey(e) {
@@ -686,7 +690,7 @@ WV.explorer = {
 			this.select(e.key === 'Home' ? 0 : this.items.length - 1);
 		} else if (e.key === 'Enter') {
 			e.preventDefault();
-			if (this.selected !== -1) this.activateItem(this.selected, true);
+			if (this.selected !== -1) this.activateItem(this.selected);
 		} else if (e.key === 'Backspace') {
 			e.preventDefault();
 			this.goUp();
