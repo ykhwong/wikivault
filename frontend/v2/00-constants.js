@@ -29,6 +29,8 @@
  * 54-frame-editor.js   kowiki's own editors in an iframe (veaction=editsource / edit)
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
  * 56-search.js      Search tab (list=search)
+ * 56-special-lists.js  Often used special pages drawn from the API (최근바뀜, 기여, 기록, 알림 …)
+ * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
  * 59-translate.js   Translation of enwiki pages (server AI, streamed into an untitled tab)

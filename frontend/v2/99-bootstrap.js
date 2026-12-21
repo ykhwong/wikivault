@@ -19,6 +19,7 @@
 		WV.tabs.registerType(WV.wikiPageTabType);
 		WV.tabs.registerType(WV.filePageTabType);
 		WV.tabs.registerType(WV.untitledTabType);
+		WV.tabs.registerType(WV.specialTabType);   // special pages (56-special.js)
 		WV.tabs.registerType(WV.placeholderTabType); // last: accepts anything
 
 		WV.app.build();

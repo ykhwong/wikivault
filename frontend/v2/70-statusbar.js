@@ -1,8 +1,7 @@
 // Status bar (design §12): unread notification counts of the kowiki account.
 // Echo has two sections: 'alert' (bell) is shown as 중요 알림, 'message' (tray) as 알림.
 // Refreshed every few minutes and when the window gets focus again.
-// Special:Notifications cannot be shown in a frame (X-Frame-Options), so a click
-// opens it in a new browser tab.
+// A click opens 특수:알림 as a tab (meta=notifications list, 56-special-lists.js).
 
 WV.statusbar = {
 	element: null,
@@ -16,7 +15,7 @@ WV.statusbar = {
 				type: 'button',
 				class: 'wv2-status-item',
 				hidden: true,
-				onclick: () => WV.openExternal(WV.wikiUrl('kowiki', 'Special:Notifications'))
+				onclick: () => WV.tabs.open(WV.special.uri('kowiki', 'Notifications'))
 			}, WV.icon(icon), label + ': ', count, '건');
 			return { button, count };
 		};

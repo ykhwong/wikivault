@@ -94,18 +94,7 @@ WV.FrameEditor = class {
 
 	// Hide the skin around the editor (Vector 2022, forced by useskin)
 	injectStyles(doc) {
-		const style = doc.createElement('style');
-		style.textContent = `
-			.vector-header-container, .vector-sticky-header, #siteNotice, .mw-footer-container,
-			.vector-column-start, .vector-column-end, .vector-page-titlebar, .vector-page-toolbar,
-			#wikivault-floating-button, .vector-pinnable-header, #p-lang-btn { display: none !important; }
-			.mw-page-container { max-width: none !important; padding: 0 16px !important; }
-			.mw-page-container-inner { display: block !important; }
-			.mw-content-container, .mw-body { max-width: none !important; margin: 0 !important; }
-			.mw-body { padding-top: 8px !important; }
-			html, body { background: var(--background-color-base, #fff); }
-		`;
-		(doc.head || doc.documentElement).appendChild(style);
+		WV.special.hideFrameSkin(doc);
 	}
 
 	// Waits for VisualEditor to start in the frame, then follows its events
@@ -166,16 +155,16 @@ WV.FrameEditor = class {
 		return false;
 	}
 
-	// Page links in the frame's page view open as WikiVault tabs; other links in a
+	// Page, special page and diff links in the frame's page view open as WikiVault tabs; other links in a
 	// browser tab. Inside an open editor, links are not followed anyway.
 	onFrameClick(e, doc) {
 		if (doc.documentElement.classList.contains('ve-active')) return;
 		const a = e.target.closest && e.target.closest('a[href]');
 		if (!a || e.button !== 0 || a.getAttribute('href').startsWith('#')) return;
 		e.preventDefault();
-		const title = WV.wikiHtml.titleFromUrl(a.href, location.host);
-		if (title !== null && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-			WV.tabs.open(WV.uri.wiki(WV.CONST.HOME_WIKI, title));
+		const uri = WV.wikiHtml.uriFromUrl(a.href, WV.CONST.HOME_WIKI);
+		if (uri !== null && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+			WV.tabs.open(uri);
 		} else {
 			WV.openExternal(a.href);
 		}

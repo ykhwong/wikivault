@@ -55,42 +55,58 @@ WV.wikiHtml = {
 		body.querySelectorAll('img[src^="/"]:not([src^="//"])').forEach((img) => {
 			img.setAttribute('src', origin + img.getAttribute('src'));
 		});
-		body.addEventListener('click', (e) => {
-			const a = e.target.closest('a[href]');
-			if (!a || e.defaultPrevented || e.button !== 0) return;
-			const href = a.getAttribute('href');
-			if (href.startsWith('#')) return; // in-page anchor
-			const title = this.titleFromUrl(a.href, host);
-			if (title !== null && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-				e.preventDefault();
-				WV.tabs.open(WV.uri.wiki(wiki, title));
-			} else if (!a.target) {
-				a.target = '_blank';
-				a.rel = 'noopener';
-			}
-		});
+		// Pages, special pages and diffs open as tabs (56-special.js)
+		body.addEventListener('click', (e) => WV.special.onLinkClick(e, wiki));
 	},
 
-	// Title of a plain page link (/wiki/X, or a red link) on that host, else null
-	titleFromUrl(url, host) {
+	/**
+	 * The tab URI of a link on that wiki, or null (open it in the browser):
+	 *   /wiki/X                         page X (special pages keep their query: 특수:기록?type=move)
+	 *   /w/index.php?title=X&redlink=1  page X
+	 *   /w/index.php?title=특수:…&…     that special page with its query
+	 *   ?diff=N(&oldid=M), ?oldid=M     특수:차이/M/N, 특수:고유링크/M
+	 * Other index.php links (history, edit, raw…) are left to the browser.
+	 */
+	uriFromUrl(url, wiki) {
+		const host = WV.wiki.host(wiki);
 		let u;
 		try {
-			u = new URL(url);
+			u = new URL(url, 'https://' + host);
 		} catch (e) {
 			return null;
 		}
 		if (u.host !== host) return null;
+		const q = new URLSearchParams(u.search);
 		let title = null;
-		if (u.pathname.startsWith('/wiki/') && !u.search) {
-			title = decodeURIComponent(u.pathname.slice(6));
-		} else if (u.pathname === '/w/index.php' && u.searchParams.get('redlink') === '1') {
-			title = u.searchParams.get('title');
+		if (u.pathname.startsWith('/wiki/')) {
+			try {
+				title = decodeURIComponent(u.pathname.slice(6));
+			} catch (e) {
+				return null;
+			}
+		} else if (u.pathname === '/w/index.php') {
+			title = q.get('title');
+			q.delete('title');
+			const action = q.get('action');
+			if (q.has('diff') && (!action || action === 'view')) {
+				const sub = (q.get('oldid') ? q.get('oldid') + '/' : '') + q.get('diff');
+				return WV.special.uri(wiki, 'Diff', sub);
+			}
+			if (q.has('oldid') && (!action || action === 'view') && [...q.keys()].length === 1) {
+				return WV.special.uri(wiki, 'PermanentLink', q.get('oldid'));
+			}
+			if (title && q.get('redlink') === '1') return WV.uri.wiki(wiki, title);
+		} else {
+			return null;
 		}
 		if (!title) return null;
 		title = title.replace(/_/g, ' ');
-		// Special pages cannot be framed or edited: leave them to the browser
-		if (/^(Special|특수|특수기능):/i.test(title)) return null;
-		return title;
+		if (WV.isSpecialTitle(title)) {
+			const s = q.toString();
+			return WV.uri.wiki(wiki, s ? title + '?' + s : title);
+		}
+		if ([...q.keys()].length) return null; // not a plain page view
+		return WV.uri.wiki(wiki, title);
 	}
 };
 

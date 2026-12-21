@@ -553,6 +553,33 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-frame-status { position: absolute; top: 16px; left: 24px; color: var(--wv2-fg-muted); }
 .wv2-frame-status[hidden] { display: none; }
 
+/* Special page tabs (56-special.js, 56-special-lists.js) */
+.wv2-special-body { flex: 1; min-height: 0; overflow: auto; }
+.wv2-special-notice a { font-weight: 600; white-space: nowrap; }
+.wv2-special-html { max-width: none; }
+.wv2-special-subtitle { margin: -6px 0 12px; font-size: 13px; color: var(--wv2-fg-muted); }
+.wv2-special-page { max-width: 1100px; padding: 20px 32px 48px; }
+.wv2-special-page h1 { margin: 0 0 12px; font-size: 20px; font-weight: 400; border: 0; font-family: inherit; color: var(--wv2-fg); }
+.wv2-special-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--wv2-border); border-radius: 4px; }
+.wv2-special-controls[hidden] { display: none; }
+.wv2-special-input, .wv2-special-select { height: 26px; padding: 0 6px; border: 1px solid var(--wv2-border); border-radius: 2px; background: var(--wv2-input-bg); color: var(--wv2-fg); font: inherit; font-size: 13px; }
+.wv2-special-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; }
+.wv2-special-day { margin: 16px 0 4px; font-size: 13px; font-weight: 600; border: 0; font-family: inherit; color: var(--wv2-fg-muted); }
+.wv2-special-rows ul { margin: 0; padding: 0 0 0 4px; list-style: none; }
+.wv2-special-rows li { padding: 2px 0; font-size: 13px; line-height: 1.55; }
+.wv2-special-rows li li { padding-left: 20px; }
+.wv2-sp-time { margin-right: 2px; color: var(--wv2-fg-muted); font-variant-numeric: tabular-nums; }
+.wv2-sp-flag { margin-right: 2px; font-size: 11px; font-weight: 700; text-decoration: none; cursor: help; }
+.wv2-sp-sep { margin: 0 5px; color: var(--wv2-fg-muted); }
+.wv2-sp-muted { color: var(--wv2-fg-muted); font-weight: normal; }
+.wv2-sp-plus { color: #14866d; }
+.wv2-sp-minus { color: #d73333; }
+.wv2-sp-size { font-variant-numeric: tabular-nums; }
+.wv2-sp-comment { color: var(--wv2-fg-muted); font-style: italic; }
+.wv2-sp-log { padding: 0 5px; border-radius: 3px; background: var(--wv2-hover-bg); font-size: 12px; }
+.wv2-sp-body { margin: 0 0 2px 44px; font-size: 12px; }
+.wv2-sp-unread { font-weight: 600; }
+
 /* Save dialog */
 .wv2-save-dialog p { margin: 0 0 8px; }
 .wv2-save-dialog-pages { max-height: 160px; overflow-y: auto; margin: 0 0 12px; text-align: left; }

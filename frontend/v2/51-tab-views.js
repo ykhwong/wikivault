@@ -1,5 +1,5 @@
-// Tabs WikiVault cannot show: special pages (most send X-Frame-Options:
-// DENY, design §7.1), local and cloud files that are no page files (.wiki).
+// Tabs WikiVault cannot show: local and cloud files that are no page files (.wiki),
+// and URIs no tab type takes. (Special pages have their own tab: 56-special.js.)
 // The tab keeps its URI (so it survives a reload in the URL hash) and offers to
 // open the page on the wiki instead. Later steps register real tab types before
 // this fallback (types are tried in order, and this one accepts anything).
