@@ -180,6 +180,14 @@ WV.settings = {
 		WV.storage.set(WV.CONST.STORAGE_KEYS.WORD_WRAP, !!value);
 		WV.events.emit('settings', 'wordWrap', !!value);
 	},
+	// 구문 강조 (CodeMirror) in source editors: off unless turned on (53-source-editor.js)
+	get syntaxHighlight() {
+		return WV.storage.get(WV.CONST.STORAGE_KEYS.SYNTAX_HIGHLIGHT, false);
+	},
+	set syntaxHighlight(value) {
+		WV.storage.set(WV.CONST.STORAGE_KEYS.SYNTAX_HIGHLIGHT, !!value);
+		WV.events.emit('settings', 'syntaxHighlight', !!value);
+	},
 	get explorerVisible() {
 		return WV.storage.get(WV.CONST.STORAGE_KEYS.EXPLORER_VISIBLE, true);
 	},

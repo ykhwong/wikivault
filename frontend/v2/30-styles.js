@@ -663,6 +663,14 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-source-preview[hidden] { display: none; }
 .wv2-source-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .wv2-source-editor .ext-codemirror-wrapper { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* The wiki's WikiEditor toolbar above the text: the text area fills the rest */
+.wv2-source-editor .wikiEditor-ui { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; border: 0; border-bottom: 1px solid var(--wv2-border); }
+.wv2-source-editor .wikiEditor-ui-view,
+.wv2-source-editor .wikiEditor-ui-left,
+.wv2-source-editor .wikiEditor-ui-bottom,
+.wv2-source-editor .wikiEditor-ui-text { flex: 1; min-height: 0; display: flex; flex-direction: column; float: none; width: 100%; }
+.wv2-source-editor .wikiEditor-ui-top { flex: none; }
+.wv2-source-editor .wikiEditor-ui-clear { display: none; }
 .wv2-source-editor .cm-editor { flex: 1; min-height: 0; height: 100% !important; }
 .wv2-source-editor .cm-scroller { overflow: auto; }
 .wv2-wrap .cm-content { white-space: pre-wrap !important; word-break: break-word; overflow-wrap: anywhere; flex-shrink: 1 !important; }

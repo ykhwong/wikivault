@@ -114,6 +114,7 @@ WV.CONST = {
 	},
 	STORAGE_KEYS: {
 		WORD_WRAP: 'wikivault2_word_wrap',
+		SYNTAX_HIGHLIGHT: 'wikivault2_syntax_highlight',
 		EXPLORER_VISIBLE: 'wikivault2_explorer_visible',
 		SIDEBAR_WIDTH: 'wikivault2_sidebar_width',
 		SOURCE_PREVIEW: 'wikivault2_source_preview',
