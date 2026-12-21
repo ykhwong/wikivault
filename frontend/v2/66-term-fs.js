@@ -13,10 +13,17 @@
 // namespace is /일반); a wiki folder lists the pages whose path is under it.
 
 WV.termfs = {
-	SPACES: () => Object.keys(WV.CONST.WIKIS).concat(['local', 'cloud']),
+	// The spaces offered by name (start prompt, space without a name): kowiki, enwiki,
+	// zhwiki, jawiki, the recently used wikis, local, cloud. Any other Wikipedia is a
+	// space too (space frwiki, frwiki:/일반), looked up in 21-wiki-list.js.
+	SPACES: () => WV.wikiList.offered().concat(['local', 'cloud']),
 
 	isWiki(spaceId) {
 		return WV.wiki.exists(spaceId);
+	},
+
+	isSpace(spaceId) {
+		return spaceId === 'local' || spaceId === 'cloud' || this.isWiki(spaceId);
 	},
 
 	space(spaceId) {
@@ -32,8 +39,8 @@ WV.termfs = {
 		let space = cwd.space;
 		let text = String(arg === undefined ? '' : arg);
 		let base = WV.FileSpace.segments(cwd.path);
-		const m = /^([a-z]+):\/*(.*)$/s.exec(text);
-		if (m && this.SPACES().includes(m[1])) {
+		const m = /^([a-z_]+):\/*(.*)$/s.exec(text);
+		if (m && this.isSpace(m[1])) {
 			space = m[1];
 			text = '/' + m[2];
 		}

@@ -14,10 +14,11 @@ WV.searchbox = {
 	token: 0,
 
 	create() {
-		this.wikiSelect = WV.h('select', { class: 'wv2-search-wiki', 'aria-label': '검색할 위키' },
-			Object.keys(WV.CONST.WIKIS).map((id) => WV.h('option', { value: id, title: WV.CONST.WIKIS[id].label }, id)));
-		this.wikiSelect.value = WV.CONST.HOME_WIKI;
-		this.wikiSelect.addEventListener('change', () => {
+		// kowiki, enwiki, zhwiki, jawiki, the recently used ones, and 다른 위키… (21-wiki-list.js)
+		this.wiki = WV.CONST.HOME_WIKI;
+		this.wikiSelect = WV.h('select', { class: 'wv2-search-wiki', 'aria-label': '검색할 위키' });
+		WV.wikiList.bindSelect(this.wikiSelect, () => this.wiki, (wiki) => {
+			this.wiki = wiki;
 			this.input.focus();
 			this.suggest();
 		});
@@ -45,7 +46,7 @@ WV.searchbox = {
 
 	async suggest() {
 		const query = this.input.value.trim();
-		const wiki = this.wikiSelect.value;
+		const wiki = this.wiki;
 		const token = ++this.token;
 		if (!query) {
 			this.show([]);
@@ -171,7 +172,7 @@ WV.searchbox = {
 	pick(index) {
 		const item = this.items[index];
 		if (!item) return;
-		const wiki = this.wikiSelect.value;
+		const wiki = this.wiki;
 		this.close();
 		WV.tabs.open(item.kind === 'search' ? WV.searchUri(wiki, item.title) : WV.uri.wiki(wiki, item.title));
 	},
@@ -179,7 +180,7 @@ WV.searchbox = {
 	// Enter on the typed text: the page itself if it exists, else a search
 	async go(query) {
 		if (!query) return;
-		const wiki = this.wikiSelect.value;
+		const wiki = this.wiki;
 		this.close();
 		let title = null;
 		try {

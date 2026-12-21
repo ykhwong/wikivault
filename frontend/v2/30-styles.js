@@ -627,6 +627,21 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-explorer-langs { display: inline-flex; align-items: center; gap: 2px; min-width: 30px; justify-content: flex-end; font-variant-numeric: tabular-nums; }
 .wv2-explorer-langs .wv2-icon { width: 12px; height: 12px; }
 .wv2-explorer-langs.wv2-zero { opacity: 0.6; }
+button.wv2-explorer-langs { border: 0; background: none; padding: 0 2px; border-radius: 3px; color: inherit; font: inherit; cursor: pointer; }
+button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background: var(--wv2-hover-bg); color: var(--wv2-link); }
+/* 🌐 → other languages of a page (WV.langLinks, 65-explorer.js) */
+.wv2-lang-menu { width: 340px; max-width: calc(100vw - 16px); max-height: min(60vh, 480px); display: flex; flex-direction: column; z-index: 30; }
+.wv2-lang-head { flex: none; padding: 4px 12px 6px; font-size: 12px; font-weight: 600; color: var(--wv2-fg-muted); }
+.wv2-lang-filter { flex: none; margin: 0 8px 6px; width: auto; }
+.wv2-lang-filter[hidden] { display: none; }
+.wv2-lang-list { flex: 1; min-height: 0; overflow-y: auto; }
+.wv2-lang-status { padding: 8px 12px; color: var(--wv2-fg-muted); }
+.wv2-lang-entry { gap: 8px; padding-left: 10px; }
+.wv2-lang-name { flex: none; min-width: 72px; }
+.wv2-lang-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wv2-fg-muted); }
+.wv2-lang-code { flex: none; font-size: 11px; color: var(--wv2-fg-muted); font-variant-numeric: tabular-nums; }
+.wv2-menu-entry:hover .wv2-lang-title, .wv2-menu-entry:focus .wv2-lang-title,
+.wv2-menu-entry:hover .wv2-lang-code, .wv2-menu-entry:focus .wv2-lang-code { color: inherit; }
 .wv2-explorer-ko {
 	padding: 0 3px;
 	border: 1px solid currentColor;

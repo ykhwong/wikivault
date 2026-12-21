@@ -15,7 +15,8 @@ WV.termCommands = {
 	HELP: [
 		['help', '이 도움말'],
 		['pwd', '지금 위치'],
-		['space [이름]', '스페이스 바꾸기: (' + Object.keys(WV.CONST.WIKIS).concat(['local', 'cloud']).join(', ') + ')'],
+		['space [이름]', '스페이스 바꾸기: kowiki, enwiki, zhwiki, jawiki, local, cloud, 그 밖의 위키백과는 이름이나 언어 코드로 (예: space frwiki, space fr)'],
+		['space -a', '고를 수 있는 위키백과 전체 목록'],
 		['cd [폴더]', '폴더 이동 (..: 위로, 인자 없음: 맨 위)'],
 		['ls [-a] [폴더]', '폴더 내용 (위키는 200개씩 나눠서 보여 줍니다. 넘겨주기 문서는 -a일 때만)'],
 		['cat 문서.wiki', '문서 내용 보기'],
@@ -80,7 +81,7 @@ WV.termCommands = {
 			const label = entry.kind === 'folder' && !entry.name.endsWith('/') ? entry.name + '/' : entry.name;
 			return WV.h('span', {
 				class: 'wv2-term-entry wv2-term-' + entry.kind + (entry.redirect ? ' wv2-term-redirect' : ''),
-				title: entry.redirect ? '넘겨주기 문서' : null
+				title: entry.redirect ? '넘겨주기 문서' : entry.title || null
 			}, label);
 		}));
 	},
@@ -138,8 +139,21 @@ WV.termCommands = {
 			term.print('지금 스페이스: ' + (term.loc ? term.loc.space : '없음') + '  (고를 수 있는 것: ' + spaces.join(', ') + ')');
 			return;
 		}
-		const id = args[0].replace(/:$/, '');
-		if (!spaces.includes(id)) throw new Error('space: 없는 스페이스입니다: ' + id + ' (' + spaces.join(', ') + ')');
+		if (args[0] === '-a' || args[0] === '--all') {
+			const list = await WV.wikiList.load();
+			if (term.aborted) return;
+			const sorted = list.slice().sort((a, b) => a.db.localeCompare(b.db));
+			term.printNode(this.columns(sorted.map((e) => ({ name: e.db, kind: 'file', title: e.name + ' 위키백과' }))));
+			term.print('위키백과 ' + sorted.length + '개 (local, cloud 스페이스 별도). "space 이름"으로 바꿉니다.', 'wv2-term-dim');
+			return;
+		}
+		let id = args[0].replace(/:$/, '');
+		if (!spaces.includes(id)) {
+			// Another Wikipedia, by database name, language code or name (21-wiki-list.js)
+			const db = await WV.wikiList.find(id).catch(() => null);
+			if (!db || !WV.wikiList.use(db)) throw new Error('space: 없는 스페이스입니다: ' + id + ' (' + spaces.join(', ') + ', 전체 목록: space -a)');
+			id = db;
+		}
 		term.setLocation(WV.termfs.resolve({ space: id, path: '/' }, term.cwds[id] || '/'));
 		if (!WV.termfs.isWiki(id)) {
 			try {
@@ -415,16 +429,36 @@ WV.termCommands = {
 			if (names.length === 1) return { insert: names[0].slice(current.value.length) + ' ' };
 			return names.length ? { candidates: names.map((n) => ({ name: n, kind: 'file' })) } : null;
 		}
+		// space <Tab>: every Wikipedia (and local, cloud)
+		if (index === 1 && tokens[0].value === 'space') {
+			let list;
+			try {
+				list = await WV.wikiList.load();
+			} catch (e) {
+				list = [];
+			}
+			const names = [...new Set(WV.termfs.SPACES().concat(list.map((e) => e.db)))].filter((n) => n.startsWith(current.value)).sort();
+			if (names.length === 1) return { insert: names[0].slice(current.value.length) + ' ' };
+			if (!names.length) return null;
+			let common = names[0];
+			names.forEach((n) => {
+				let i = 0;
+				while (i < common.length && i < n.length && common[i] === n[i]) i++;
+				common = common.slice(0, i);
+			});
+			if (common.length > current.value.length) return { insert: common.slice(current.value.length) };
+			return { candidates: names.slice(0, 200).map((n) => ({ name: n, kind: 'file' })), more: names.length > 200 };
+		}
 
 		const value = current.value;
 		const slash = value.lastIndexOf('/');
-		const spacePrefix = /^([a-z]+):[^/]*$/.exec(value);
+		const spacePrefix = /^([a-z_]+):[^/]*$/.exec(value);
 		let dirPart;
 		let partial;
 		if (slash !== -1) {
 			dirPart = value.slice(0, slash + 1);
 			partial = value.slice(slash + 1);
-		} else if (spacePrefix && WV.termfs.SPACES().includes(spacePrefix[1])) {
+		} else if (spacePrefix && WV.termfs.isSpace(spacePrefix[1])) {
 			dirPart = spacePrefix[1] + ':/';
 			partial = value.slice(spacePrefix[1].length + 1);
 		} else {

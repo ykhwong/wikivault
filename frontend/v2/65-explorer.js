@@ -64,11 +64,9 @@ WV.explorer = {
 			cloud: spaceButton('cloud', '클라우드', 'WikiVault 서버의 내 비공개 폴더')
 		};
 
-		this.wikiSelect = WV.h('select', {
-			class: 'wv2-input',
-			'aria-label': '위키',
-			onchange: () => this.setWiki(this.wikiSelect.value)
-		}, Object.keys(WV.CONST.WIKIS).map((id) => WV.h('option', { value: id, title: WV.CONST.WIKIS[id].label, selected: id === this.state.wiki }, id)));
+		// kowiki, enwiki, zhwiki, jawiki, the recently used ones, and 다른 위키… (21-wiki-list.js)
+		this.wikiSelect = WV.h('select', { class: 'wv2-input', 'aria-label': '위키' });
+		this.fillWikiSelect = WV.wikiList.bindSelect(this.wikiSelect, () => this.state.wiki, (wiki) => this.setWiki(wiki));
 		this.redirectBox = WV.h('input', {
 			type: 'checkbox',
 			checked: this.state.redirects,
@@ -470,7 +468,7 @@ WV.explorer = {
 	goTo(ns, prefix, wiki) {
 		if (wiki && wiki !== this.state.wiki) {
 			this.state.wiki = wiki;
-			this.wikiSelect.value = wiki;
+			this.fillWikiSelect();
 		}
 		this.state.ns = ns;
 		this.state.prefix = prefix || '';
@@ -684,7 +682,7 @@ WV.explorer = {
 	showLangs(item, wiki) {
 		const info = this.langCache.get(wiki + '|' + item.title);
 		if (!info || !item.metaEl || item.metaEl.firstChild) return;
-		item.metaEl.append(...this.langParts(info, wiki));
+		item.metaEl.append(...this.langParts(info, wiki, item.title));
 	},
 
 	/**
@@ -722,8 +720,11 @@ WV.explorer = {
 		return info;
 	},
 
-	/** The ko mark (outside kowiki) and the globe count, as elements */
-	langParts(info, wiki) {
+	/**
+	 * The ko mark (outside kowiki) and the globe count, as elements. With a title,
+	 * a non-zero count is a button listing the other languages (WV.langLinks).
+	 */
+	langParts(info, wiki, title) {
 		const parts = [];
 		if (!WV.wiki.isHome(wiki)) {
 			parts.push(info.ko
@@ -739,10 +740,18 @@ WV.explorer = {
 				}, 'ko')
 				: WV.h('span', { class: 'wv2-explorer-ko wv2-missing', title: '한국어 위키백과에 없음', 'aria-label': '한국어 위키백과에 없음' }, 'ko'));
 		}
-		parts.push(WV.h('span', {
-			class: 'wv2-explorer-langs' + (info.count ? '' : ' wv2-zero'),
-			title: info.count ? '다른 언어 위키백과 ' + info.count + '개' : '다른 언어 위키백과에 없음'
-		}, WV.icon('globe'), String(info.count)));
+		const clickable = !!(title && info.count);
+		const count = WV.h(clickable ? 'button' : 'span', {
+			type: clickable ? 'button' : null,
+			class: 'wv2-explorer-langs' + (info.count ? '' : ' wv2-zero') + (clickable ? ' wv2-clickable' : ''),
+			title: info.count ? '다른 언어 위키백과 ' + info.count + '개' + (clickable ? ' (클릭해서 목록 보기)' : '') : '다른 언어 위키백과에 없음',
+			'aria-haspopup': clickable ? 'menu' : null,
+			onclick: clickable ? (e) => {
+				e.stopPropagation();
+				WV.langLinks.toggle(count, wiki, title);
+			} : null
+		}, WV.icon('globe'), String(info.count));
+		parts.push(count);
 		return parts;
 	},
 
@@ -872,5 +881,164 @@ WV.explorer = {
 			e.preventDefault();
 			this.goUp();
 		}
+	}
+};
+
+// The other languages of a page, from its 🌐 count (explorer rows, page tab toolbar):
+// kowiki, enwiki, zhwiki, jawiki first, then the rest by their Korean names. A click
+// opens that page as a tab (the wiki is added to WV.CONST.WIKIS, 21-wiki-list.js);
+// Ctrl/Shift+click opens it in a browser tab.
+WV.langLinks = {
+	popup: null,
+	anchor: null,
+
+	toggle(anchor, wiki, title) {
+		if (this.popup && this.anchor === anchor) {
+			this.close();
+			return;
+		}
+		this.open(anchor, wiki, title);
+	},
+
+	async open(anchor, wiki, title) {
+		this.close();
+		this.anchor = anchor;
+		anchor.classList.add('wv2-open');
+		this.listEl = WV.h('div', { class: 'wv2-lang-list', role: 'menu' }, WV.h('div', { class: 'wv2-lang-status' }, '불러오는 중…'));
+		this.filterEl = WV.h('input', {
+			type: 'search',
+			class: 'wv2-input wv2-lang-filter',
+			placeholder: '언어 찾기 (예: 프랑스, fr)',
+			'aria-label': '언어 찾기',
+			hidden: true,
+			oninput: () => this.render(),
+			onkeydown: (e) => {
+				if (e.key === 'ArrowDown') {
+					e.preventDefault();
+					const first = this.listEl.querySelector('.wv2-menu-entry');
+					if (first) first.focus();
+				} else if (e.key === 'Enter') {
+					const first = this.listEl.querySelector('.wv2-menu-entry');
+					if (first) first.click();
+				}
+			}
+		});
+		this.popup = WV.h('div', { class: 'wv2-menu wv2-lang-menu' },
+			WV.h('div', { class: 'wv2-lang-head' }, '다른 언어로 보기'), this.filterEl, this.listEl);
+		(WV.app.root || document.body).appendChild(this.popup);
+		this.place();
+		this.onDown = (e) => {
+			if (this.popup && !this.popup.contains(e.target) && !anchor.contains(e.target)) this.close();
+		};
+		this.onKey = (e) => {
+			if (e.key === 'Escape' && this.popup) {
+				e.preventDefault();
+				this.close();
+				anchor.focus();
+			} else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && this.popup && this.popup.contains(document.activeElement)) {
+				const entries = [...this.listEl.querySelectorAll('.wv2-menu-entry')];
+				const i = entries.indexOf(document.activeElement);
+				if (i === -1) return;
+				e.preventDefault();
+				if (e.key === 'ArrowUp' && i === 0) this.filterEl.focus();
+				else if (entries[i + (e.key === 'ArrowDown' ? 1 : -1)]) entries[i + (e.key === 'ArrowDown' ? 1 : -1)].focus();
+			}
+		};
+		document.addEventListener('mousedown', this.onDown, true);
+		document.addEventListener('keydown', this.onKey, true);
+		const popup = this.popup;
+		try {
+			this.links = await this.load(wiki, title);
+		} catch (e) {
+			if (this.popup !== popup) return;
+			this.listEl.replaceChildren(WV.h('div', { class: 'wv2-lang-status' }, '목록을 불러오지 못했습니다.'));
+			return;
+		}
+		if (this.popup !== popup) return;
+		this.filterEl.hidden = this.links.length <= 10;
+		this.render();
+		this.place();
+		(this.filterEl.hidden ? this.listEl.querySelector('.wv2-menu-entry') : this.filterEl)?.focus();
+	},
+
+	/** [{ db, lang, name, title, url }] in the order shown */
+	async load(wiki, title) {
+		const [res] = await Promise.all([
+			WV.wiki.call(WV.wiki.api(wiki).get({
+				action: 'query', titles: title, redirects: 1, prop: 'langlinks', lllimit: 'max',
+				llprop: 'url|langname|autonym', llinlanguagecode: 'ko', formatversion: 2
+			})),
+			WV.wikiList.load().catch(() => null)
+		]);
+		const page = (res.query && res.query.pages && res.query.pages[0]) || {};
+		const pinned = WV.wikiList.PINNED;
+		const links = (page.langlinks || []).map((l) => {
+			const known = WV.wikiList.byLang(l.lang);
+			return {
+				db: known ? known.db : l.lang.replace(/-/g, '_') + 'wiki',
+				lang: l.lang,
+				name: l.langname || (known && known.name) || l.lang,
+				autonym: l.autonym || '',
+				title: l.title,
+				url: l.url
+			};
+		});
+		const rank = (l) => (pinned.includes(l.db) ? pinned.indexOf(l.db) : pinned.length);
+		links.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'ko'));
+		return links;
+	},
+
+	render() {
+		const q = this.filterEl.value.trim().toLowerCase();
+		const shown = this.links.filter((l) => !q || l.name.toLowerCase().includes(q) || l.lang.startsWith(q) ||
+			l.db.startsWith(q) || l.autonym.toLowerCase().includes(q) || l.title.toLowerCase().includes(q));
+		const pinnedCount = shown.filter((l) => WV.wikiList.PINNED.includes(l.db)).length;
+		const rows = [];
+		shown.forEach((l, i) => {
+			if (i === pinnedCount && pinnedCount && !q) rows.push(WV.h('div', { class: 'wv2-explorer-sep', role: 'separator' }));
+			rows.push(WV.h('button', {
+				type: 'button',
+				class: 'wv2-menu-entry wv2-lang-entry',
+				role: 'menuitem',
+				title: '[' + l.db + '] ' + l.title + ' (Ctrl/Shift+클릭: 브라우저 탭)',
+				onclick: (e) => this.follow(l, e)
+			},
+			WV.h('span', { class: 'wv2-lang-name' }, l.name),
+			WV.h('span', { class: 'wv2-lang-title' }, l.title),
+			WV.h('span', { class: 'wv2-lang-code' }, l.lang)));
+		});
+		this.listEl.replaceChildren(...(rows.length ? rows : [WV.h('div', { class: 'wv2-lang-status' }, '맞는 언어가 없습니다.')]));
+	},
+
+	follow(link, e) {
+		this.close();
+		if (e.ctrlKey || e.shiftKey || e.metaKey || !WV.wikiList.ensure(link.db)) {
+			WV.openExternal(link.url);
+			return;
+		}
+		WV.explorer.openRead(WV.uri.wiki(link.db, link.title));
+	},
+
+	/** Under the anchor, kept inside the window */
+	place() {
+		if (!this.popup || !this.anchor) return;
+		const r = this.anchor.getBoundingClientRect();
+		const width = this.popup.offsetWidth;
+		const height = this.popup.offsetHeight;
+		const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
+		const below = r.bottom + 2;
+		const top = below + height > window.innerHeight - 8 ? Math.max(8, r.top - 2 - height) : below;
+		this.popup.style.left = left + 'px';
+		this.popup.style.top = top + 'px';
+	},
+
+	close() {
+		if (!this.popup) return;
+		this.popup.remove();
+		this.popup = null;
+		if (this.anchor) this.anchor.classList.remove('wv2-open');
+		this.anchor = null;
+		document.removeEventListener('mousedown', this.onDown, true);
+		document.removeEventListener('keydown', this.onKey, true);
 	}
 };

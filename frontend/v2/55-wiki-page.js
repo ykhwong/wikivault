@@ -227,7 +227,7 @@ WV.WikiPageView = class {
 		if (!doc.exists) return;
 		const info = await WV.explorer.langInfo(this.wiki, this.pageTitle);
 		if (!info || this.doc !== doc) return;
-		this.langsEl.replaceChildren(...WV.explorer.langParts(info, this.wiki));
+		this.langsEl.replaceChildren(...WV.explorer.langParts(info, this.wiki, this.pageTitle));
 	}
 
 	setDoc(doc) {

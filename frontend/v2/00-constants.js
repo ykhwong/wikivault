@@ -14,6 +14,7 @@
  * 00-constants.js   Constants, wiki list, storage keys
  * 10-util.js        DOM builder, icons, storage, events
  * 20-uri.js         wiki:// local:// cloud:// wv:// identifiers
+ * 21-wiki-list.js   Which Wikipedias are offered (pinned 4, recent, sitematrix list)
  * 22-wiki-api.js    mw.Api / mw.ForeignApi per wiki, siteinfo cache, API errors
  * 23-drafts.js      Drafts of unsaved tabs, local folder handle (IndexedDB)
  * 25-title-path.js  Title <-> file path mapping (pure; tested in frontend/tests/v2)
@@ -111,10 +112,9 @@ WV.CONST = {
 		},
 		// Other language editions: read, edit, move, delete, protect with the user's own
 		// rights there. Translation stays enwiki only (55-wiki-page.js).
-		...Object.fromEntries([
-			['ja', '일본어'], ['zh', '중국어'], ['de', '독일어'], ['fr', '프랑스어'], ['es', '스페인어'],
-			['ru', '러시아어'], ['it', '이탈리아어'], ['pt', '포르투갈어'], ['vi', '베트남어']
-		].map(([lang, name]) => [lang + 'wiki', { host: lang + '.wikipedia.org', lang, label: name + ' 위키백과' }]))
+		zhwiki: { host: 'zh.wikipedia.org', lang: 'zh', label: '중국어 위키백과' },
+		jawiki: { host: 'ja.wikipedia.org', lang: 'ja', label: '일본어 위키백과' }
+		// Any other Wikipedia is added when first used (21-wiki-list.js)
 	},
 	STORAGE_KEYS: {
 		WORD_WRAP: 'wikivault2_word_wrap',

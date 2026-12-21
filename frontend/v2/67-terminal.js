@@ -236,7 +236,7 @@ WV.Terminal = class {
 		const wikis = spaces.filter((s) => s !== 'local' && s !== 'cloud');
 		const choices = ['local', 'cloud'].filter((s) => spaces.includes(s)).map((s) => '[' + s[0] + '] ' + s)
 			.concat(wikis.map((s, i) => '[' + (i + 1) + '] ' + s));
-		this.print('작업할 스페이스를 고르세요: ' + choices.join('  '));
+		this.print('작업할 스페이스를 고르세요: ' + choices.join('  ') + '  (다른 위키백과: 이름이나 언어 코드, 예: frwiki)');
 		this.busy = true;
 		let space = null;
 		while (!space) {
@@ -247,7 +247,12 @@ WV.Terminal = class {
 			else if (spaces.includes(a)) space = a;
 			else if (key && spaces.includes(key)) space = key;
 			else if (/^\d+$/.test(a) && wikis[Number(a) - 1]) space = wikis[Number(a) - 1];
-			else this.print('없는 스페이스입니다: ' + a);
+			else {
+				// Any other Wikipedia by name or language code (21-wiki-list.js)
+				const db = await WV.wikiList.find(a).catch(() => null);
+				if (db && WV.wikiList.use(db)) space = db;
+				else this.print('없는 스페이스입니다: ' + a + ' (다른 위키백과는 frwiki, fr처럼 입력합니다)');
+			}
 		}
 		this.aborted = false;
 		await WV.termCommands.run(this, 'space ' + space).catch((e) => this.error(e.message || String(e)));

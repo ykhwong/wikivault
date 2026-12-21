@@ -9,8 +9,9 @@ WV.wiki = {
 	tablePromises: {},
 	SITEINFO_TTL_MS: 24 * 60 * 60 * 1000,
 
+	/** A wiki WikiVault can open: configured, or any other Wikipedia (added on first use, 21-wiki-list.js) */
 	exists(wiki) {
-		return Object.prototype.hasOwnProperty.call(WV.CONST.WIKIS, wiki);
+		return Object.prototype.hasOwnProperty.call(WV.CONST.WIKIS, wiki) || WV.wikiList.ensure(wiki);
 	},
 
 	host(wiki) {
