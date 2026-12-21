@@ -2,7 +2,9 @@
 // Most special pages send X-Frame-Options: DENY (survey of every kowiki special
 // page, 2026-12-20), so a special page tab shows its page in one of three ways:
 //   frame  the few that may be framed: 검색, 버전, 추적용분류, 특수문서, 기여/사용자,
-//          차이/…, 고유링크/… The wiki's own page in an iframe, skin hidden, no notice.
+//          차이/…, 고유링크/…, 역사/문서 (shown as action=history). The wiki's own page in
+//          an iframe, skin hidden, no notice — when its headers allow it for this user
+//          (WV.special.frameAllowed); otherwise list or html below.
 //   list   often used ones drawn from the API (56-special-lists.js): 최근바뀜, 새문서,
 //          주시문서목록, 기여, 기록, 편집필터기록, 가리키는문서, 알림
 //   html   any other one on kowiki: its HTML is fetched (same origin; the header only
@@ -25,7 +27,7 @@ WV.special = {
 	// May be framed (the survey above). Diff and PermanentLink only with an id;
 	// Contributions only with a user (the form without one is DENY).
 	FRAME: ['Search', 'Version', 'TrackingCategories', 'Specialpages'],
-	FRAME_WITH_SUB: ['Contributions', 'Diff', 'PermanentLink'],
+	FRAME_WITH_SUB: ['Contributions', 'Diff', 'PermanentLink', 'History'],
 	// Pages whose subpage is only a parameter: another value is still the same page
 	SUB_IS_PARAMETER: ['Search', 'Diff', 'PermanentLink'],
 	RANDOM: {
@@ -127,6 +129,24 @@ WV.special = {
 		q.delete('useskin');
 		const s = q.toString();
 		return 'https://' + WV.wiki.host(wiki) + '/wiki/' + mw.util.wikiUrlencode(parts.base) + (s ? '?' + s : '');
+	},
+
+	/**
+	 * Whether the wiki lets this page be framed for this user. Some pages are framable
+	 * only for some users: logged in, action=history sends X-Frame-Options: DENY (its
+	 * forms for tags and revision deletion), logged out it does not. The page is on
+	 * this origin, so its headers can be read first; when it may not be framed the tab
+	 * falls back to the API list or the fetched HTML (SpecialView.start).
+	 */
+	async frameAllowed(url) {
+		try {
+			const res = await fetch(url, { method: 'HEAD', credentials: 'same-origin' });
+			const xfo = (res.headers.get('x-frame-options') || '').trim().toLowerCase();
+			const csp = res.headers.get('content-security-policy') || '';
+			return xfo !== 'deny' && !/frame-ancestors\s+'none'/i.test(csp);
+		} catch (e) {
+			return true; // could not ask: try the frame
+		}
 	},
 
 	canFrame(wiki, parts) {
@@ -295,7 +315,7 @@ WV.SpecialView = class {
 		}
 		if (WV.special.isStats(this.wiki, parts)) {
 			this.inner = new WV.StatsFrame(this);
-		} else if (WV.special.canFrame(this.wiki, parts)) {
+		} else if (WV.special.canFrame(this.wiki, parts) && await WV.special.frameAllowed(WV.SpecialFrame.url(parts))) {
 			this.inner = new WV.SpecialFrame(this, parts);
 		} else if (real && WV.specialLists && WV.specialLists.accepts(this.wiki, parts)) {
 			this.inner = WV.specialLists.create(this, parts);
@@ -378,6 +398,11 @@ WV.SpecialFrame = class {
 	}
 
 	frameUrl(parts) {
+		return WV.SpecialFrame.url(parts);
+	}
+
+	/** The index.php address a framed special page is shown with */
+	static url(parts) {
 		const q = new URLSearchParams(parts.query);
 		if (parts.real === 'Diff') {
 			const ids = parts.sub.split('/');
@@ -385,6 +410,10 @@ WV.SpecialFrame = class {
 			q.set('diff', ids[ids.length - 1]);
 		} else if (parts.real === 'PermanentLink') {
 			q.set('oldid', parts.sub);
+		} else if (parts.real === 'History') {
+			// 특수:역사/X only redirects to action=history; frame that directly
+			q.set('title', parts.sub);
+			q.set('action', 'history');
 		} else {
 			q.set('title', parts.base);
 		}
@@ -413,7 +442,7 @@ WV.SpecialFrame = class {
 		// A search that went straight to a page ("가기"): open that page as a page tab
 		const config = win.mw && win.mw.config;
 		const ns = config && config.get('wgCanonicalNamespace');
-		if (config && ns !== 'Special' && !['Diff', 'PermanentLink'].includes(this.parts.real)) {
+		if (config && ns !== 'Special' && !['Diff', 'PermanentLink', 'History'].includes(this.parts.real)) {
 			const page = config.get('wgPageName');
 			if (page) {
 				WV.tabs.open(WV.uri.wiki(this.wiki, page));
@@ -432,6 +461,19 @@ WV.SpecialFrame = class {
 			form.appendChild(input);
 		});
 		doc.addEventListener('click', (e) => this.onFrameClick(e));
+		// History: 선택한 판 비교 opens the diff as a tab (특수:차이/old/new)
+		if (this.parts.real === 'History') {
+			doc.addEventListener('submit', (e) => {
+				const form = e.target;
+				if (!form.querySelector('input[name="diff"]')) return;
+				const data = new FormData(form);
+				const diff = data.get('diff');
+				const oldid = data.get('oldid');
+				if (!diff) return;
+				e.preventDefault();
+				WV.tabs.open(WV.special.uri(this.wiki, 'Diff', (oldid ? oldid + '/' : '') + diff));
+			}, true);
+		}
 	}
 
 	// Links of the same page (next results, older diffs) stay in the frame; other

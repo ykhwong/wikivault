@@ -3,6 +3,7 @@
 //   주시문서목록 list=watchlist       기여 list=usercontribs
 //   기록 list=logevents              편집필터기록 list=abuselog
 //   가리키는문서 list=backlinks / embeddedin / imageusage
+//   역사/문서 prop=revisions (other wikis, and kowiki when its history may not be framed)
 //   알림 meta=notifications
 // Each tab says at the top that it is a simple view, with a link to the full page
 // in a new browser tab. Rows link to page tabs, diff tabs (특수:차이, framed) and
@@ -362,6 +363,58 @@ WV.specialLists.defs.Contributions = {
 		const comment = L.comment(c.parsedcomment);
 		if (comment) row.append(comment);
 		if (c.top) row.append(' ', WV.h('strong', { class: 'wv2-sp-muted' }, '(최신)'));
+		return row;
+	}
+};
+
+// --- 역사/문서: other wikis, and kowiki when logged in (action=history is then DENY; 56-special.js) ---
+
+WV.specialLists.defs.History = {
+	accepts: (wiki, parts) => !!parts.sub,
+	initial: (parts) => ({ page: parts.sub.replace(/_/g, ' ') }),
+	heading: (L) => L.state.page + ' 문서의 역사',
+	params: (L) => ({
+		prop: 'revisions',
+		titles: L.state.page,
+		rvprop: 'ids|timestamp|user|size|parsedcomment|flags',
+		// One more than shown: the size change of the last row needs the revision before it
+		rvlimit: 51
+	}),
+	items: (res) => {
+		const page = res.query && res.query.pages && res.query.pages[0];
+		if (!page || page.missing) return [];
+		const revs = page.revisions || [];
+		const more = !!res.continue && revs.length > 50;
+		const shown = more ? revs.slice(0, 50) : revs;
+		shown.forEach((r, i) => {
+			const before = revs[i + 1];
+			r.sizediff = before ? r.size - before.size : (r.parentid ? null : r.size);
+		});
+		return shown;
+	},
+	// Continue from the 51st revision (fetched but not shown)
+	next: (res) => {
+		const page = res.query && res.query.pages && res.query.pages[0];
+		const revs = (page && page.revisions) || [];
+		if (!res.continue || revs.length <= 50) return null; // everything is shown
+		return { rvstartid: revs[50].revid };
+	},
+	rowTime: (r) => r.timestamp,
+	row: (r, L) => {
+		const row = WV.h('li');
+		row.append(L.time(r.timestamp), ' (',
+			r.parentid ? L.diff(r.revid, r.parentid, '이전') : WV.h('span', { class: 'wv2-sp-muted' }, '이전'), ') ');
+		row.append(...L.flags([
+			!r.parentid && ['새', '새 문서'],
+			r.minor && ['잔', '사소한 편집']
+		]), ' ', L.user(r.user));
+		if (typeof r.size === 'number') {
+			row.append(L.sep(), WV.h('span', { class: 'wv2-sp-muted' }, r.size.toLocaleString('ko-KR') + ' 바이트'));
+		}
+		if (typeof r.sizediff === 'number') row.append(' ', L.size(r.sizediff));
+		row.append(' ');
+		const comment = L.comment(r.parsedcomment);
+		if (comment) row.append(comment);
 		return row;
 	}
 };
