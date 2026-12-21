@@ -689,6 +689,23 @@ const initializeStyles = () => {
 			gap: 12px; /* Increased from 8px to 12px for better spacing */
 		}
 
+		.wikivault-switch-v2 {
+			height: 26px;
+			padding: 0 10px;
+			border: 1px solid #007bff;
+			border-radius: 13px;
+			background: transparent;
+			color: #007bff;
+			font-size: 13px;
+			font-weight: 600;
+			white-space: nowrap;
+			cursor: pointer;
+		}
+		.wikivault-switch-v2:hover {
+			background: #007bff;
+			color: #fff;
+		}
+
 		.wikivault-icon-button {
 			width: 28px; /* Increased from 24px to 28px */
 			height: 28px; /* Increased from 24px to 28px */
@@ -995,6 +1012,58 @@ const initializeUI = () => {
 
 	styleFloatingButton();
 	createCancelButton(); // Create the cancel button
+
+	// Switched here from v2 (80-shell.js): open the v1 window at once
+	try {
+		if (sessionStorage.getItem(UI_SWITCH_KEYS.OPEN_V1)) {
+			sessionStorage.removeItem(UI_SWITCH_KEYS.OPEN_V1);
+			toggleFloatingButton();
+		}
+	} catch (e) { /* storage unavailable */ }
+};
+
+// v1 ↔ v2. localStorage 'wikivault_ui_version' tells the floating button which UI
+// to open (gadget.js); v2 sets 'v1' and leaves OPEN_V1 in sessionStorage so the
+// v1 window opens on the page it goes to.
+const UI_SWITCH_KEYS = {
+	VERSION: 'wikivault_ui_version',
+	OPEN_V1: 'wikivault_open_v1'
+};
+
+const switchToV2 = () => {
+	const message = $('<div>').append(
+		$('<p>').text('WikiVault v2로 전환할까요? 앞으로 마법사 아이콘을 누르면 v2가 열립니다. v2 화면 맨 위의 "v1으로 전환"으로 언제든 돌아올 수 있습니다.'),
+		$('<p>').text('이 창에서 저장하지 않은 내용은 사라집니다.')
+	);
+	// Its own window manager above the v1 window (z-index 2000, like the other v1 dialogs)
+	const windowManager = new OO.ui.WindowManager();
+	windowManager.$element.css({
+		'position': 'fixed',
+		'top': 0,
+		'left': 0,
+		'width': '100%',
+		'height': '100%',
+		'z-index': 2000,
+		'background': 'rgba(0, 0, 0, 0.3)'
+	});
+	$('body').append(windowManager.$element);
+	const messageDialog = new OO.ui.MessageDialog();
+	windowManager.addWindows([messageDialog]);
+	windowManager.openWindow(messageDialog, {
+		title: 'v2로 전환',
+		message,
+		actions: [
+			{ action: 'cancel', label: '취소', flags: 'safe' },
+			{ action: 'accept', label: 'v2로 전환', flags: ['primary', 'progressive'] }
+		]
+	}).closed.then((data) => {
+		windowManager.$element.remove();
+		if (!data || data.action !== 'accept') return;
+		try {
+			localStorage.setItem(UI_SWITCH_KEYS.VERSION, 'v2');
+		} catch (e) { /* the switch still opens v2 this time */ }
+		window.location.href = mw.config.get('wgArticlePath').replace('$1', 'Special:BlankPage/WikiVault');
+	});
 };
 
 const styleFloatingButton = () => {
@@ -1137,6 +1206,11 @@ const setupTabContainer = () => {
 		'align-items': 'center',
 		'gap': '12px' /* Increased from 8px to 12px for better spacing */
 	}).appendTo(wikiVaultModalWindow);
+
+	// Switch to WikiVault v2 (the floating button then opens v2: gadget.js)
+	$('<button type="button" class="wikivault-switch-v2" title="WikiVault v2로 전환합니다. 마법사 아이콘도 v2를 엽니다.">v2로 전환</button>')
+		.on('click', switchToV2)
+		.appendTo(topRightIcons);
 
 	// Add settings icon
 	const settingsIcon = $('<div class="wikivault-icon-button" title="설정"></div>')

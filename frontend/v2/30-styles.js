@@ -119,6 +119,22 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-logo .wv2-icon { width: 20px; height: 20px; }
 .wv2-logo-text { color: var(--wv2-fg); }
 .wv2-titlebar-spacer { flex: 1; }
+/* v1으로 전환 (80-shell.js) */
+.wv2-switch-v1 {
+	flex: none;
+	height: 22px;
+	margin-right: 6px;
+	padding: 0 10px;
+	border: 1px solid var(--wv2-border);
+	border-radius: 11px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 12px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.wv2-switch-v1:hover { background: var(--wv2-hover-bg); }
 .wv2-search { display: flex; align-items: center; gap: 4px; margin-right: 8px; }
 .wv2-search select, .wv2-search input {
 	height: 24px;

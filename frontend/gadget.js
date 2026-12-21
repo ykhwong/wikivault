@@ -19,9 +19,25 @@ $(document).ready(function() {
         STORAGE_KEYS: {
             LAST_MODIFIED: 'wikivault_last_modified',
             CACHED_CODE: 'wikivault_cached_code',
-            BUTTON_POSITION: 'wikivault_button_position'
+            BUTTON_POSITION: 'wikivault_button_position',
+            // 'v1' or 'v2' (default): which UI the floating button opens. Set by the
+            // switch buttons in v1 (core.js) and v2 (frontend/v2/80-shell.js).
+            UI_VERSION: 'wikivault_ui_version'
         }
     };
+
+    // The floating button opens v2 unless the user switched to v1
+    function prefersV1() {
+        try {
+            return localStorage.getItem(WIKI_VAULT.STORAGE_KEYS.UI_VERSION) === 'v1';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function getV2Url() {
+        return mw.config.get('wgArticlePath').replace('$1', 'Special:BlankPage/' + WIKI_VAULT.V2_SUBPAGE);
+    }
 
     const FLOATING_BUTTON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">' +
         '<circle cx="12" cy="12" r="10" stroke="var(--background-color-progressive-subtle, white)" stroke-width="1.5" fill="none"></circle>' +
@@ -169,6 +185,20 @@ $(document).ready(function() {
         button.on('mousedown touchstart', startDrag);
         $(document).on('mousemove touchmove', moveDrag);
         $(document).on('mouseup touchend', endDrag);
+
+        // A click opens v2 unless the user chose v1. Bound before core.js binds its own
+        // handler (which opens the v1 window), so stopping here keeps v1 closed.
+        // Runs before endDrag (document), so 'dragging' still tells a drag apart.
+        button.on('mouseup touchend', function(e) {
+            if (e.button === 2 || button.data('dragging') || prefersV1()) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            window.location.href = getV2Url();
+        });
+        if (!prefersV1()) {
+            // v2 needs nothing loaded first: the button is usable at once
+            button.css({ 'background-color': '#007bff', cursor: 'pointer' }).attr('title', 'WikiVault v2 열기');
+        }
 
         // Adjust on resize
         $(window).on('resize', function() {
@@ -319,8 +349,8 @@ $(document).ready(function() {
         return getBlankPageSubpage() === WIKI_VAULT.STATS_SUBPAGE;
     }
 
-    // Special:BlankPage/WikiVault (v2). Only entered by typing the address for now:
-    // the floating button still opens v1.
+    // Special:BlankPage/WikiVault (v2), opened by the floating button unless the
+    // user switched to v1 (prefersV1).
     function isV2Page() {
         return getBlankPageSubpage() === WIKI_VAULT.V2_SUBPAGE;
     }
@@ -396,3 +426,4 @@ $(document).ready(function() {
     createFloatingButton();
     loadAndExecuteScript();
 });
+

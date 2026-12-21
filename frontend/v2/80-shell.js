@@ -17,6 +17,12 @@ WV.app = {
 			this.menubar.element,
 			WV.h('div', { class: 'wv2-titlebar-spacer' }),
 			WV.searchbox.create(),
+			WV.h('button', {
+				type: 'button',
+				class: 'wv2-switch-v1',
+				title: 'WikiVault v1(기존 창)으로 전환합니다. 마법사 아이콘도 v1을 엽니다.',
+				onclick: () => this.switchToV1()
+			}, 'v1으로 전환'),
 			this.themeButton(),
 			WV.tabLink(WV.uri.wiki(C.HOME_WIKI, C.STATS_PAGE), WV.wikiUrl(C.HOME_WIKI, C.STATS_PAGE), {
 				class: 'wv2-titlebar-button',
@@ -177,6 +183,40 @@ WV.app = {
 
 	// Hides the UI and leaves the blank page with a button to bring it back.
 	// Open tabs stay as they are (and in the URL hash), so nothing is lost.
+	/**
+	 * Back to v1: the floating button opens v1 from now on (gadget.js reads
+	 * 'wikivault_ui_version'), and the v1 window opens on the page this goes to
+	 * (core.js reads 'wikivault_open_v1'): the active tab's kowiki page, else the
+	 * page v2 was opened from, else the main page.
+	 */
+	async switchToV1() {
+		const ok = await WV.dialog.confirm($('<div>').append(
+			$('<p>').text('WikiVault v1으로 전환할까요? 앞으로 마법사 아이콘을 누르면 v1이 열립니다. v1 창 위쪽의 "v2로 전환"으로 언제든 돌아올 수 있습니다.'),
+			WV.tabs.hasDirty() ? $('<p>').addClass('wv2-dialog-help').text('저장하지 않은 탭이 있습니다. 전환하면 브라우저가 페이지를 떠날지 한 번 더 묻습니다.') : null
+		), { title: 'v1으로 전환', okLabel: 'v1으로 전환' });
+		if (!ok) return;
+		try {
+			localStorage.setItem('wikivault_ui_version', 'v1');
+			sessionStorage.setItem('wikivault_open_v1', '1');
+		} catch (e) { /* storage unavailable: v1 just does not open by itself */ }
+		location.href = this.v1Destination();
+	},
+
+	v1Destination() {
+		const tab = WV.tabs.active();
+		const p = tab && WV.uri.parse(tab.uri);
+		if (p && p.scheme === 'wiki' && p.wiki === WV.CONST.HOME_WIKI && p.title && !WV.isSpecialTitle(p.title)) {
+			return mw.util.getUrl(p.title);
+		}
+		try {
+			const ref = new URL(document.referrer);
+			if (ref.origin === location.origin && ref.pathname !== location.pathname && !/^\/wiki\/(특수|Special):(빈문서|BlankPage)\/WikiVault/i.test(decodeURIComponent(ref.pathname))) {
+				return ref.href;
+			}
+		} catch (e) { /* no referrer */ }
+		return mw.util.getUrl(mw.config.get('wgMainPageTitle') || '위키백과:대문');
+	},
+
 	close() {
 		this.menubar.close();
 		this.root.hidden = true;
