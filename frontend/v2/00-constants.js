@@ -60,6 +60,8 @@ WV.CONST = {
 		TRANSLATE: '/api/translate',
 		STATS_SCRIPT: '/api/stats/app.js'
 	},
+	// 환영합니다 → 유용한 링크 (as in v1): kowiki's most viewed articles of last month
+	TOP_VIEWED_URL: 'https://stats.wikimedia.org/#/ko.wikipedia.org/reading/top-viewed-articles/normal|table|last-month|(access)~desktop*mobile-app*mobile-web|daily',
 	// The tool runs on kowiki only; other wikis are opened in tabs.
 	HOME_WIKI: 'kowiki',
 	// Statistics page of WikiVault on the home wiki (drawn by gadget.js there). In v2 it

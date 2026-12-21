@@ -745,6 +745,8 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-welcome h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; border: 0; font-family: inherit; color: var(--wv2-fg); }
 .wv2-welcome-links { list-style: none; margin: 0; padding: 0; }
 .wv2-welcome-links li { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.wv2-welcome .wv2-welcome-subheading { margin-top: 24px; }
+.wv2-welcome-note { color: var(--wv2-fg-muted); font-size: 12px; }
 .wv2-suggest-list {
 	list-style: none;
 	margin: 0;

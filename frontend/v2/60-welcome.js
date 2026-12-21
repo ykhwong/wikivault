@@ -13,8 +13,13 @@ WV.WelcomeView = class {
 		this.listEl = WV.h('ul', { class: 'wv2-suggest-list', 'aria-label': '번역 제안 문서' },
 			WV.h('li', { class: 'wv2-suggest-status' }, '번역 제안을 불러오는 중…'));
 
-		const link = (icon, label, title) => WV.h('li', null, WV.icon(icon),
-			WV.tabLink(WV.uri.wiki('kowiki', title), WV.wikiUrl('kowiki', title), null, label));
+		const link = (icon, label, title, note) => WV.h('li', null, WV.icon(icon),
+			WV.tabLink(WV.uri.wiki('kowiki', title), WV.wikiUrl('kowiki', title), null, label),
+			note ? WV.h('span', { class: 'wv2-welcome-note' }, note) : null);
+		// Not a wiki page: a new browser tab
+		const external = (icon, label, url, note) => WV.h('li', null, WV.icon(icon),
+			WV.h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', title: '새 브라우저 탭에서 열기' }, label),
+			note ? WV.h('span', { class: 'wv2-welcome-note' }, note) : null);
 		panel.appendChild(WV.h('div', { class: 'wv2-welcome' },
 			WV.h('h1', null, 'WikiVault에 오신 것을 환영합니다'),
 			WV.h('p', { class: 'wv2-welcome-sub' }, '위키백과 문서를 탭으로 열고, 편집하고, 번역하는 작업 공간입니다.'),
@@ -24,6 +29,13 @@ WV.WelcomeView = class {
 					WV.h('ul', { class: 'wv2-welcome-links' },
 						link('home', '한국어 위키백과 대문', '위키백과:대문'),
 						link('page', '위키백과 도움말', '도움말:목차')
+					),
+					// The same links as v1's 유용한 링크 (core.js)
+					WV.h('h2', { class: 'wv2-welcome-subheading' }, '유용한 링크'),
+					WV.h('ul', { class: 'wv2-welcome-links' },
+						link('page', '번역이 필요한 짧은 문서', '위키백과:데이터베이스 보고서/번역이 필요한 짧은 문서', '문서 보강 대상'),
+						external('chart', '가장 많이 읽은 문서', WV.CONST.TOP_VIEWED_URL, '문서 보강 대상'),
+						link('page', '문서 작성 요청', '위키백과:문서 작성 요청')
 					)
 				),
 				WV.h('section', null,
