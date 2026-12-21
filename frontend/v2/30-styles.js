@@ -583,7 +583,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-explorer-item.wv2-other:not(.wv2-selected) { color: var(--wv2-fg-muted); }
 .wv2-explorer-open { flex: none; width: 20px; height: 20px; border: 0; background: none; opacity: 0.7; }
 .wv2-explorer-open:hover { opacity: 1; }
-.wv2-explorer-gate { padding: 8px 4px; white-space: normal; }
+.wv2-explorer-gate { padding: 8px 16px; white-space: normal; }
 .wv2-explorer-gate p { margin: 0 0 8px; color: var(--wv2-fg-muted); line-height: 1.5; }
 .wv2-explorer-gate-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #wv2-root .wv2-button-primary { background: var(--wv2-selection-bg); border-color: var(--wv2-selection-bg); color: var(--wv2-selection-fg); }
@@ -613,6 +613,8 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	border-bottom: 1px solid var(--wv2-border);
 }
 .wv2-page-banner > span { flex: 1; }
+/* "X에서 넘어왔습니다" (a followed redirect) */
+.wv2-redirect-note a { color: inherit; font-weight: 600; text-decoration: underline; }
 .wv2-catbar {
 	flex: none;
 	display: flex;
