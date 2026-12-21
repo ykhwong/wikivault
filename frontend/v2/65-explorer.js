@@ -684,6 +684,46 @@ WV.explorer = {
 	showLangs(item, wiki) {
 		const info = this.langCache.get(wiki + '|' + item.title);
 		if (!info || !item.metaEl || item.metaEl.firstChild) return;
+		item.metaEl.append(...this.langParts(info, wiki));
+	},
+
+	/**
+	 * The language count (and outside kowiki the Korean page) of one page, as
+	 * annotate finds it; null for a missing page or when the lookup fails.
+	 * Shared with the page tabs' toolbar (55-wiki-page.js).
+	 * @returns {Promise<{count: number, ko: string|null}|null>}
+	 */
+	async langInfo(wiki, title) {
+		const key = wiki + '|' + title;
+		if (this.langCache.has(key)) return this.langCache.get(key);
+		const home = WV.wiki.isHome(wiki);
+		const params = {
+			action: 'query',
+			titles: title,
+			redirects: 1,
+			prop: home ? 'langlinkscount' : 'langlinkscount|langlinks',
+			formatversion: 2
+		};
+		if (!home) Object.assign(params, { lllang: 'ko', lllimit: 'max' });
+		let res;
+		try {
+			res = await WV.wiki.call(WV.wiki.api(wiki).get(params));
+		} catch (e) {
+			console.warn('WikiVault v2: language count failed', e);
+			return null;
+		}
+		const p = ((res.query && res.query.pages) || [])[0];
+		if (!p || p.missing || p.invalid) return null;
+		const info = {
+			count: p.langlinkscount || 0,
+			ko: !home && p.langlinks && p.langlinks[0] ? p.langlinks[0].title : null
+		};
+		this.langCache.set(key, info);
+		return info;
+	},
+
+	/** The ko mark (outside kowiki) and the globe count, as elements */
+	langParts(info, wiki) {
 		const parts = [];
 		if (!WV.wiki.isHome(wiki)) {
 			parts.push(info.ko
@@ -703,7 +743,7 @@ WV.explorer = {
 			class: 'wv2-explorer-langs' + (info.count ? '' : ' wv2-zero'),
 			title: info.count ? '다른 언어 위키백과 ' + info.count + '개' : '다른 언어 위키백과에 없음'
 		}, WV.icon('globe'), String(info.count)));
-		item.metaEl.append(...parts);
+		return parts;
 	},
 
 	setStatus(text) {

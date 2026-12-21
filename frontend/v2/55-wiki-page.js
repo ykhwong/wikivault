@@ -96,6 +96,8 @@ WV.WikiPageView = class {
 			hidden: true,
 			onclick: () => WV.protection.open(this)
 		}, WV.icon('lock'));
+		// Other-language count and (outside kowiki) the Korean page, as in the explorer
+		this.langsEl = WV.h('span', { class: 'wv2-explorer-meta wv2-tab-langs' });
 		toolbar.append(
 			this.lockEl,
 			WV.h('div', { class: 'wv2-tab-modes', role: 'group', 'aria-label': '보기 방식' },
@@ -103,6 +105,7 @@ WV.WikiPageView = class {
 			this.previewButton,
 			this.saveButton,
 			this.translateButton,
+			this.langsEl,
 			// The history and the pages linking here as tabs (특수:역사/문서, 특수:가리키는문서/문서;
 			// 56-special.js); Ctrl/Shift+click: a browser tab
 			this.specialLink('History', '역사', '문서 역사', WV.wikiUrl(this.wiki, this.pageTitle, { action: 'history' })),
@@ -183,6 +186,7 @@ WV.WikiPageView = class {
 		this.setDoc(doc);
 		this.base = doc;
 		this.baseText = doc.text;
+		this.showLangs(doc);
 
 		const draft = this.canEdit() ? await WV.drafts.get(this.uri) : null;
 		const hasDraft = !!(draft && draft.text !== doc.text);
@@ -205,6 +209,15 @@ WV.WikiPageView = class {
 		} else {
 			await this.setMode(this.requestedMode || 'read');
 		}
+	}
+
+	/** Fills the toolbar's language marks (nothing for a page that does not exist) */
+	async showLangs(doc) {
+		this.langsEl.replaceChildren();
+		if (!doc.exists) return;
+		const info = await WV.explorer.langInfo(this.wiki, this.pageTitle);
+		if (!info || this.doc !== doc) return;
+		this.langsEl.replaceChildren(...WV.explorer.langParts(info, this.wiki));
 	}
 
 	setDoc(doc) {

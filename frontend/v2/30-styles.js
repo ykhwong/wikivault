@@ -483,6 +483,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-status-item:hover { background: rgba(255, 255, 255, 0.12); }
 .wv2-status-item[hidden] { display: none; }
 .wv2-status-item .wv2-icon { width: 14px; height: 14px; }
+.wv2-about-update { margin: 4px 0; color: var(--wv2-fg-muted); font-size: 13px; }
 .wv2-status-item.wv2-selected { background: rgba(255, 255, 255, 0.2); }
 
 /* Notification box above the status bar (71-notifications.js) */
@@ -619,6 +620,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	cursor: pointer;
 }
 .wv2-explorer-ko.wv2-missing { color: var(--wv2-danger, #c0392b); text-decoration: line-through; cursor: default; opacity: 0.85; }
+.wv2-tab-langs { padding: 0 4px; }
 .wv2-explorer-item.wv2-selected .wv2-explorer-meta, .wv2-explorer-item.wv2-selected .wv2-explorer-ko { color: inherit; }
 .wv2-explorer-status { padding: 8px 16px; color: var(--wv2-fg-muted); white-space: normal; }
 .wv2-explorer-pager { display: flex; align-items: center; gap: 6px; }
