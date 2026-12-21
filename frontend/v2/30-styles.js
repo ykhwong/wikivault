@@ -282,6 +282,8 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	user-select: none;
 }
 .wv2-tab.wv2-active { background: var(--wv2-tab-active-bg); color: var(--wv2-fg); border-top-color: var(--wv2-tab-active-border); }
+.wv2-tabbar-dragging, .wv2-tabbar-dragging .wv2-tab { cursor: grabbing; }
+.wv2-tab.wv2-dragging { opacity: 0.75; }
 .wv2-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv2-tab.wv2-tab-italic .wv2-tab-label { font-style: italic; }
 .wv2-tab-badge { flex: none; font-size: 11px; color: var(--wv2-fg-muted); white-space: nowrap; }

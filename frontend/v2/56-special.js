@@ -134,6 +134,11 @@ WV.special = {
 		return this.FRAME.includes(parts.real) || (this.FRAME_WITH_SUB.includes(parts.real) && !!parts.sub);
 	},
 
+	/** WikiVault's statistics page (특수:빈문서/WikiVault/Statistics, shown by WV.StatsFrame) */
+	isStats(wiki, parts) {
+		return WV.wiki.isHome(wiki) && parts.real === 'Blankpage' && parts.sub.replace(/_/g, ' ') === WV.CONST.STATS_SUBPAGE;
+	},
+
 	/** Is uri (a special page URI of this wiki) the page parts already shows? */
 	samePage(uri, wiki, parts) {
 		const p = WV.uri.parse(uri);
@@ -287,7 +292,9 @@ WV.SpecialView = class {
 			this.openRandom(WV.special.RANDOM[real]);
 			return;
 		}
-		if (WV.special.canFrame(this.wiki, parts)) {
+		if (WV.special.isStats(this.wiki, parts)) {
+			this.inner = new WV.StatsFrame(this);
+		} else if (WV.special.canFrame(this.wiki, parts)) {
 			this.inner = new WV.SpecialFrame(this, parts);
 		} else if (real && WV.specialLists && WV.specialLists.accepts(this.wiki, parts)) {
 			this.inner = WV.specialLists.create(this, parts);
@@ -446,6 +453,101 @@ WV.SpecialFrame = class {
 			return;
 		}
 		WV.tabs.open(uri);
+	}
+
+	dispose() {
+		this.iframe.remove();
+	}
+};
+
+/**
+ * WikiVault's statistics page. Special:BlankPage sends X-Frame-Options: DENY, and
+ * the page is drawn by a script (/api/stats/app.js, run by gadget.js there), so the
+ * tab frames a page that may be framed (특수:검색, same origin, skin hidden) and runs
+ * that script inside the frame: the script's own window, jQuery, mw and URL hash.
+ */
+WV.StatsFrame = class {
+	constructor(view) {
+		this.view = view;
+		this.started = false;
+	}
+
+	render(panel, toolbar) {
+		this.view.setShownTitle('WikiVault 통계');
+		this.iframe = WV.h('iframe', { class: 'wv2-frame', title: 'WikiVault 통계' });
+		this.statusEl = WV.h('div', { class: 'wv2-frame-status' }, '통계를 불러오는 중…');
+		panel.append(WV.h('div', { class: 'wv2-frame-host wv2-page-surface' }, this.statusEl, this.iframe));
+		toolbar.prepend(WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action',
+			title: '다시 불러오기',
+			onclick: () => this.load()
+		}, '새로 고침'));
+		this.iframe.addEventListener('load', () => this.onLoad());
+		this.load();
+	}
+
+	load() {
+		this.started = false;
+		this.statusEl.hidden = false;
+		this.statusEl.textContent = '통계를 불러오는 중…';
+		this.iframe.src = mw.util.getUrl(WV.CONST.STATS_HOST_PAGE, { useskin: 'vector-2022' });
+	}
+
+	async onLoad() {
+		let win;
+		let doc;
+		try {
+			win = this.iframe.contentWindow;
+			doc = this.iframe.contentDocument;
+		} catch (e) {
+			return;
+		}
+		if (!doc || !win || win.location.href === 'about:blank' || this.started) return;
+		this.started = true;
+		WV.special.hideFrameSkin(doc);
+		// The theme of the full-screen UI (the frame's own may lag behind a switch)
+		const classes = doc.documentElement.classList;
+		WV.theme.CLASSES.forEach((c) => classes.toggle(c, document.documentElement.classList.contains(c)));
+		// The host page's search box may have taken the focus
+		if (doc.activeElement && doc.activeElement !== doc.body) doc.activeElement.blur();
+		const content = doc.getElementById('mw-content-text');
+		if (content) content.textContent = '';
+		doc.addEventListener('click', (e) => this.onFrameClick(e));
+
+		let code;
+		try {
+			const res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.STATS_SCRIPT);
+			if (!res.ok) throw new Error('HTTP ' + res.status);
+			code = await res.text();
+		} catch (e) {
+			console.warn('WikiVault v2: statistics script not loaded', e);
+			this.statusEl.textContent = 'WikiVault 통계를 불러오지 못했습니다. 잠시 후 새로 고침을 눌러 주세요.';
+			return;
+		}
+		if (this.iframe.contentWindow !== win) return; // reloaded meanwhile
+		try {
+			// The frame's own Function: the script runs with the frame's globals
+			new win.Function('WIKIVAULT_MAIN_URI', code)(WV.CONST.MAIN_URI);
+		} catch (e) {
+			console.error('WikiVault v2: statistics script error', e);
+			this.statusEl.textContent = 'WikiVault 통계를 실행하지 못했습니다. 콘솔을 확인해 주세요.';
+			return;
+		}
+		this.statusEl.hidden = true;
+	}
+
+	// Wiki pages (user pages of the tables) open as tabs; other sites in a browser
+	// tab; the script's own links (href="#…") stay with it.
+	onFrameClick(e) {
+		const a = e.target.closest && e.target.closest('a[href]');
+		if (!a || e.defaultPrevented || e.button !== 0) return;
+		const href = a.getAttribute('href');
+		if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return;
+		e.preventDefault();
+		const uri = WV.wikiHtml.uriFromUrl(a.href, this.view.wiki);
+		if (!uri || e.ctrlKey || e.metaKey || e.shiftKey) WV.openExternal(a.href);
+		else WV.tabs.open(uri);
 	}
 
 	dispose() {

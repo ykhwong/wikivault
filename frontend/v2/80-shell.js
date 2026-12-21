@@ -18,13 +18,10 @@ WV.app = {
 			WV.h('div', { class: 'wv2-titlebar-spacer' }),
 			WV.searchbox.create(),
 			this.themeButton(),
-			WV.h('a', {
+			WV.tabLink(WV.uri.wiki(C.HOME_WIKI, C.STATS_PAGE), WV.wikiUrl(C.HOME_WIKI, C.STATS_PAGE), {
 				class: 'wv2-titlebar-button',
-				href: WV.wikiUrl(C.HOME_WIKI, C.STATS_PAGE),
-				target: '_blank',
-				rel: 'noopener',
-				title: 'WikiVault 통계 (새 탭)',
-				'aria-label': 'WikiVault 통계 (새 탭)'
+				title: 'WikiVault 통계',
+				'aria-label': 'WikiVault 통계'
 			}, WV.icon('chart')),
 			WV.h('button', {
 				type: 'button',
@@ -277,8 +274,8 @@ WV.app = {
 				label: '도움말',
 				items: [
 					{ label: '환영합니다', run: () => WV.tabs.open(WV.WELCOME_URI) },
-					{ label: 'WikiVault 통계 (새 탭)', run: () => WV.openExternal(WV.wikiUrl(WV.CONST.HOME_WIKI, WV.CONST.STATS_PAGE)) },
-					{ label: '위키백과 도움말', run: () => WV.openExternal(WV.wikiUrl('kowiki', '도움말:목차')) },
+					{ label: 'WikiVault 통계', run: () => WV.tabs.open(WV.uri.wiki(WV.CONST.HOME_WIKI, WV.CONST.STATS_PAGE)) },
+					{ label: '위키백과 도움말', run: () => WV.tabs.open(WV.uri.wiki('kowiki', '도움말:목차')) },
 					'-',
 					{ label: '정보', run: () => this.showAbout() }
 				]

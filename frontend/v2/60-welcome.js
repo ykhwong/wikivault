@@ -13,7 +13,8 @@ WV.WelcomeView = class {
 		this.listEl = WV.h('ul', { class: 'wv2-suggest-list', 'aria-label': '번역 제안 문서' },
 			WV.h('li', { class: 'wv2-suggest-status' }, '번역 제안을 불러오는 중…'));
 
-		const link = (icon, label, props) => WV.h('li', null, WV.icon(icon), WV.h('a', props, label));
+		const link = (icon, label, title) => WV.h('li', null, WV.icon(icon),
+			WV.tabLink(WV.uri.wiki('kowiki', title), WV.wikiUrl('kowiki', title), null, label));
 		panel.appendChild(WV.h('div', { class: 'wv2-welcome' },
 			WV.h('h1', null, 'WikiVault에 오신 것을 환영합니다'),
 			WV.h('p', { class: 'wv2-welcome-sub' }, '위키백과 문서를 탭으로 열고, 편집하고, 번역하는 작업 공간입니다.'),
@@ -21,16 +22,8 @@ WV.WelcomeView = class {
 				WV.h('section', null,
 					WV.h('h2', null, '바로 가기'),
 					WV.h('ul', { class: 'wv2-welcome-links' },
-						link('home', '한국어 위키백과 대문', {
-							href: WV.wikiUrl('kowiki', '위키백과:대문'),
-							target: '_blank',
-							rel: 'noopener'
-						}),
-						link('page', '위키백과 도움말', {
-							href: WV.wikiUrl('kowiki', '도움말:목차'),
-							target: '_blank',
-							rel: 'noopener'
-						})
+						link('home', '한국어 위키백과 대문', '위키백과:대문'),
+						link('page', '위키백과 도움말', '도움말:목차')
 					)
 				),
 				WV.h('section', null,

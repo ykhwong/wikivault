@@ -205,3 +205,14 @@ WV.escapeParam = (text) => String(text).replace(/\|/g, '{{!}}').replace(/\}\}/g,
 WV.openExternal = (url) => {
 	window.open(url, '_blank', 'noopener');
 };
+
+// A link that opens uri as a tab of WikiVault; its href (the page on the wiki) is
+// still there for Ctrl/Shift/middle click and "open in a new tab".
+WV.tabLink = (uri, href, attrs, ...children) => WV.h('a', Object.assign({
+	href,
+	onclick: (e) => {
+		if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		WV.tabs.open(uri);
+	}
+}, attrs || {}), ...children);

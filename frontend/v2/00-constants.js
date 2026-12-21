@@ -57,12 +57,17 @@ WV.CONST = {
 	API: {
 		SUGGESTED_PAGES: '/api/get-suggested-pages',
 		CLOUD: '/api/v2/cloud/',
-		TRANSLATE: '/api/translate'
+		TRANSLATE: '/api/translate',
+		STATS_SCRIPT: '/api/stats/app.js'
 	},
 	// The tool runs on kowiki only; other wikis are opened in tabs.
 	HOME_WIKI: 'kowiki',
-	// Statistics page of WikiVault on the home wiki (loaded by gadget.js), opened in a new browser tab
+	// Statistics page of WikiVault on the home wiki (drawn by gadget.js there). In v2 it
+	// opens as a tab (WV.StatsFrame in 56-special.js): the page itself cannot be framed,
+	// so its script runs in a frame of STATS_HOST_PAGE, which can.
 	STATS_PAGE: '특수:빈문서/WikiVault/Statistics',
+	STATS_SUBPAGE: 'WikiVault/Statistics',
+	STATS_HOST_PAGE: '특수:검색',
 	// Wikis that can be opened (explorer, search, terminal spaces, tabs). Every entry:
 	//   host, lang (interwiki prefix and editor language), label.
 	// speedy (optional): how a speedy deletion is requested on that wiki (69-delete.js, design §7.2).
