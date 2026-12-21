@@ -217,6 +217,43 @@ WV.WikiPageView = class {
 		return !!(this.doc && this.doc.actions && this.doc.actions.edit);
 	}
 
+	// --- Translation from the outline (63-outline.js, 59-translate.js) ---
+
+	/** Can the 개요's 번역 buttons translate this page? (enwiki wikitext pages that exist) */
+	canTranslate() {
+		return this.wiki === 'enwiki' && !!(this.doc && this.doc.exists && this.doc.contentModel === 'wikitext');
+	}
+
+	/**
+	 * Wikitext of the section of an outline heading: from the editor's text while
+	 * editing the source (the outline lists its headings), else from the current
+	 * revision, matched to the rendered heading.
+	 * @returns {{heading: string, text: string}|null} null: not found in the wikitext
+	 */
+	sectionSource(index) {
+		const fromEditor = this.mode === 'source' && !!this.editor;
+		const text = fromEditor ? this.editor.getValue() : this.doc.text;
+		const heads = WV.outlineParse.fromWikitext(text);
+		const k = fromEditor ? index : WV.outlineParse.matchHeading(heads, this.outline.items, index);
+		if (k < 0 || !heads[k]) return null;
+		return { heading: heads[k].text, text: WV.outlineParse.sectionText(text, heads, k) };
+	}
+
+	/** 개요's 번역 button: index -1 (처음 위치) = the whole page, else that section */
+	async translateFromOutline(index) {
+		if (index < 0) {
+			WV.translate.start(this);
+			return;
+		}
+		const section = this.sectionSource(index);
+		if (!section) {
+			const item = this.outline.items[index];
+			await WV.dialog.alert('"' + (item ? item.text : '') + '" 제목을 원본 위키텍스트에서 찾지 못했습니다. 틀이 만든 제목일 수 있습니다. 원본 편집 모드의 개요에서 다시 시도해 주세요.', { title: '번역' });
+			return;
+		}
+		WV.translate.start(this, section);
+	}
+
 	// --- Modes ---
 
 	async setMode(mode) {

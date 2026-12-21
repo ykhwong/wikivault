@@ -4,6 +4,8 @@
 //   WV.outlineParse.parents(items)      -> parent index of each item (-1: top level)
 //   WV.outlineParse.chain(items, index) -> indexes from the top-level ancestor down to index
 //   WV.outlineParse.siblings(items, index) -> indexes sharing index's parent
+//   WV.outlineParse.matchHeading(wikiItems, shownItems, index) -> wikitext heading of a rendered one
+//   WV.outlineParse.sectionText(text, items, k) -> wikitext of a section (for partial translation)
 
 WV.outlineParse = {
 	/**
@@ -104,5 +106,41 @@ WV.outlineParse = {
 		const parents = this.parents(items);
 		const parent = index < 0 ? -1 : parents[index];
 		return parents.map((p, i) => (p === parent ? i : -1)).filter((i) => i !== -1);
+	},
+
+	/**
+	 * The heading of the wikitext (fromWikitext items) that a heading of the rendered
+	 * page (shown items, index) comes from: the same level and text, counting repeats
+	 * ("Notes" twice); else, when both have as many headings, the same position.
+	 * @returns {number} index into wikiItems, -1 if not found (a heading made by a template)
+	 */
+	matchHeading(wikiItems, shownItems, index) {
+		const norm = (s) => String(s).toLowerCase().replace(/[\s_]+/g, ' ').trim();
+		const target = shownItems[index];
+		if (!target) return -1;
+		const key = (item) => item.level + '|' + norm(item.text);
+		const nth = shownItems.slice(0, index).filter((it) => key(it) === key(target)).length;
+		const same = wikiItems.map((it, i) => (key(it) === key(target) ? i : -1)).filter((i) => i !== -1);
+		if (same[nth] !== undefined) return same[nth];
+		if (wikiItems.length === shownItems.length) return index;
+		return -1;
+	},
+
+	/**
+	 * Wikitext of the k-th heading's section: from its heading line up to the next
+	 * heading of the same or a higher level (subsections included, like MediaWiki's
+	 * section editing).
+	 */
+	sectionText(text, items, k) {
+		const lines = String(text || '').split('\n');
+		const start = items[k].line - 1;
+		let end = lines.length;
+		for (let j = k + 1; j < items.length; j++) {
+			if (items[j].level <= items[k].level) {
+				end = items[j].line - 1;
+				break;
+			}
+		}
+		return lines.slice(start, end).join('\n').replace(/\s+$/, '') + '\n';
 	}
 };

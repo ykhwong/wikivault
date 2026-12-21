@@ -8,10 +8,19 @@
 // "text" fields are the translation. When it ends, the text is cleaned up as in v1,
 // the Korean names of the page's categories are added, and the review template
 // {{WikiVault 번역 검토 필요}} is appended (not on templates).
+//
+// Partial translation (the 번역 button of a heading in the sidebar's 개요, 63-outline.js):
+// only that section's wikitext (subsections included) is sent, from the editor's text
+// while editing the source, else from the current revision. Its result is a piece to
+// paste into a page, so no categories or review template are added; the edit summary
+// names the section ([[:en:Page#Section]]). 처음 위치's button translates the whole page.
 
 WV.translate = {
-	/** Starts translating the page shown by a wiki page tab (enwiki) */
-	async start(view) {
+	/**
+	 * Starts translating the page shown by a wiki page tab (enwiki).
+	 * @param {Object} [section] only this section: { heading, text } (view.sectionSource())
+	 */
+	async start(view, section = null) {
 		if (view.wiki !== 'enwiki') { // the button is only on enwiki tabs; the server translates from English
 			await WV.dialog.alert('번역은 영어 위키백과(enwiki) 문서에서만 할 수 있습니다.', { title: '번역' });
 			return;
@@ -28,17 +37,24 @@ WV.translate = {
 		} catch (e) {
 			koTitle = null;
 		}
-		const options = await this.optionsDialog(doc.title, koTitle);
+		const options = await this.optionsDialog(doc.title, koTitle, section);
 		if (!options) return;
-		const source = { wiki: view.wiki, title: doc.title, revid: doc.revision ? doc.revision.id : null };
+		const source = {
+			wiki: view.wiki,
+			title: section ? doc.title + '#' + section.heading : doc.title,
+			revid: doc.revision ? doc.revision.id : null
+		};
+		const job = section
+			? { title: doc.title, text: section.text, label: '"' + doc.title + '"의 "' + section.heading + '" 섹션', section: true }
+			: { title: doc.title, text: doc.text, label: '"' + doc.title + '"', section: false };
 		await WV.untitled.open({
 			meta: {
-				label: '번역: ' + doc.title,
+				label: '번역: ' + (section ? doc.title + ' § ' + section.heading : doc.title),
 				name: options.koTitle || koTitle || doc.title,
 				source,
 				translation: { state: 'running' }
 			},
-			job: (tab) => this.run(tab, doc, options)
+			job: (tab) => this.run(tab, job, options)
 		});
 	},
 
@@ -71,11 +87,13 @@ WV.translate = {
 	},
 
 	/** @returns {Promise<{koTitle: string, request: string}|null>} */
-	async optionsDialog(title, koTitle) {
+	async optionsDialog(title, koTitle, section) {
 		const koInput = new OO.ui.TextInputWidget({ value: koTitle || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
 		const requestInput = new OO.ui.MultilineTextInputWidget({ rows: 3, placeholder: '선택: 번역할 때 추가로 요청할 사항' });
 		const $content = $('<div>').addClass('wv2-save-dialog').append(
-			$('<p>').text('영어 위키백과 "' + title + '" 문서를 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'),
+			$('<p>').text(section
+				? '영어 위키백과 "' + title + '" 문서의 "' + section.heading + '" 섹션(하위 섹션 포함)만 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'
+				: '영어 위키백과 "' + title + '" 문서를 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'),
 			koTitle ? $('<p>').addClass('wv2-dialog-help').text('한국어판 문서가 있습니다: ' + koTitle) : null,
 			new OO.ui.FieldLayout(koInput, { label: '한국어 제목', align: 'top' }).$element,
 			new OO.ui.FieldLayout(requestInput, { label: '추가 요청', align: 'top' }).$element,
@@ -95,19 +113,22 @@ WV.translate = {
 		return { koTitle: koInput.getValue().trim(), request: requestInput.getValue().trim() };
 	},
 
-	/** Streams the translation into an untitled tab */
-	async run(view, doc, options) {
+	/**
+	 * Streams the translation into an untitled tab.
+	 * @param {Object} job { title, text (wikitext to translate), label (for messages), section: bool }
+	 */
+	async run(view, job, options) {
 		const controller = new AbortController();
 		let stopped = false;
 		view.onDispose = () => controller.abort();
-		view.beginStream('"' + doc.title + '" 번역 중… (서버가 답을 보내는 대로 채워집니다)', () => {
+		view.beginStream(job.label + ' 번역 중… (서버가 답을 보내는 대로 채워집니다)', () => {
 			stopped = true;
 			controller.abort();
 		});
 		const payload = {
-			prompt: doc.text,
+			prompt: job.text,
 			username: mw.config.get('wgUserName'),
-			title: doc.title,
+			title: job.title,
 			thinking: false,
 			thinking_amount: 0,
 			temperature: 'auto',
@@ -116,15 +137,15 @@ WV.translate = {
 		if (options.koTitle) payload.korean_title = options.koTitle;
 		if (options.request) payload.translation_request = options.request;
 
-		const categories = this.koreanCategories(doc.text).catch(() => []);
+		const categories = job.section ? Promise.resolve([]) : this.koreanCategories(job.text).catch(() => []);
 		const finish = async (state, message) => {
 			view.meta.translation = { state };
 			let text = view.text;
 			if (state === 'done') {
 				text = this.cleanup(text);
-				if (!/^(틀|template):/i.test(doc.title)) {
+				if (!job.section && !/^(틀|template):/i.test(job.title)) {
 					text = this.appendCategories(text, await categories);
-					text += '\n{{WikiVault 번역 검토 필요|번역된 원문=:en:' + doc.title + '}}\n';
+					text += '\n{{WikiVault 번역 검토 필요|번역된 원문=:en:' + job.title + '}}\n';
 				}
 			}
 			await view.endStream(text, message);
@@ -192,7 +213,7 @@ WV.translate = {
 			await finish('stopped', '번역이 끝나지 않고 끊겼습니다. 받은 부분까지 남겨 두었습니다.');
 		} else {
 			await finish('done', '번역을 마쳤습니다. 내용을 확인한 뒤 저장해 주세요. 저장할 때 원본 문서와 판이 편집 요약에 들어갑니다.');
-			WV.notify('"' + doc.title + '" 번역을 마쳤습니다.');
+			WV.notify(job.label + ' 번역을 마쳤습니다.');
 		}
 	},
 

@@ -286,8 +286,28 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	text-align: left;
 	cursor: pointer;
 }
-.wv2-outline-item:hover { background: var(--wv2-hover-bg); }
-.wv2-outline-item.wv2-current { background: var(--wv2-hover-bg); box-shadow: inset 2px 0 0 var(--wv2-selection-bg); font-weight: 600; }
+.wv2-outline-row { position: relative; display: flex; align-items: center; }
+.wv2-outline-row:hover { background: var(--wv2-hover-bg); }
+.wv2-outline-row.wv2-current { background: var(--wv2-hover-bg); box-shadow: inset 2px 0 0 var(--wv2-selection-bg); }
+.wv2-outline-row.wv2-current .wv2-outline-item { font-weight: 600; }
+.wv2-outline-item { flex: 1; min-width: 0; }
+/* 번역 (enwiki pages): shown while the line is hovered or focused */
+.wv2-outline-translate {
+	flex: none;
+	display: none;
+	height: 18px;
+	margin-right: 6px;
+	padding: 0 6px;
+	border: 1px solid var(--wv2-border);
+	border-radius: 4px;
+	background: var(--wv2-input-bg);
+	color: var(--wv2-fg);
+	font: inherit;
+	font-size: 11px;
+	cursor: pointer;
+}
+.wv2-outline-row:hover .wv2-outline-translate, .wv2-outline-row:focus-within .wv2-outline-translate { display: inline-flex; align-items: center; }
+.wv2-outline-translate:hover { background: var(--wv2-selection-bg); border-color: var(--wv2-selection-bg); color: var(--wv2-selection-fg); }
 .wv2-outline-number { flex: none; margin-right: 6px; color: var(--wv2-fg-muted); font-size: 11px; font-weight: normal; font-variant-numeric: tabular-nums; }
 .wv2-outline-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv2-outline-sash { position: absolute; top: -3px; left: 0; right: 0; height: 5px; z-index: 1; cursor: ns-resize; }

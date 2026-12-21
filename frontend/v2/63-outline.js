@@ -4,6 +4,8 @@
 //     every heading, indented by level and numbered like a table of contents;
 //     the current one is highlighted; a click goes there. 처음 위치 above them goes
 //     back to the top (current while before the first heading). Foldable, resizable.
+//     On enwiki pages each line shows a 번역 button on hover: that section only
+//     (view.translateFromOutline, 55-wiki-page.js); on 처음 위치, the whole page.
 //   - the breadcrumb under the tabs: the page, then the path of headings down to
 //     the current one; each one opens the list of its siblings (VS Code's symbol
 //     breadcrumbs). At the lead (before the first heading) a › opens the top level.
@@ -348,6 +350,35 @@ WV.outlinePanel = {
 		return result;
 	},
 
+	/**
+	 * One line of the list: the heading (click: go there) and, when translatable,
+	 * a 번역 button shown while the line is hovered (index -1: 처음 위치, the whole page).
+	 */
+	row(index, indent, title, translatable, ...label) {
+		const go = WV.h('button', {
+			type: 'button',
+			class: 'wv2-outline-item',
+			style: { paddingLeft: indent + 'px' },
+			title,
+			onclick: () => {
+				const o = this.activeOutline();
+				if (!o) return;
+				if (index < 0) o.revealTop();
+				else o.reveal(index);
+			}
+		}, ...label);
+		const translate = translatable ? WV.h('button', {
+			type: 'button',
+			class: 'wv2-outline-translate',
+			title: index < 0 ? '문서 전체를 한국어로 번역' : '이 섹션(하위 섹션 포함)만 한국어로 번역',
+			onclick: () => {
+				const tab = WV.tabs.active();
+				if (tab && tab.view.translateFromOutline) tab.view.translateFromOutline(index);
+			}
+		}, '번역') : null;
+		return WV.h('div', { class: 'wv2-outline-row', role: 'treeitem' }, go, translate);
+	},
+
 	refresh() {
 		if (!this.element || this.collapsed) return;
 		const outline = this.activeOutline();
@@ -361,37 +392,24 @@ WV.outlinePanel = {
 			this.body.replaceChildren(WV.h('div', { class: 'wv2-outline-empty' }, message));
 			return;
 		}
-		if (items !== this.renderedItems) {
+		// 번역 buttons (shown on hover) only on tabs that can translate (enwiki pages)
+		const view = WV.tabs.active().view;
+		const translatable = !!(view.canTranslate && view.canTranslate());
+		if (items !== this.renderedItems || translatable !== this.renderedTranslatable) {
 			this.renderedItems = items;
+			this.renderedTranslatable = translatable;
 			const parents = WV.outlineParse.parents(items);
 			const depth = [];
 			const numbers = this.numbers(items);
 			this.entries = items.map((item, i) => {
 				depth[i] = parents[i] === -1 ? 0 : depth[parents[i]] + 1;
-				return WV.h('button', {
-					type: 'button',
-					class: 'wv2-outline-item',
-					role: 'treeitem',
-					style: { paddingLeft: (12 + depth[i] * 14) + 'px' },
-					title: item.text,
-					onclick: () => {
-						const o = this.activeOutline();
-						if (o) o.reveal(i);
-					}
-				}, WV.h('span', { class: 'wv2-outline-number' }, numbers[i]), WV.h('span', { class: 'wv2-outline-text' }, item.text));
+				return this.row(i, 12 + depth[i] * 14, item.text, translatable,
+					WV.h('span', { class: 'wv2-outline-number' }, numbers[i]), WV.h('span', { class: 'wv2-outline-text' }, item.text));
 			});
-			// 처음 위치: back to the top of the page; current while before the first heading
-			this.topEntry = WV.h('button', {
-				type: 'button',
-				class: 'wv2-outline-item wv2-outline-top',
-				role: 'treeitem',
-				style: { paddingLeft: '12px' },
-				title: '문서 맨 위로',
-				onclick: () => {
-					const o = this.activeOutline();
-					if (o) o.revealTop();
-				}
-			}, WV.h('span', { class: 'wv2-outline-text' }, '처음 위치'));
+			// 처음 위치: back to the top of the page; current while before the first heading.
+			// Its 번역 translates the whole page.
+			this.topEntry = this.row(-1, 12, '문서 맨 위로', translatable, WV.h('span', { class: 'wv2-outline-text' }, '처음 위치'));
+			this.topEntry.classList.add('wv2-outline-top');
 			this.body.replaceChildren(this.topEntry, ...this.entries);
 		}
 		const current = outline.current;
