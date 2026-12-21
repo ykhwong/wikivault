@@ -2,7 +2,8 @@
 // the table of contents inside the page (action=parse gets disabletoc):
 //   - the 개요 section at the bottom of the sidebar (VS Code's Outline view):
 //     every heading, indented by level and numbered like a table of contents;
-//     the current one is highlighted; a click goes there. Foldable, resizable.
+//     the current one is highlighted; a click goes there. 처음 위치 above them goes
+//     back to the top (current while before the first heading). Foldable, resizable.
 //   - the breadcrumb under the tabs: the page, then the path of headings down to
 //     the current one; each one opens the list of its siblings (VS Code's symbol
 //     breadcrumbs). At the lead (before the first heading) a › opens the top level.
@@ -63,6 +64,11 @@ WV.Outline = class {
 
 	reveal(index) {
 		if (this.provider && index >= 0 && index < this.items.length) this.provider.reveal(index);
+	}
+
+	/** 처음 위치: the top of the page (or the first line of the editor) */
+	revealTop() {
+		if (this.provider) this.provider.revealTop();
 	}
 
 	changed() {
@@ -160,6 +166,12 @@ WV.Outline.HtmlProvider = class {
 		this.updateCurrent();
 	}
 
+	revealTop() {
+		this.pinned = -1;
+		this.scroller().scrollTop = 0;
+		this.updateCurrent();
+	}
+
 	dispose() {
 		this.observer.disconnect();
 		document.removeEventListener('scroll', this.onScroll, true);
@@ -203,6 +215,11 @@ WV.Outline.EditorProvider = class {
 
 	reveal(index) {
 		this.editor.goToLine(this.items[index].line);
+		this.updateCurrent();
+	}
+
+	revealTop() {
+		this.editor.goToLine(1);
 		this.updateCurrent();
 	}
 
@@ -363,15 +380,29 @@ WV.outlinePanel = {
 					}
 				}, WV.h('span', { class: 'wv2-outline-number' }, numbers[i]), WV.h('span', { class: 'wv2-outline-text' }, item.text));
 			});
-			this.body.replaceChildren(...this.entries);
+			// 처음 위치: back to the top of the page; current while before the first heading
+			this.topEntry = WV.h('button', {
+				type: 'button',
+				class: 'wv2-outline-item wv2-outline-top',
+				role: 'treeitem',
+				style: { paddingLeft: '12px' },
+				title: '문서 맨 위로',
+				onclick: () => {
+					const o = this.activeOutline();
+					if (o) o.revealTop();
+				}
+			}, WV.h('span', { class: 'wv2-outline-text' }, '처음 위치'));
+			this.body.replaceChildren(this.topEntry, ...this.entries);
 		}
 		const current = outline.current;
+		this.topEntry.classList.toggle('wv2-current', current === -1);
+		this.topEntry.setAttribute('aria-selected', String(current === -1));
 		this.entries.forEach((el, i) => {
 			const on = i === current;
 			el.classList.toggle('wv2-current', on);
 			el.setAttribute('aria-selected', String(on));
 		});
-		const el = this.entries[current];
+		const el = current === -1 ? this.topEntry : this.entries[current];
 		if (el) {
 			const box = this.body.getBoundingClientRect();
 			const r = el.getBoundingClientRect();
