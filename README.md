@@ -7,7 +7,7 @@
 WikiVault currently supports the following key functionalities:
 
 - **Translation**
-  Generate accurate translations from English to Korean using advanced AI models.
+  Translate articles from any language edition of Wikipedia (English, French, Japanese, Chinese, and more) into Korean using advanced AI models.
 
 - **Draft Generation**
   Quickly create high-quality draft articles in Korean to speed up Wikipedia content creation. (Currently disabled)
@@ -17,7 +17,8 @@ WikiVault currently supports the following key functionalities:
 Please note the following constraints when using WikiVault:
 
 - **Translation**
-  - Source language: **English** (fixed)
+  - Source language: any Wikipedia except the Korean Wikipedia (e.g. `en`, `fr`, `ja`, `zh`)
+    - The v1 interface still translates from the **English** Wikipedia only; use the v2 interface for other languages.
   - Target language: **Korean** (fixed)
 
 - **Draft Generation**
