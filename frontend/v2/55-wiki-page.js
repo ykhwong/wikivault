@@ -312,7 +312,8 @@ WV.WikiPageView = class {
 			if (this.readStale) {
 				this.readStale = false;
 				this.readReady = false;
-				if (this.doc.exists) {
+				// A category without a page of its own still lists its members (52-category-list.js)
+				if (this.doc.exists || this.doc.ns === WV.categoryList.CATEGORY_NS) {
 					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title).then((result) => {
 						if (!result) return;
 						this.readReady = true;

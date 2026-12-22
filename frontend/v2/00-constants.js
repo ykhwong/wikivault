@@ -20,11 +20,13 @@
  * 25-title-path.js  Title <-> file path mapping (pure; tested in frontend/tests/v2)
  * 26-spaces.js      Space interface, wiki space
  * 27-file-spaces.js Local space (a folder of this computer), cloud space (WikiVault server)
+ * 29-category-sort.js  Category member groups (first letters) and count lines (pure; tested)
  * 30-styles.js      CSS
  * 40-dialogs.js     OOUI dialogs inside the full-screen UI
  * 41-menu.js        Menu bar
  * 50-tabs.js        Tabs, URL hash, beforeunload
  * 51-tab-views.js   Tab contents (placeholder for types not built yet)
+ * 52-category-list.js  Members of category pages (하위 분류 / 문서 / 미디어) under their text
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
  * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)
  * 54-frame-editor.js   kowiki's own editors in an iframe (veaction=editsource / edit)

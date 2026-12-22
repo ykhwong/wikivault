@@ -1,6 +1,7 @@
 // Rendered HTML of wiki pages (action=parse).
 //   WV.wikiHtml        renders a page (or a preview) into an element; used by the
-//                      wiki page tab (54-wiki-page.js) and the preview tab
+//                      wiki page tab (54-wiki-page.js) and the preview tab; category
+//                      pages also get their member lists (52-category-list.js)
 //   WV.PreviewView     the explorer's preview tab (wv://preview), reused for every
 //                      selection, shown in italics, never kept in the URL hash
 // Parsed HTML comes from the wiki itself (already sanitized by MediaWiki). Links in it
@@ -25,11 +26,18 @@ WV.wikiHtml = {
 			return null;
 		}
 		if (container.wv2RenderToken !== token) return null;
+		const isCurrent = () => container.wv2RenderToken === token;
 		if (!result) {
 			container.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
+			// A category lists its members even without a page of its own
+			const wrap = WV.h('div', { class: 'wv2-wiki-html' });
+			container.appendChild(wrap);
+			WV.categoryList.attach(wrap, wiki, title, isCurrent);
 			return null;
 		}
 		this.show(container, wiki, result);
+		// 하위 분류 / 문서 / 미디어 of a category page (52-category-list.js): not in action=parse
+		WV.categoryList.attach(container.querySelector('.wv2-wiki-html'), wiki, result.title, isCurrent);
 		return result;
 	},
 

@@ -93,6 +93,7 @@ WV.WikiSpace = class {
 		return {
 			uri: WV.uri.wiki(this.wiki, page.title || title),
 			title: page.title || title,
+			ns: typeof page.ns === 'number' ? page.ns : null,
 			exists: !page.missing,
 			text: slot ? slot.content : '',
 			contentModel: (slot && slot.contentmodel) || page.contentmodel || 'wikitext',
