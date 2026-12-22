@@ -203,6 +203,7 @@ WV.WikiSpace = class {
 	 * One page of titles in a namespace (list=allpages as a generator, so the
 	 * redirect flag comes along). Continuation only goes forward: callers keep
 	 * the `next` values they got to go back (no jumping, no total count).
+	 * `next` is opaque: { rest: pages already fetched, after: API continuation|null }.
 	 * @param {Object} options
 	 *   ns: namespace id; prefix: title prefix without the namespace ('' for all);
 	 *   redirects: include redirects; limit: 1-500; next: the previous result's next
@@ -212,38 +213,38 @@ WV.WikiSpace = class {
 		const limit = Math.min(500, Math.max(1, options.limit || 50));
 		const MAX_ROUNDS = 10;
 		const ns = options.ns || 0;
-		const pages = [];
-		let next = options.next || null;
+		const pages = options.next ? options.next.rest.slice() : [];
+		let after = options.next ? options.next.after : null;
+		let more = !options.next || !!after;
 		// MediaWiki sorts by the stored title: underscores for spaces, no namespace
 		// prefix, by code point. Plain string comparison of that key matches.
 		const key = (title) => (ns === 0 ? title : title.slice(title.indexOf(':') + 1)).replace(/ /g, '_');
 		const byKey = (a, b) => (key(a.title) < key(b.title) ? -1 : key(a.title) > key(b.title) ? 1 : 0);
 		// Wikipedia runs in miser mode: gapfilterredir is applied after the limit, so a
-		// batch can come back short (29 of 50, or 3 where enwiki has many redirects).
-		// Keep asking for full batches, then cut at the limit and continue from the
-		// first title that was cut (gapcontinue is that title's key).
-		for (let round = 0; round < MAX_ROUNDS && pages.length < limit; round++) {
+		// batch of 50 can come back with 2-6 pages where enwiki has many redirects, and
+		// filling one page took up to 10 requests in a row. A batch of 500 takes about as
+		// long as one of 50, so scan 500 at a time and keep what is left over for the
+		// next page, which then often needs no request at all.
+		const batch = options.redirects ? limit : 500;
+		for (let round = 0; round < MAX_ROUNDS && more && pages.length < limit; round++) {
 			const params = {
 				action: 'query',
 				generator: 'allpages',
 				gapnamespace: ns,
-				gaplimit: limit,
+				gaplimit: batch,
 				gapfilterredir: options.redirects ? 'all' : 'nonredirects',
 				prop: 'info',
 				formatversion: 2
 			};
 			if (options.prefix) params.gapprefix = options.prefix;
-			const res = await WV.wiki.api(this.wiki).get(Object.assign(params, next || {}));
+			const res = await WV.wiki.api(this.wiki).get(Object.assign(params, after || {}));
 			((res.query && res.query.pages) || []).forEach((p) => pages.push({ title: p.title, redirect: !!p.redirect }));
-			next = res.continue || null;
-			if (!next) break;
+			after = res.continue || null;
+			more = !!after;
 		}
 		pages.sort(byKey); // generator results are not in order
-		if (pages.length > limit) {
-			next = { continue: 'gapcontinue||', gapcontinue: key(pages[limit].title) };
-			pages.length = limit;
-		}
-		return { pages, next };
+		const rest = pages.splice(limit);
+		return { pages, next: rest.length || after ? { rest, after } : null };
 	}
 
 	/**
