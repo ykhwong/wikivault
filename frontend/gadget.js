@@ -193,6 +193,9 @@ $(document).ready(function() {
             if (e.button === 2 || button.data('dragging') || prefersV1()) return;
             e.preventDefault();
             e.stopImmediatePropagation();
+            // The event no longer reaches endDrag on document: end the press here, or the
+            // button follows the pointer until the next page has loaded
+            endDrag();
             window.location.href = getV2Url();
         });
         if (!prefersV1()) {
