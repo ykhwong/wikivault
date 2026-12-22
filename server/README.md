@@ -163,7 +163,7 @@ npm start
 - `POST /api/create` - Streaming content generation
 
 ### Translation
-- `POST /api/translate` - Streaming translation
+- `POST /api/translate` - Streaming translation into Korean. `source_host` in the body names the source Wikipedia (e.g. `fr.wikipedia.org`; any Wikipedia except `ko.wikipedia.org`); when omitted, `en.wikipedia.org` is used
 - `POST /api/fast-translate` - Fast translation
 
 ### Others
