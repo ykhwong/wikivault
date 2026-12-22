@@ -321,7 +321,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-outline-row.wv2-current { background: var(--wv2-hover-bg); box-shadow: inset 2px 0 0 var(--wv2-selection-bg); }
 .wv2-outline-row.wv2-current .wv2-outline-item { font-weight: 600; }
 .wv2-outline-item { flex: 1; min-width: 0; }
-/* 번역 (enwiki pages): shown while the line is hovered or focused */
+/* 번역 (other Wikipedias' pages): shown while the line is hovered or focused */
 .wv2-outline-translate {
 	flex: none;
 	display: none;

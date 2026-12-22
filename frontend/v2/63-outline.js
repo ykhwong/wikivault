@@ -4,7 +4,7 @@
 //     every heading, indented by level and numbered like a table of contents;
 //     the current one is highlighted; a click goes there. 처음 위치 above them goes
 //     back to the top (current while before the first heading). Foldable, resizable.
-//     On enwiki pages each line shows a 번역 button on hover: that section only
+//     On pages of other Wikipedias (not kowiki) each line shows a 번역 button on hover: that section only
 //     (view.translateFromOutline, 55-wiki-page.js); on 처음 위치, the whole page.
 //   - the breadcrumb under the tabs: the page, then the path of headings down to
 //     the current one; each one opens the list of its siblings (VS Code's symbol
@@ -392,7 +392,7 @@ WV.outlinePanel = {
 			this.body.replaceChildren(WV.h('div', { class: 'wv2-outline-empty' }, message));
 			return;
 		}
-		// 번역 buttons (shown on hover) only on tabs that can translate (enwiki pages)
+		// 번역 buttons (shown on hover) only on tabs that can translate (other Wikipedias' pages, WV.translate.supports)
 		const view = WV.tabs.active().view;
 		const translatable = !!(view.canTranslate && view.canTranslate());
 		if (items !== this.renderedItems || translatable !== this.renderedTranslatable) {

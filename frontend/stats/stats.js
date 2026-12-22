@@ -50,6 +50,39 @@ const userLink = (username) => el('a', {
 	rel: 'noopener'
 }, [username]);
 
+// Translated page titles as the server records them: English Wikipedia pages as they are
+// ('Paris'), pages of other Wikipedias with their language code in front ('fr:Paris',
+// 'zh-yue:香港'). English Wikipedia titles always start with a capital letter, so a
+// lowercase prefix is always a language code.
+const TITLE_LANG_RE = /^([a-z][a-z0-9-]*):(.+)$/;
+
+const splitTitle = (raw) => {
+	const m = String(raw).match(TITLE_LANG_RE);
+	return m ? { lang: m[1], title: m[2] } : { lang: 'en', title: String(raw) };
+};
+
+// Korean name of a language code ('fr' → '프랑스어'), or the code when unknown
+const langName = (code) => {
+	try {
+		const name = new Intl.DisplayNames(['ko'], { type: 'language' }).of(code);
+		if (name && name.toLowerCase() !== code) return name;
+	} catch (e) {
+		// not a BCP 47 tag (zh-yue, zh-min-nan…)
+	}
+	return code;
+};
+
+// Language badge + title. inner(text) makes the title part (e.g. a filter link);
+// the badge names the Wikipedia on hover.
+const titleLabel = (raw, inner) => {
+	const t = splitTitle(raw);
+	const badge = el('span', {
+		class: 'wvs-lang' + (t.lang === 'en' ? '' : ' wvs-lang-other'),
+		title: langName(t.lang) + ' 위키백과 문서'
+	}, [t.lang]);
+	return el('span', { class: 'wvs-title' }, [badge, ' ', inner ? inner(t.title) : t.title]);
+};
+
 const loadTimezone = () => {
 	try {
 		const saved = localStorage.getItem(STATS.STORAGE_TZ);
@@ -167,6 +200,9 @@ const initStatsStyles = () => {
 		#wikivault-stats .wvs-ext { text-decoration: none; font-size: 85%; }
 		#wikivault-stats .wvs-live-table td { vertical-align: top; }
 		#wikivault-stats tr.wvs-new td { background: var(--background-color-progressive-subtle, #eaf3ff); transition: background 1s; }
+		#wikivault-stats .wvs-lang { display: inline-block; min-width: 1.8em; padding: 0 4px; border-radius: 3px; font-size: 75%; text-align: center; vertical-align: 1px; cursor: help;
+			border: 1px solid var(--border-color-base, #a2a9b1); color: var(--color-subtle, #54595d); }
+		#wikivault-stats .wvs-lang-other { border-color: var(--border-color-progressive, #36c); background: var(--background-color-progressive-subtle, #eaf3ff); color: var(--color-progressive, #36c); font-weight: bold; }
 		#wikivault-stats .wvs-tag { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 80%; border: 1px solid var(--border-color-base, #a2a9b1); color: var(--color-subtle, #54595d); }
 		#wikivault-stats .wvs-new-badge { position: sticky; top: 8px; z-index: 5; display: block; margin: 0 auto 8px; padding: 4px 14px; border-radius: 14px; cursor: pointer; font: inherit;
 			border: 1px solid var(--border-color-progressive, #36c); background: var(--background-color-progressive, #36c); color: var(--color-inverted, #fff); }
@@ -634,9 +670,10 @@ const renderDashboardControls = () => {
 		renderDashboardControls();
 	}, '단위');
 
-	const chip = (label, value, key) => (value ? el('span', { class: 'wvs-chip' }, [
+	// display: what to show for the value (default: the value itself)
+	const chip = (label, value, key, display) => (value ? el('span', { class: 'wvs-chip' }, [
 		label + ': ',
-		el('strong', {}, [value]),
+		el('strong', {}, [display || value]),
 		el('button', { type: 'button', 'aria-label': label + ' 필터 해제', title: '필터 해제' }, ['✕']).on('click', () => {
 			setDash({ [key]: null });
 			renderDashboardControls();
@@ -647,7 +684,7 @@ const renderDashboardControls = () => {
 
 	$dash.controls.empty().append(
 		rangeSeg, custom, unitSeg,
-		chip('사용자', d.user, 'user'), chip('문서', d.title, 'title'),
+		chip('사용자', d.user, 'user'), chip('문서', d.title, 'title', d.title ? titleLabel(d.title) : null),
 		el('span', { class: 'wvs-spacer' }), $dash.status, refresh
 	);
 };
@@ -793,7 +830,8 @@ const topTitlesTable = (titles) => {
 			el('td', {}, [i + 1]),
 			el('td', {}, [t.title === null
 				? el('span', { class: 'wvs-muted' }, ['(제목 없음)'])
-				: filterLink(t.title, () => { setDash({ title: t.title }); renderDashboardControls(); })]),
+				// The filter keeps the recorded title (with its language code)
+				: titleLabel(t.title, (shown) => filterLink(shown, () => { setDash({ title: t.title }); renderDashboardControls(); }))]),
 			el('td', { class: 'wvs-num' }, [fmtNum(t.requests)]),
 			el('td', { class: 'wvs-num' }, [fmtNum(t.users)]),
 			tsCell(t.lastTs)
@@ -1035,7 +1073,7 @@ const eventRow = (e, isNew) => {
 		el('td', { class: 'wvs-num wvs-muted' }, [e.id]),
 		el('td', { class: 'wvs-nowrap', title: formatTs(e.ts) }, [formatTs(e.ts).slice(5, 19), el('span', { class: 'wvs-late' })]),
 		el('td', { class: 'wvs-nowrap' }, [filterLink(e.username, () => setLiveUser(e.username), '이 사용자만 보기')]),
-		el('td', {}, [e.title === null ? el('span', { class: 'wvs-muted' }, ['(제목 없음)']) : e.title]),
+		el('td', {}, [e.title === null ? el('span', { class: 'wvs-muted' }, ['(제목 없음)']) : titleLabel(e.title)]),
 		el('td', { class: 'wvs-nowrap' }, [STATUS_LABELS[e.status] || e.status || '—'])
 	]);
 	return row;
@@ -1116,7 +1154,7 @@ const renderActiveUsers = (run, active) => {
 			]),
 			tsCell(u.lastTs),
 			el('td', { class: 'wvs-num' }, [fmtNum(u.requests)]),
-			el('td', {}, [u.lastTitle === null ? el('span', { class: 'wvs-muted' }, ['(제목 없음)']) : u.lastTitle])
+			el('td', {}, [u.lastTitle === null ? el('span', { class: 'wvs-muted' }, ['(제목 없음)']) : titleLabel(u.lastTitle)])
 		])))
 	]));
 };

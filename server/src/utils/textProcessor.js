@@ -77,9 +77,23 @@ function removeTemplates(text, templateNames) {
   return result;
 }
 
-function removeCategories(text) {
+// Regular expression source matching any of the given namespace names
+// ('_' and ' ' interchangeable), e.g. ['Kategorie', 'Category'] → (?:Kategorie|Category)
+function namespacePattern(names) {
+  const list = (names || []).filter(Boolean).map(n => n
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/[ _]+/g, '[ _]+'));
+  return '(?:' + (list.length ? list.join('|') : 'Category') + ')';
+}
+
+/**
+ * Removes category tags. categoryNames: the source wiki's names of the Category
+ * namespace (local name and aliases, fetchNamespaceNames); English when not given.
+ */
+function removeCategories(text, categoryNames = ['Category']) {
   try {
-    return text.replace(/\[\[Category:.*?\]\]/gi, '')
+    const re = new RegExp('\\[\\[\\s*' + namespacePattern(categoryNames) + '\\s*:.*?\\]\\]', 'gi');
+    return text.replace(re, '')
       .replace(/[ \t]+\n/g, '\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
@@ -87,6 +101,24 @@ function removeCategories(text) {
     console.error('Category removal error:', e);
     return text;
   }
+}
+
+/**
+ * Writes the File namespace as "File:" (understood by the Korean Wikipedia), whatever
+ * the source wiki calls it ([[Datei:…]], [[Fichier:…]], [[ファイル:…]], [[Image:…]]):
+ * in links and on the lines of <gallery> blocks. fileNames: the source wiki's names of
+ * the File namespace (fetchNamespaceNames).
+ */
+function normalizeFileNamespace(text, fileNames = ['File', 'Image']) {
+  const names = (fileNames || []).filter(n => n && n.toLowerCase() !== 'file');
+  if (!names.length) return text;
+  const ns = namespacePattern(names);
+  const linkRe = new RegExp('\\[\\[\\s*' + ns + '\\s*:', 'gi');
+  const lineRe = new RegExp('^(\\s*)' + ns + '\\s*:', 'gim');
+  return text
+    .replace(linkRe, '[[File:')
+    .replace(/(<gallery\b[^>]*>)([\s\S]*?)(<\/gallery\s*>)/gi,
+      (m, open, body, close) => open + body.replace(lineRe, '$1File:') + close);
 }
 
 function removeItalicsPreserveBold(str) {
@@ -1053,6 +1085,7 @@ module.exports = {
   cleanupTemplates,
   removeTemplates,
   removeCategories,
+  normalizeFileNamespace,
   removeItalicsPreserveBold,
   replaceTemplates,
   replaceStrForTranslation

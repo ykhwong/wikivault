@@ -34,7 +34,7 @@
  * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
- * 59-translate.js   Translation of enwiki pages (server AI, streamed into an untitled tab)
+ * 59-translate.js   Translation of other Wikipedias' pages into Korean (server AI, streamed into an untitled tab)
  * 60-welcome.js     Welcome tab
  * 65-explorer.js    Explorer (sidebar)
  * 66-term-fs.js     Terminal paths across spaces (kowiki:/일반/컴퓨터.wiki, local:/...)
@@ -111,7 +111,7 @@ WV.CONST = {
 			}
 		},
 		// Other language editions: read, edit, move, delete, protect with the user's own
-		// rights there. Translation stays enwiki only (55-wiki-page.js).
+		// rights there, and translation into Korean (59-translate.js).
 		zhwiki: { host: 'zh.wikipedia.org', lang: 'zh', label: '중국어 위키백과' },
 		jawiki: { host: 'ja.wikipedia.org', lang: 'ja', label: '일본어 위키백과' }
 		// Any other Wikipedia is added when first used (21-wiki-list.js)

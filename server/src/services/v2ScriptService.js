@@ -36,5 +36,6 @@ async function getV2Script() {
 }
 
 module.exports = {
-  getV2Script
+  getV2Script,
+  listFiles
 };

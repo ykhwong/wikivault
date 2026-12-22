@@ -1,8 +1,9 @@
-// Translation (design §9), after v1's translation (core.js §08): an English Wikipedia
-// page, with or without a Korean counterpart, is translated by the WikiVault server
-// (POST /api/translate, the AI; needs the WikiVault login) into a new untitled tab
+// Translation (design §9), after v1's translation (core.js §08): a page of any Wikipedia
+// but the Korean one (enwiki, frwiki, jawiki…), with or without a Korean counterpart, is
+// translated into Korean by the WikiVault server (POST /api/translate with the source
+// wiki's host, the AI; needs the WikiVault login) into a new untitled tab
 // (58-untitled.js). Saving that tab asks where to put it; on a wiki the edit summary
-// starts with the source page and revision.
+// starts with the source page and revision ([[:fr:Paris]] (판 123) 번역).
 //
 // The server streams the model's answer (server-sent events of JSON chunks); the
 // "text" fields are the translation. When it ends, the text is cleaned up as in v1,
@@ -16,13 +17,24 @@
 // names the section ([[:en:Page#Section]]). 처음 위치's button translates the whole page.
 
 WV.translate = {
+	/** Can pages of this wiki be translated? Every known Wikipedia but the Korean one. */
+	supports(wiki) {
+		const info = WV.CONST.WIKIS[wiki];
+		return !!info && !WV.wiki.isHome(wiki) && /\.wikipedia\.org$/.test(info.host || '');
+	},
+
+	/** Language code of a wiki for interlanguage links ('fr' for frwiki) */
+	langOf(wiki) {
+		return WV.CONST.WIKIS[wiki] ? WV.CONST.WIKIS[wiki].lang : String(wiki).replace(/wiki$/, '');
+	},
+
 	/**
-	 * Starts translating the page shown by a wiki page tab (enwiki).
+	 * Starts translating the page shown by a wiki page tab (any Wikipedia but kowiki).
 	 * @param {Object} [section] only this section: { heading, text } (view.sectionSource())
 	 */
 	async start(view, section = null) {
-		if (view.wiki !== 'enwiki') { // the button is only on enwiki tabs; the server translates from English
-			await WV.dialog.alert('번역은 영어 위키백과(enwiki) 문서에서만 할 수 있습니다.', { title: '번역' });
+		if (!this.supports(view.wiki)) { // the button is only on such tabs; the target is always Korean
+			await WV.dialog.alert('번역은 한국어 위키백과가 아닌 위키백과 문서에서만 할 수 있습니다.', { title: '번역' });
 			return;
 		}
 		const doc = view.doc;
@@ -37,16 +49,17 @@ WV.translate = {
 		} catch (e) {
 			koTitle = null;
 		}
-		const options = await this.optionsDialog(doc.title, koTitle, section);
+		const options = await this.optionsDialog(view.wiki, doc.title, koTitle, section);
 		if (!options) return;
 		const source = {
 			wiki: view.wiki,
 			title: section ? doc.title + '#' + section.heading : doc.title,
 			revid: doc.revision ? doc.revision.id : null
 		};
+		const base = { wiki: view.wiki, title: doc.title, categories: doc.categories || [] };
 		const job = section
-			? { title: doc.title, text: section.text, label: '"' + doc.title + '"의 "' + section.heading + '" 섹션', section: true }
-			: { title: doc.title, text: doc.text, label: '"' + doc.title + '"', section: false };
+			? { ...base, text: section.text, label: '"' + doc.title + '"의 "' + section.heading + '" 섹션', section: true }
+			: { ...base, text: doc.text, label: '"' + doc.title + '"', section: false };
 		await WV.untitled.open({
 			meta: {
 				label: '번역: ' + (section ? doc.title + ' § ' + section.heading : doc.title),
@@ -87,13 +100,14 @@ WV.translate = {
 	},
 
 	/** @returns {Promise<{koTitle: string, request: string}|null>} */
-	async optionsDialog(title, koTitle, section) {
+	async optionsDialog(wiki, title, koTitle, section) {
+		const wikiLabel = WV.CONST.WIKIS[wiki].label;
 		const koInput = new OO.ui.TextInputWidget({ value: koTitle || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
 		const requestInput = new OO.ui.MultilineTextInputWidget({ rows: 3, placeholder: '선택: 번역할 때 추가로 요청할 사항' });
 		const $content = $('<div>').addClass('wv2-save-dialog').append(
 			$('<p>').text(section
-				? '영어 위키백과 "' + title + '" 문서의 "' + section.heading + '" 섹션(하위 섹션 포함)만 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'
-				: '영어 위키백과 "' + title + '" 문서를 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'),
+				? wikiLabel + ' "' + title + '" 문서의 "' + section.heading + '" 섹션(하위 섹션 포함)만 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'
+				: wikiLabel + ' "' + title + '" 문서를 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'),
 			koTitle ? $('<p>').addClass('wv2-dialog-help').text('한국어판 문서가 있습니다: ' + koTitle) : null,
 			new OO.ui.FieldLayout(koInput, { label: '한국어 제목', align: 'top' }).$element,
 			new OO.ui.FieldLayout(requestInput, { label: '추가 요청', align: 'top' }).$element,
@@ -129,6 +143,8 @@ WV.translate = {
 			prompt: job.text,
 			username: mw.config.get('wgUserName'),
 			title: job.title,
+			// The Wikipedia the page is from (the server reads its links and templates there)
+			source_host: WV.CONST.WIKIS[job.wiki].host,
 			// AI 설정 of 기본 설정 (shared with v1, 72-preferences.js)
 			...WV.preferences.translationParams(),
 			supplement: { enabled: false }
@@ -136,15 +152,16 @@ WV.translate = {
 		if (options.koTitle) payload.korean_title = options.koTitle;
 		if (options.request) payload.translation_request = options.request;
 
-		const categories = job.section ? Promise.resolve([]) : this.koreanCategories(job.text).catch(() => []);
+		const categories = job.section ? Promise.resolve([]) : this.koreanCategories(job.wiki, job.text).catch(() => []);
+		const isTemplate = this.isTemplate(job.wiki, job.title).catch(() => /^template:/i.test(job.title));
 		const finish = async (state, message) => {
 			view.meta.translation = { state };
 			let text = view.text;
 			if (state === 'done') {
 				text = this.cleanup(text);
-				if (!job.section && !/^(틀|template):/i.test(job.title)) {
+				if (!job.section && !await isTemplate) {
 					text = this.appendCategories(text, await categories);
-					text += '\n{{WikiVault 번역 검토 필요|번역된 원문=:en:' + job.title + '}}\n';
+					text += '\n{{WikiVault 번역 검토 필요|번역된 원문=:' + this.langOf(job.wiki) + ':' + job.title + '}}\n';
 				}
 			}
 			await view.endStream(text, message);
@@ -233,13 +250,55 @@ WV.translate = {
 		return out;
 	},
 
-	/** Korean names of the English page's categories (their interlanguage links) */
-	async koreanCategories(text) {
-		const names = [...String(text).matchAll(/\[\[Category\s*:\s*([^|\]]+)/gi)].map((m) => 'Category:' + m[1].trim());
+	/**
+	 * Names of a namespace on a wiki, local name, canonical name and aliases
+	 * (siteinfo, 22-wiki-api.js), e.g. frwiki 14 → ['Catégorie', 'Category'].
+	 */
+	async namespaceNames(wiki, id) {
+		const query = await WV.wiki.siteinfo(wiki);
+		const names = [];
+		const add = (name) => {
+			if (name && !names.includes(name)) names.push(name);
+		};
+		Object.values(query.namespaces || {}).forEach((ns) => {
+			if (ns.id === id) {
+				add(ns.name);
+				add(ns.canonical);
+			}
+		});
+		(query.namespacealiases || []).forEach((a) => {
+			if (a.id === id) add(a.alias);
+		});
+		return names;
+	},
+
+	/** Regular expression source for any of these namespace names ('_' = ' ') */
+	namespacePattern(names) {
+		return '(?:' + names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ _]+/g, '[ _]+')).join('|') + ')';
+	},
+
+	/** Is this title in the template namespace of its wiki? (Template:, Vorlage:, Modèle:…) */
+	async isTemplate(wiki, title) {
+		const names = await this.namespaceNames(wiki, 10);
+		if (!names.includes('Template')) names.push('Template');
+		return new RegExp('^' + this.namespacePattern(names) + '\\s*:', 'i').test(title);
+	},
+
+	/** Korean names of the source page's categories (their interlanguage links) */
+	async koreanCategories(wiki, text) {
+		let nsNames;
+		try {
+			nsNames = await this.namespaceNames(wiki, 14);
+		} catch (e) {
+			nsNames = [];
+		}
+		if (!nsNames.includes('Category')) nsNames.push('Category');
+		const re = new RegExp('\\[\\[\\s*(' + this.namespacePattern(nsNames) + ')\\s*:\\s*([^|\\]]+)', 'gi');
+		const names = [...String(text).matchAll(re)].map((m) => m[1] + ':' + m[2].trim());
 		if (!names.length) return [];
 		const result = [];
 		for (let i = 0; i < names.length; i += 50) {
-			const res = await WV.wiki.call(WV.wiki.api('enwiki').get({
+			const res = await WV.wiki.call(WV.wiki.api(wiki).get({
 				action: 'query', titles: names.slice(i, i + 50).join('|'), prop: 'langlinks', lllang: 'ko', redirects: 1, formatversion: 2
 			}));
 			(res.query.pages || []).forEach((p) => {

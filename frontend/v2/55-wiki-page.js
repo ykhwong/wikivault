@@ -70,8 +70,8 @@ WV.WikiPageView = class {
 			hidden: true,
 			onclick: () => this.save()
 		}, '저장');
-		// Translation (design §7.2, §9): English Wikipedia pages only
-		this.translateButton = this.wiki === 'enwiki' ? WV.h('button', {
+		// Translation (design §7.2, §9): pages of any Wikipedia but the Korean one (59-translate.js)
+		this.translateButton = WV.translate.supports(this.wiki) ? WV.h('button', {
 			type: 'button',
 			class: 'wv2-tab-action',
 			title: '한국어로 번역해 새 탭(제목 없음)에 넣기',
@@ -264,9 +264,9 @@ WV.WikiPageView = class {
 
 	// --- Translation from the outline (63-outline.js, 59-translate.js) ---
 
-	/** Can the 개요's 번역 buttons translate this page? (enwiki wikitext pages that exist) */
+	/** Can the 개요's 번역 buttons translate this page? (existing wikitext pages of any Wikipedia but kowiki) */
 	canTranslate() {
-		return this.wiki === 'enwiki' && !!(this.doc && this.doc.exists && this.doc.contentModel === 'wikitext');
+		return WV.translate.supports(this.wiki) && !!(this.doc && this.doc.exists && this.doc.contentModel === 'wikitext');
 	}
 
 	/**

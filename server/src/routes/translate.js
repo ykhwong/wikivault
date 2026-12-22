@@ -9,14 +9,18 @@ const { recordTranslateEvent } = require('../services/translateEventStore');
 const CONFIG = require('../config');
 const { 
   removeTemplates, 
-  removeCategories, 
-  removeItalicsPreserveBold, 
+  removeCategories,
+  normalizeFileNamespace,
+  removeItalicsPreserveBold,
   replaceTemplates,
   cleanupTemplates
 } = require('../utils/textProcessor');
-const { 
-  fetchKoLinks, 
-  fetchKoTemplateLinks 
+const {
+  fetchKoLinks,
+  fetchKoTemplateLinks,
+  fetchNamespaceNames,
+  isWikipediaHost,
+  apiUrlForHost
 } = require('../services/wikiService');
 const {
   fetchCheckPageJSON,
@@ -28,15 +32,40 @@ const {
 
 const router = express.Router();
 
+// English name of a Wikipedia's language for the prompt, from its host's first label
+// ('fr' → 'French', 'be-tarask' → 'Belarusian (Taraskievica orthography)'); the code
+// itself when Intl does not know it ('zh-yue', 'zh-min-nan').
+function languageName(code) {
+  if (code === 'en') return 'English';
+  if (code === 'simple') return 'Simple English';
+  try {
+    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
+    if (name && name.toLowerCase() !== code.toLowerCase()) return name;
+  } catch (e) {
+    // not a BCP 47 tag
+  }
+  return code;
+}
+
 // Translation (stream)
+// source_host: the Wikipedia the page is from, e.g. 'fr.wikipedia.org' (any Wikipedia
+// but the Korean one); English Wikipedia when not given (WikiVault v1 sends none).
 router.post('/translate', async (req, res) => {
   const decoder = new StringDecoder('utf8');
-  let { username, title, korean_title, translation_request, thinking, thinking_amount, temperature, supplement, prompt } = req.body;
+  let { username, title, korean_title, translation_request, thinking, thinking_amount, temperature, supplement, prompt, source_host } = req.body;
   const endpoint = '/api/translate';
 
   try {
     if (!username || !prompt)
       throw new APIError("Missing required field", 400);
+
+    const sourceHost = source_host == null || source_host === '' ? 'en.wikipedia.org' : String(source_host).toLowerCase();
+    if (!isWikipediaHost(sourceHost))
+      throw new APIError("Invalid source wiki", 400);
+    const sourceApiUrl = apiUrlForHost(sourceHost);
+    const sourceLang = sourceHost.split('.')[0];
+    const isEnglish = sourceLang === 'en';
+    const langName = languageName(sourceLang);
 
     // Daily limit check (KST, CheckPageJSON + user rights)
     let limitResult;
@@ -63,16 +92,23 @@ router.post('/translate', async (req, res) => {
       throw new APIError(`You have reached the maximum number of active requests (${3}). Please wait for one to complete.`, 429);
 
     startRequest(username, endpoint);
-    recordTranslateEvent({ username, title });
+    // Titles from other Wikipedias carry their language, e.g. 'fr:Paris'
+    recordTranslateEvent({ username, title: isEnglish ? title : sourceLang + ':' + title });
 
-    // Preprocessing
-    prompt = removeTemplates(prompt, CONFIG.TEMPLATES_TO_REMOVE);
-    prompt = removeCategories(prompt);
+    // Preprocessing. The template lists (TEMPLATES_TO_REMOVE, TEMPLATES_TO_CLEANUP) and
+    // the "-stub" convention are English Wikipedia's; other Wikipedias rely on the
+    // interlanguage links of their templates (replaceTemplates below).
+    const nsNames = await fetchNamespaceNames(sourceApiUrl);
+    if (isEnglish) prompt = removeTemplates(prompt, CONFIG.TEMPLATES_TO_REMOVE);
+    prompt = removeCategories(prompt, nsNames.category);
     prompt = removeItalicsPreserveBold(prompt);
     prompt = prompt.replace(/\[\[\s*Image\s*:/ig, '[[File:');
-    prompt = prompt.replace(/\{\{\s*[ \S]*?-stub\s*\}\}/g, '');
-    prompt = cleanupTemplates(prompt, CONFIG.TEMPLATES_TO_CLEANUP);
-    let templates = await fetchKoTemplateLinks(title);
+    prompt = normalizeFileNamespace(prompt, nsNames.file);
+    if (isEnglish) {
+      prompt = prompt.replace(/\{\{\s*[ \S]*?-stub\s*\}\}/g, '');
+      prompt = cleanupTemplates(prompt, CONFIG.TEMPLATES_TO_CLEANUP);
+    }
+    let templates = await fetchKoTemplateLinks(title, sourceApiUrl);
     if (templates.length) {
       prompt = replaceTemplates(prompt, templates);
     }
@@ -106,12 +142,17 @@ router.post('/translate', async (req, res) => {
   1-4. Do not translate <gallery> and </gallery> tag names. Use the names **as-is**.
   1-5. Do not translate any bibliographies or references.
 2. Do not use honorific or formal verb endings (e.g., use "달라진다" instead of "달라집니다").
-3. If section names exist, please convert them as follows:
+${isEnglish ? `3. If section names exist, please convert them as follows:
   3-1. == See also == → == 같이 보기 ==
   3-2. == External links == → == 외부 링크 ==
   3-3. == References == → == 각주 ==
-  3-4. == Notes == → == 내용주 ==
-4. Output only the translation result **without any additional summary or commentary**. In particular, **names of people should be translated as much as possible**.
+  3-4. == Notes == → == 내용주 ==` : `3. If section names exist, convert the ${langName} sections with these meanings as follows:
+  3-1. "See also" → == 같이 보기 ==
+  3-2. "External links" → == 외부 링크 ==
+  3-3. "References" → == 각주 ==
+  3-4. "Notes" → == 내용주 ==`}
+4. Output only the translation result **without any additional summary or commentary**. In particular, **names of people should be translated as much as possible**.${isEnglish ? '' : `
+  4-1. Write foreign proper names (people, places, works) in Hangul following the Korean rules for transcribing foreign words (외래어 표기법) of the original language.`}
 </NOTICE>`;
 
     if (translation_request) {
@@ -140,7 +181,7 @@ router.post('/translate', async (req, res) => {
         });
         throw new APIError('Failed to fetch Korean Wikipedia content', 500);
       }
-      input_data = 'The following is the content of a specific English Wikipedia article that contains MediaWiki markup. ';
+      input_data = 'The following is the content of a specific ' + langName + ' Wikipedia article that contains MediaWiki markup. ';
       if (korean_title) {
         input_data += '(Korean title: ' + korean_title + ') ' ;
       }
@@ -149,7 +190,7 @@ router.post('/translate', async (req, res) => {
       '<Content 1>\n' + kowikiData + '\n</Content 1>\n\n' +
       '<Content 2>\n' + prompt + '\n</Content 2>';
     } else {
-      input_data = 'The following "Content" is from a specific English Wikipedia article and contains MediaWiki markup. ';
+      input_data = 'The following "Content" is from a specific ' + langName + ' Wikipedia article and contains MediaWiki markup. ';
       if (korean_title) {
         input_data += '(Korean title: ' + korean_title + ')' ;
       }
@@ -175,10 +216,10 @@ router.post('/translate', async (req, res) => {
       if (!isNaN(t)) generationConfig.temperature = t;
     }
 
-    // Only keep reference phrases whose English title actually appears in <Content>.
+    // Only keep reference phrases whose source title actually appears in <Content>.
     // Spaces and underscores are treated as equivalent ("A B" matches "A_B").
     const normalizedContent = String(prompt || '').replace(/_/g, ' ');
-    let titles = (await fetchKoLinks(title)).filter(entry => {
+    let titles = (await fetchKoLinks(title, sourceApiUrl)).filter(entry => {
       const enTitle = entry.split(' → ')[0].replace(/_/g, ' ').trim();
       if (!enTitle) return false;
       if (normalizedContent.includes(enTitle)) return true;
@@ -187,7 +228,7 @@ router.post('/translate', async (req, res) => {
       return lowerFirst !== enTitle && normalizedContent.includes(lowerFirst);
     });
     if (titles.length > 0) {
-      input_data += '\nIf you find any English article links([[ ... ]]), please refer to the following reference phrases for translation.\n' +
+      input_data += '\nIf you find any ' + langName + ' article links([[ ... ]]), please refer to the following reference phrases for translation.\n' +
       '<Reference Phrases>\n';
     for (let i = 0; i < titles.length; i++) {
       input_data += titles[i] + '\n';

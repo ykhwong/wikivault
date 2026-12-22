@@ -8,7 +8,53 @@ const wikiApi = axios.create({
 });
 const { serverLogger } = require('../config/logger');
 
-async function fetchTemplateLinksForPage(pageTitle, namespace = 10) {
+// Every function that reads a page takes the api.php URL of the wiki it is on
+// (the source Wikipedia of a translation); it defaults to English Wikipedia.
+
+// Hosts a translation may be read from: <code>.wikipedia.org (no mobile hosts, no other
+// projects). The host comes from the client, so it is checked before any request is made.
+const WIKIPEDIA_HOST_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.wikipedia\.org$/;
+
+function isWikipediaHost(host) {
+  return typeof host === 'string' && WIKIPEDIA_HOST_RE.test(host) && host !== 'ko.wikipedia.org';
+}
+
+function apiUrlForHost(host) {
+  return 'https://' + host + '/w/api.php';
+}
+
+// Local names and aliases of the File (6) and Category (14) namespaces of a wiki,
+// e.g. dewiki: file ['Datei', 'File', 'Bild', 'Image'], category ['Kategorie', 'Category'].
+// Kept a day per wiki; English names only when siteinfo cannot be read.
+const namespaceCache = new Map();
+const NAMESPACE_CACHE_MS = 24 * 60 * 60 * 1000;
+
+async function fetchNamespaceNames(apiUrl = CONFIG.API.WIKI_URL) {
+  const cached = namespaceCache.get(apiUrl);
+  if (cached && Date.now() - cached.time < NAMESPACE_CACHE_MS) return cached.names;
+  const names = { file: ['File', 'Image'], category: ['Category'] };
+  try {
+    const res = await wikiApi.get(apiUrl, {
+      params: { action: 'query', meta: 'siteinfo', siprop: 'namespaces|namespacealiases', format: 'json', formatversion: 2 }
+    });
+    const q = res.data.query || {};
+    const add = (id, name) => {
+      const list = id === 6 ? names.file : id === 14 ? names.category : null;
+      if (list && name && !list.includes(name)) list.push(name);
+    };
+    Object.values(q.namespaces || {}).forEach(ns => {
+      add(ns.id, ns.name);
+      add(ns.id, ns.canonical);
+    });
+    (q.namespacealiases || []).forEach(a => add(a.id, a.alias));
+    namespaceCache.set(apiUrl, { time: Date.now(), names });
+  } catch (e) {
+    serverLogger.error(`Error fetching namespaces of ${apiUrl}:`, { message: e.message, code: e.code });
+  }
+  return names;
+}
+
+async function fetchTemplateLinksForPage(pageTitle, namespace = 10, apiUrl = CONFIG.API.WIKI_URL) {
   try {
     let titles = [], cont = null;
     do {
@@ -21,7 +67,7 @@ async function fetchTemplateLinksForPage(pageTitle, namespace = 10) {
         format: "json",
         ...(cont && { tlcontinue: cont })
       };
-      const res = await wikiApi.get(CONFIG.API.WIKI_URL, { params });
+      const res = await wikiApi.get(apiUrl, { params });
       const pages = res.data.query.pages;
       for (const pid in pages) {
         if (pages[pid].templates)
@@ -36,7 +82,7 @@ async function fetchTemplateLinksForPage(pageTitle, namespace = 10) {
   }
 }
 
-async function fetchLinksForPage(pageTitle, namespace = 0) {
+async function fetchLinksForPage(pageTitle, namespace = 0, apiUrl = CONFIG.API.WIKI_URL) {
   try {
     let titles = [], cont = null;
     do {
@@ -49,7 +95,7 @@ async function fetchLinksForPage(pageTitle, namespace = 0) {
         format: "json",
         ...(cont && { plcontinue: cont })
       };
-      const res = await wikiApi.get(CONFIG.API.WIKI_URL, { params });
+      const res = await wikiApi.get(apiUrl, { params });
       const pages = res.data.query.pages;
       if (namespace === 10)
         require('fs').writeFileSync('./debug2.info', JSON.stringify(pages));
@@ -98,7 +144,7 @@ async function fetchLangLinksForBatch(titleBatch) {
   }
 }
 
-async function fetchLangLinksForBatch2(titleBatch, redirects = false, lllang) {
+async function fetchLangLinksForBatch2(titleBatch, redirects = false, lllang, apiUrl = CONFIG.API.WIKI_URL) {
   try {
     let data          = {};    // Actual page name → { lang: translated name }
     let cont          = null;
@@ -117,7 +163,7 @@ async function fetchLangLinksForBatch2(titleBatch, redirects = false, lllang) {
         ...(cont      && { llcontinue: cont })
       };
 
-      const res = await wikiApi.get(CONFIG.API.WIKI_URL, { params });
+      const res = await wikiApi.get(apiUrl, { params });
       const q   = res.data.query;
 
       // 1) normalized processing
@@ -211,20 +257,20 @@ async function fetchSuggestedPages() {
   }
 }
 
-async function fetchKoLinks(pageTitle) {
+async function fetchKoLinks(pageTitle, apiUrl = CONFIG.API.WIKI_URL) {
   try {
     let titles = [];
     const pagesToFetch = [pageTitle];
     const unique = new Set();
     for (const p of pagesToFetch) {
-      const links = await fetchLinksForPage(p);
+      const links = await fetchLinksForPage(p, 0, apiUrl);
       links.forEach(t => unique.add(t));
     }
     const all = Array.from(unique);
     for (let i = 0; i < all.length; i += CONFIG.REQUEST.MAX_BATCH_SIZE) {
       const batch = all.slice(i, i + CONFIG.REQUEST.MAX_BATCH_SIZE);
       // Changed fetchLangLinksForBatch2 call (default: redirects=false, lllang=undefined)
-      const langData = await fetchLangLinksForBatch2(batch);
+      const langData = await fetchLangLinksForBatch2(batch, false, undefined, apiUrl);
       for (const title in langData) {
         const langs = langData[title];
         if (langs.ko) {
@@ -239,25 +285,27 @@ async function fetchKoLinks(pageTitle) {
   }
 }
 
-async function fetchKoTemplateLinks(pageTitle) {
+async function fetchKoTemplateLinks(pageTitle, apiUrl = CONFIG.API.WIKI_URL) {
   try {
     let titles = [];
     const pagesToFetch = [pageTitle];
     const unique = new Set();
     for (const p of pagesToFetch) {
-      const links = await fetchTemplateLinksForPage(p);
+      const links = await fetchTemplateLinksForPage(p, 10, apiUrl);
       links.forEach(t => unique.add(t));
     }
     const all = Array.from(unique);
     for (let i = 0; i < all.length; i += CONFIG.REQUEST.MAX_BATCH_SIZE) {
       const batch = all.slice(i, i + CONFIG.REQUEST.MAX_BATCH_SIZE);
       // Changed fetchLangLinksForBatch2 call (redirects=true, lllang="ko")
-      const langData = await fetchLangLinksForBatch2(batch, true, "ko");
+      const langData = await fetchLangLinksForBatch2(batch, true, "ko", apiUrl);
       for (const title in langData) {
         const langs = langData[title];
         if (langs.ko) {
           const langKo = langs.ko.replace(/^틀:/, '');
-          const newTitle = title.replace(/^Template:/i, '');
+          // Drop the namespace prefix, whatever the source wiki calls it (Template:, Vorlage:, Modèle:…):
+          // every title here is in the template namespace (tlnamespace=10)
+          const newTitle = title.replace(/^[^:]+:/, '');
           titles.push(newTitle + '\t' + langKo);
         }
       }
@@ -277,5 +325,8 @@ module.exports = {
   fetchSuggestedPages,
   fetchKoLinks,
   fetchKoTemplateLinks,
-  getCachedSuggestedPages
-}; 
+  getCachedSuggestedPages,
+  fetchNamespaceNames,
+  isWikipediaHost,
+  apiUrlForHost
+};
