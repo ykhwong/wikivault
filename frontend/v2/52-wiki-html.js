@@ -4,7 +4,7 @@
 //                      pages also get their member lists (52-category-list.js), file
 //                      pages the file and Commons' description (52-file-media.js)
 //   WV.PreviewView     the explorer's preview tab (wv://preview), reused for every
-//                      selection, shown in italics, never kept in the URL hash
+//                      selection, never kept in the URL hash
 // Parsed HTML comes from the wiki itself (already sanitized by MediaWiki). Links in it
 // are relative to that wiki; they are made absolute, and wiki links open as tabs.
 
@@ -328,7 +328,6 @@ WV.PreviewView = class {
 	constructor(ctx) {
 		this.ctx = ctx;
 		this.title = '미리 보기';
-		this.italic = true;     // shown in italics, like VS Code's preview editor
 		this.persist = false;   // not saved in the URL hash
 		this.current = null;
 		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)

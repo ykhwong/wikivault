@@ -206,7 +206,7 @@ WV.categoryList = {
 
 	pageItem(ctx, m) {
 		const a = this.link(ctx, m.title, m.title);
-		return WV.h('li', m.detail.redirect ? { class: 'wv2-category-redirect' } : null, a);
+		return WV.h('li', null, a);
 	},
 
 	/** A subcategory with CategoryTree's counts; ▸ unfolds its own subcategories */

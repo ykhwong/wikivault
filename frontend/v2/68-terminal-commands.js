@@ -80,7 +80,7 @@ WV.termCommands = {
 			const entry = typeof e === 'string' ? { name: e, kind: e.endsWith('/') ? 'folder' : 'file' } : e;
 			const label = entry.kind === 'folder' && !entry.name.endsWith('/') ? entry.name + '/' : entry.name;
 			return WV.h('span', {
-				class: 'wv2-term-entry wv2-term-' + entry.kind + (entry.redirect ? ' wv2-term-redirect' : ''),
+				class: 'wv2-term-entry wv2-term-' + entry.kind,
 				title: entry.redirect ? '넘겨주기 문서' : entry.title || null
 			}, label);
 		}));
@@ -246,13 +246,13 @@ WV.termCommands = {
 		if (!WV.termfs.isPage(loc)) {
 			if (loc.space === term.loc.space && loc.path === term.loc.path) {
 				WV.explorer.reveal(loc.space, loc.path);
-				term.print('탐색기에서 ' + WV.termfs.show(loc) + ' 을(를) 열었습니다.', 'wv2-term-dim');
+				term.print('탐색기에서 ' + WV.termfs.show(loc) + ' 항목을 열었습니다.', 'wv2-term-dim');
 				return;
 			}
 			await this.access(term, loc.space);
 			if (await WV.termfs.stat(loc) === 'folder') {
 				WV.explorer.reveal(loc.space, loc.path);
-				term.print('탐색기에서 ' + WV.termfs.show(loc) + ' 을(를) 열었습니다.', 'wv2-term-dim');
+				term.print('탐색기에서 ' + WV.termfs.show(loc) + ' 항목을 열었습니다.', 'wv2-term-dim');
 				return;
 			}
 		}
@@ -262,7 +262,7 @@ WV.termCommands = {
 		const { tab, redirect } = mode === 'read' ? await WV.redirects.open(uri) : { tab: WV.tabs.open(uri), redirect: null };
 		if (tab && tab.view.requestMode) tab.view.requestMode(mode);
 		const shown = redirect ? WV.uri.label(WV.uri.wiki(redirect.wiki, redirect.to)) : WV.uri.label(uri);
-		term.print(shown + ' 을(를) ' + (mode === 'read' ? '읽기' : '편집') + ' 모드로 열었습니다.' +
+		term.print(shown + ' 항목을 ' + (mode === 'read' ? '읽기' : '편집') + ' 모드로 열었습니다.' +
 			(redirect ? ' (' + redirect.from + '에서 넘어옴)' : ''), 'wv2-term-dim');
 	},
 

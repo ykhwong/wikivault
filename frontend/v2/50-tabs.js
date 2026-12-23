@@ -22,7 +22,7 @@ WV.tabs = {
 	 * type.test(parsedUri) -> bool
 	 * type.create(uri, parsedUri, ctx) -> view
 	 *   view: { title: string, tooltip?: string, breadcrumb?: string, render(panelEl, toolbarEl?),
-	 *           italic?: bool (preview tabs), persist?: false (left out of the URL hash),
+	 *           persist?: false (left out of the URL hash),
 	 *           badge?: string (e.g. protection level, shown with a lock),
 	 *           save?(), canBatchSave?(), saveWith?(choice), needsSummary?: false (private files),
 	 *           outline?: WV.Outline (section headings for the sidebar and breadcrumb, 63-outline.js),
@@ -212,7 +212,6 @@ WV.tabs = {
 		tab.badgeEl.textContent = tab.view.badge ? '🔒 ' + tab.view.badge : '';
 		tab.tabEl.title = tab.view.tooltip || tab.uri;
 		tab.tabEl.classList.toggle('wv2-dirty', tab.dirty);
-		tab.tabEl.classList.toggle('wv2-tab-italic', !!tab.view.italic);
 		if (tab.id === this.activeId) this.refreshBreadcrumb();
 	},
 

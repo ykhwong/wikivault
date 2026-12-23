@@ -316,7 +316,7 @@ WV.explorer = {
 		}
 		this.setItems(items);
 		if (!found) {
-			this.showNote(filter ? '"' + this.state.filter + '"이(가) 들어간 이름이 없습니다.' : '빈 폴더입니다. "새 문서"로 문서를 만들 수 있습니다.');
+			this.showNote(filter ? '"' + this.state.filter + '" 항목이 들어간 이름이 없습니다.' : '빈 폴더입니다. "새 문서"로 문서를 만들 수 있습니다.');
 		}
 	},
 
@@ -630,7 +630,7 @@ WV.explorer = {
 		const found = items.length;
 		if (create) this.addCreateItem(items, { title: create.title, label: label(create.title), canCreate: create.canCreate });
 		this.setItems(items);
-		if (!found) this.showNote(s.prefix ? '"' + s.prefix + '"(으)로 시작하는 문서가 없습니다.' : '문서가 없습니다.');
+		if (!found) this.showNote(s.prefix ? '"' + s.prefix + '" 항목으로 시작하는 문서가 없습니다.' : '문서가 없습니다.');
 		else this.annotate(token, s.wiki, items);
 		this.updatePager(false);
 	},
@@ -971,7 +971,7 @@ WV.explorer = {
 			else this.openNewFile(item.name);
 			return;
 		}
-		if (item.kind === 'other') WV.notify('"' + item.label + '"은(는) 위키 문서(.wiki)가 아니어서 열 수 없습니다.');
+		if (item.kind === 'other') WV.notify('"' + item.label + '" 항목은 위키 문서(.wiki)가 아니어서 열 수 없습니다.');
 		else this.openRead(item.uri || WV.uri.wiki(this.state.wiki, item.title));
 	},
 

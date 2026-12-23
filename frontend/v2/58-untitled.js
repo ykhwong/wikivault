@@ -412,7 +412,7 @@ WV.saveTo = async (uri, text, options) => {
 	const doc = await space.read(uri);
 	if (p.scheme === 'wiki' && doc.actions && !doc.actions.edit) throw new Error('이 문서를 편집할 권한이 없습니다.');
 	if (doc.exists) {
-		const ok = await WV.dialog.confirm(label + ' 은(는) 이미 있습니다. 저장하면 지금 내용을 덮어씁니다.', {
+		const ok = await WV.dialog.confirm(label + ' 항목은 이미 있습니다. 저장하면 지금 내용을 덮어씁니다.', {
 			title: '덮어쓰기', okLabel: '덮어쓰기', destructive: true
 		});
 		if (!ok) return false;

@@ -828,7 +828,7 @@ WV.WikiPageView = class {
  * Folded: the ordinary categories on one line. The ▼ button on the right appears
  * when that line is not enough or when there are hidden categories (__HIDDENCAT__),
  * and unfolds everything: the ordinary ones, then on a new line the hidden ones
- * (dashed, muted, italic), which are not shown while folded.
+ * (dashed, muted), which are not shown while folded.
  * A click opens the category page as a tab (Ctrl/Shift+click: on the wiki).
  */
 WV.CategoryBar = class {

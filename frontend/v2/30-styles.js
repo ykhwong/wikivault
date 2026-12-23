@@ -427,7 +427,6 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-tabbar-dragging, .wv2-tabbar-dragging .wv2-tab { cursor: grabbing; }
 .wv2-tab.wv2-dragging { opacity: 0.75; }
 .wv2-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wv2-tab.wv2-tab-italic .wv2-tab-label { font-style: italic; }
 .wv2-tab-badge { flex: none; font-size: 11px; color: var(--wv2-fg-muted); white-space: nowrap; }
 .wv2-tab-badge[hidden] { display: none; }
 .wv2-tab-close {
@@ -697,7 +696,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-explorer-item:hover { background: var(--wv2-hover-bg); }
 .wv2-explorer-item > .wv2-icon:first-child { opacity: 0.65; }
 .wv2-explorer-item.wv2-selected { background: var(--wv2-current-bg); color: var(--wv2-current-fg); font-weight: 600; box-shadow: inset 3px 0 0 var(--wv2-accent); }
-.wv2-explorer-item.wv2-redirect:not(.wv2-selected) { color: var(--wv2-fg-muted); font-style: italic; }
+.wv2-explorer-item.wv2-redirect:not(.wv2-selected) { color: var(--wv2-fg-muted); }
 .wv2-explorer-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wv2-explorer-tag { flex: none; }
 /* Found through a redirect (first, above the separator): title, then "X에서 넘어옴" */
@@ -826,7 +825,6 @@ ${WV.wikiNightCss('os')}
 .wv2-shortdesc[hidden] { display: none; }
 .wv2-shortdesc-line { display: flex; align-items: center; gap: 4px; min-height: 24px; }
 .wv2-shortdesc-text { min-width: 0; overflow-wrap: anywhere; }
-.wv2-shortdesc-none { font-style: italic; }
 .wv2-shortdesc-source { flex: none; margin-left: 4px; padding: 0 5px; border: 1px solid var(--wv2-border); font-size: 11px; }
 .wv2-shortdesc .wv2-button, .wv2-shortdesc .wv2-icon-button, .wv2-shortdesc-input { box-sizing: border-box; flex: none; }
 .wv2-shortdesc-edit { display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--wv2-fg-muted); }
@@ -866,7 +864,6 @@ ${WV.wikiNightCss('os')}
 .wv2-category-group h3 { margin: 0.4em 0 0; padding: 0; font-size: 1em; font-weight: bold; border: 0; }
 .wv2-category-group ul { margin: 0.2em 0 0.6em 1.6em; padding: 0; list-style: square; }
 .wv2-category-group li { margin: 0 0 0.1em; break-inside: avoid; }
-.wv2-category-redirect a { font-style: italic; }
 .wv2-category-group li.wv2-cattree-item { list-style: none; margin-left: -1.2em; }
 .wv2-cattree-children ul { margin: 0 0 0 1.4em; padding: 0; }
 .wv2-cattree-children .wv2-category-status { margin-left: 1.4em; }
@@ -932,7 +929,6 @@ ${WV.wikiNightCss('os')}
 	border-style: dashed;
 	border-color: var(--wv2-fg-muted);
 	color: var(--wv2-fg-muted);
-	font-style: italic;
 }
 .wv2-catbar-toggle { flex: none; width: 20px; height: 20px; font-size: 10px; }
 .wv2-catbar-toggle[hidden] { display: none; }
@@ -1000,7 +996,7 @@ ${WV.wikiNightCss('os')}
 .wv2-sp-plus { color: #14866d; }
 .wv2-sp-minus { color: #d73333; }
 .wv2-sp-size { font-variant-numeric: tabular-nums; }
-.wv2-sp-comment { color: var(--wv2-fg-muted); font-style: italic; }
+.wv2-sp-comment { color: var(--wv2-fg-muted); }
 .wv2-sp-log { padding: 0 5px; border-radius: var(--wv2-radius); background: var(--wv2-hover-bg); font-size: 12px; }
 .wv2-sp-body { margin: 0 0 2px 44px; font-size: 12px; }
 .wv2-sp-unread { font-weight: 600; }
@@ -1098,7 +1094,6 @@ ${WV.wikiNightCss('os')}
 .wv2-term-entry { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv2-term-folder { color: var(--wv2-link); font-weight: 600; }
 .wv2-term-other { color: var(--wv2-fg-muted); }
-.wv2-term-redirect { font-style: italic; }
 .wv2-term-pre { margin: 2px 0; padding: 0; border: 0; background: none; white-space: pre-wrap; word-break: break-word; font: inherit; }
 .wv2-term-help { display: flex; gap: 12px; }
 .wv2-term-help-usage { flex: none; width: 260px; color: var(--wv2-link); }

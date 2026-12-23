@@ -594,7 +594,7 @@ WV.specialLists.defs.Whatlinkshere = {
 		kind: 'links',
 		namespace: parts.query.get('namespace') || ''
 	}),
-	heading: (L) => (L.state.target ? '"' + L.state.target + '"을(를) 가리키는 문서' : '여기를 가리키는 문서'),
+	heading: (L) => (L.state.target ? '"' + L.state.target + '" 항목을 가리키는 문서' : '여기를 가리키는 문서'),
 	controls: (L) => {
 		const target = L.input('대상 문서', L.state.target, () => go());
 		target.size = 30;

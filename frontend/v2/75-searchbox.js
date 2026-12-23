@@ -213,7 +213,7 @@ WV.searchbox = {
 		}
 		if (item.kind === 'search') {
 			return [WV.h('span', { class: 'wv2-search-thumb wv2-search-thumb-icon' }, WV.icon('search')),
-				WV.h('span', { class: 'wv2-search-text' }, WV.h('span', { class: 'wv2-search-title' }, '"' + item.title + '"이(가) 포함된 문서 검색'))];
+				WV.h('span', { class: 'wv2-search-text' }, WV.h('span', { class: 'wv2-search-title' }, '"' + item.title + '" 항목이 포함된 문서 검색'))];
 		}
 		const thumb = item.thumb
 			? WV.h('img', { class: 'wv2-search-thumb', src: item.thumb, alt: '', loading: 'lazy' })

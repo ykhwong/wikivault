@@ -7,7 +7,7 @@
 //                Wikidata's while it has none; always saved into the page. When there was
 //                none anywhere, the new one is also added to Wikidata.
 // A Korean one can also be filled in from another language's (69-short-desc-langs.js).
-// Nothing is shown for pages without one, except articles and drafts ("없습니다" + ✎).
+// Nothing is shown for pages without one, except articles and drafts ("문서 설명 없음" + ✎).
 // WV.WikiPageView (55-wiki-page.js) owns one and gives its element to WV.wikiHtml.
 // Wikitext handling: 29-short-desc-text.js.
 
@@ -112,10 +112,13 @@ WV.ShortDesc = class {
 			'aria-disabled': problem ? 'true' : null, // still clickable: it says why
 			onclick: () => this.open()
 		}, WV.icon('edit'));
-		const text = missing ? '짧은 설명이 없습니다' : blank ? '일부러 비워 둔 짧은 설명입니다' : f.description;
+		const guide = '위키백과:짧은 설명';
+		const text = missing
+			? [WV.tabLink(WV.uri.wiki(WV.CONST.HOME_WIKI, guide), WV.wikiUrl(WV.CONST.HOME_WIKI, guide), { title: guide }, '문서 설명'), ' 없음']
+			: blank ? '일부러 비워 둔 짧은 설명입니다' : f.description;
 		this.el.replaceChildren(WV.h('div', { class: 'wv2-shortdesc-line' },
 			WV.h('span', {
-				class: 'wv2-shortdesc-text' + (f.description ? '' : ' wv2-shortdesc-none'),
+				class: 'wv2-shortdesc-text',
 				lang: f.description ? f.lang : null
 			}, text),
 			this.local && f.source === 'central' ? WV.h('span', { class: 'wv2-shortdesc-source', title: '문서에는 짧은 설명이 없어 위키데이터의 설명을 보여 줍니다' }, '위키데이터') : null,

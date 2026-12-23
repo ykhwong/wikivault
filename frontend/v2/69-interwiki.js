@@ -296,7 +296,7 @@ WV.interwiki = {
 		WV.notify(result.already
 			? '이미 ' + label + '의 "' + result.title + '" 문서와 연결되어 있습니다. 위키백과에 반영되기까지 잠시 걸릴 수 있습니다.'
 			: label + '의 "' + result.title + '" 문서와 연결했습니다.' +
-				(result.redirectFrom ? ' ("' + result.redirectFrom + '"은(는) 넘겨주기여서 그 대상과 연결했습니다.)' : ''),
+				(result.redirectFrom ? ' ("' + result.redirectFrom + '" 항목은 넘겨주기여서 그 대상과 연결했습니다.)' : ''),
 		{ type: 'success' });
 		if (!result.already) this.remember(s.wiki, s.pageTitle, result);
 		if (s.view.doc) s.view.showLangs(s.view.doc);
@@ -314,7 +314,7 @@ WV.interwiki = {
 		}));
 		const q = res.query || {};
 		const page = q.pages && q.pages[0];
-		if (!page || page.invalid) return { problem: '"' + title + '"은(는) ' + label + '에서 올바른 제목이 아닙니다.' };
+		if (!page || page.invalid) return { problem: '"' + title + '" 항목은 ' + label + '에서 올바른 제목이 아닙니다.' };
 		if (page.missing) return { problem: label + '에 "' + title + '" 문서가 없습니다.' };
 		const linked = page.langlinks && page.langlinks[0] ? page.langlinks[0].title : null;
 		if (linked && linked !== pageTitle) {

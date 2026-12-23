@@ -251,7 +251,7 @@ WV.publish = {
 		} catch (e) {
 			return '올바르지 않은 제목입니다: ' + choice.title;
 		}
-		if (t.getNamespaceId() !== 0) return '"' + choice.title + '"은(는) 일반 문서 제목이 아닙니다. 이름공간 접두어 없이 적어 주세요.';
+		if (t.getNamespaceId() !== 0) return '"' + choice.title + '" 항목은 일반 문서 제목이 아닙니다. 이름공간 접두어 없이 적어 주세요.';
 		choice.title = t.getPrefixedText();
 		const target = await WV.spaces.wiki(view.wiki).moveInfo(view.uri, choice.title);
 		if (target.target.exists) return '"' + choice.title + '" 문서가 이미 있습니다. 다른 제목을 적어 주세요.';
@@ -278,7 +278,7 @@ WV.publish = {
 		}
 		const newTitle = result.to || choice.title;
 		const newUri = WV.uri.wiki(view.wiki, newTitle);
-		WV.notify('"' + newTitle + '"(으)로 게시했습니다.', { type: 'success' });
+		WV.notify('"' + newTitle + '" 항목으로 게시했습니다.', { type: 'success' });
 		if (result['talkmove-errors']) WV.notify('토론 문서는 옮기지 못했습니다.', { type: 'error' });
 		WV.termCommands.retarget(view.uri, newUri);
 		if (choice.source) {
@@ -310,7 +310,7 @@ WV.publish = {
 		}
 		const ko = page.langlinks && page.langlinks[0] ? page.langlinks[0].title : null;
 		if (ko && ko !== koTitle) {
-			WV.notify('원문 "' + page.title + '"은(는) 이미 한국어 문서 "' + ko + '"와 연결되어 있어 인터위키를 바꾸지 않았습니다.', { type: 'warn' });
+			WV.notify('원문 "' + page.title + '" 항목은 이미 한국어 문서 "' + ko + '"와 연결되어 있어 인터위키를 바꾸지 않았습니다.', { type: 'warn' });
 			return;
 		}
 		if (ko === koTitle) return;
