@@ -563,6 +563,10 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-status-item:hover { background: var(--wv2-hover-bg); }
 .wv2-status-item[hidden] { display: none; }
 .wv2-status-item .wv2-icon { width: 14px; height: 14px; }
+/* Article counts (70-statusbar.js); a narrow window has the second number in the tooltip only */
+.wv2-article-count { cursor: default; white-space: nowrap; }
+.wv2-article-refresh[aria-busy="true"] .wv2-icon { animation: wv2-spin 0.8s linear infinite; }
+@media (max-width: 760px) { .wv2-article-nonredirects { display: none; } }
 /* 파일 → 기본 설정 (72-preferences.js) */
 .wv2-prefs { text-align: left; font-size: 13px; }
 .wv2-pref-section + .wv2-pref-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--wv2-border); }
@@ -784,6 +788,7 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 .wv2-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes wv2-appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wv2-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes wv2-spin { to { transform: rotate(360deg); } }
 @keyframes wv2-slide { from { left: -30%; } to { left: 100%; } }
 .wv2-skeleton { padding: 4px 0; max-width: 960px; animation: wv2-appear 0.2s ease-out 0.3s both; }
 .wv2-skeleton-line { height: 12px; margin: 0 0 10px; border-radius: 2px; background: color-mix(in srgb, var(--wv2-fg) 12%, transparent); animation: wv2-pulse 1.8s ease-in-out infinite; }
@@ -796,6 +801,7 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 	.wv2-skeleton-line { animation: none; }
 	.wv2-loadbar-run { animation: none; left: 0; width: 100%; opacity: 0.5; }
 	.wv2-fade-in { animation: none; }
+	.wv2-article-refresh[aria-busy="true"] .wv2-icon { animation: none; opacity: 0.4; }
 }
 
 /* Read-only wiki pages and the preview tab */

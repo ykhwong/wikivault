@@ -1,4 +1,11 @@
-// Status bar (design §12): unread notification counts of the kowiki account.
+// Status bar (design §12).
+//
+// Left: article counts of kowiki, "전체 일반 문서 N개 (넘겨주기 제외 N개)", from the
+// server (database replica, kept there for a minute). Read once at the start, then only
+// with the refresh icon. Pages without links are counted too (unlike 특수:통계); the
+// tooltip says so and gives the time of the count.
+//
+// Right: unread notification counts of the kowiki account.
 // Echo has two sections: 'alert' (bell) is shown as 중요 알림, 'message' (tray) as 알림.
 // Refreshed every few minutes and when the window gets focus again.
 // A click opens that section's box, like Wikipedia's (71-notifications.js); its
@@ -14,6 +21,9 @@ WV.statusbar = {
 	element: null,
 	timer: null,
 	lastRefresh: 0,
+	articlesLoading: false,
+	ARTICLES_TIMEOUT_MS: 45 * 1000,
+	ARTICLES_MIN_SPIN_MS: 600, // a quick (cached) answer still shows that the click worked
 
 	create() {
 		const item = (section, icon, label) => {
@@ -37,8 +47,19 @@ WV.statusbar = {
 			title: '줄로 이동',
 			onclick: () => this.goToLine()
 		});
+		this.articlesTotal = WV.h('span', null, '전체 일반 문서 –');
+		this.articlesNonRedirects = WV.h('span', { class: 'wv2-article-nonredirects' });
+		this.articles = WV.h('span', { class: 'wv2-status-item wv2-article-count' }, this.articlesTotal, this.articlesNonRedirects);
+		this.articlesRefresh = WV.h('button', {
+			type: 'button',
+			class: 'wv2-status-item wv2-article-refresh',
+			title: '문서 수 갱신',
+			'aria-label': '문서 수 갱신',
+			onclick: () => this.refreshArticles(true)
+		}, WV.icon('refresh'));
 		this.element = WV.h('footer', { class: 'wv2-statusbar' },
-			WV.h('span', { class: 'wv2-status-item', style: { cursor: 'default' } }, 'WikiVault ' + WV.CONST.VERSION),
+			this.articles,
+			this.articlesRefresh,
 			WV.h('span', { class: 'wv2-statusbar-spacer' }),
 			this.cursorButton,
 			this.alert.button,
@@ -49,6 +70,7 @@ WV.statusbar = {
 
 	start() {
 		this.startCursor();
+		this.refreshArticles();
 		if (mw.user.isAnon()) return;
 		this.refresh();
 		this.timer = setInterval(() => this.refresh(), WV.CONST.NOTIFICATION_REFRESH_MS);
@@ -56,6 +78,48 @@ WV.statusbar = {
 			if (Date.now() - this.lastRefresh > 30 * 1000) this.refresh();
 		});
 	},
+
+	// --- Article counts ---
+
+	/** @param {boolean} [clicked] the user asked for it: say so when it fails */
+	async refreshArticles(clicked) {
+		if (this.articlesLoading) return;
+		this.articlesLoading = true;
+		this.articlesRefresh.setAttribute('aria-busy', 'true');
+		const spin = new Promise((resolve) => setTimeout(resolve, this.ARTICLES_MIN_SPIN_MS));
+		try {
+			const res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.ARTICLE_COUNT, {
+				signal: AbortSignal.timeout(this.ARTICLES_TIMEOUT_MS)
+			});
+			if (!res.ok) throw new Error('HTTP ' + res.status);
+			this.showArticles(await res.json());
+		} catch (e) {
+			console.warn('WikiVault v2: failed to load article counts', e);
+			// Counts shown before stay, with the time they were counted
+			if (!this.articles.title) this.articles.title = '문서 수를 불러오지 못했습니다. 오른쪽 아이콘을 누르면 다시 조회합니다.';
+			if (clicked) WV.notify('문서 수를 갱신하지 못했습니다. 잠시 후 다시 시도해 주세요.', { type: 'error', tag: 'wv2-article-count' });
+		}
+		await spin;
+		this.articlesRefresh.removeAttribute('aria-busy');
+		this.articlesLoading = false;
+	},
+
+	showArticles({ total, nonRedirects, countedAt }) {
+		if (![total, nonRedirects, countedAt].every(Number.isFinite)) throw new Error('Unexpected answer');
+		const count = (n) => n.toLocaleString('ko-KR') + '개';
+		const time = new Date(countedAt).toLocaleString('ko-KR', {
+			month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+		});
+		this.articlesTotal.textContent = '전체 일반 문서 ' + count(total);
+		this.articlesNonRedirects.textContent = '(넘겨주기 제외 ' + count(nonRedirects) + ')';
+		this.articles.title = [
+			'한국어 위키백과의 일반 문서 이름공간에 있는 모든 문서 수입니다. 넘겨주기를 제외하면 ' + count(nonRedirects) + '입니다.',
+			'두 수치 모두 막다른 문서를 포함하므로 특수:통계의 문서 수와 다를 수 있습니다.',
+			time + ' 조회'
+		].join('\n');
+	},
+
+	// --- Notifications ---
 
 	async refresh() {
 		this.lastRefresh = Date.now();

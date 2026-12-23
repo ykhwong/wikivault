@@ -89,6 +89,15 @@ CLOUD_STORE=mariadb
 ```
 Tests (no `npm install` needed): `node --test tests/cloudStore.test.js`
 
+#### Article counts (v2 status bar)
+
+`GET /api/v2/article-count` returns `{ status, total, nonRedirects, countedAt }`: all pages of Korean Wikipedia's main namespace, and those that are not redirects (pages without links are included in both). They are counted in the Wiki Replicas (`kowiki_p`), with the user and password of `replica.my.cnf` (`DB_REPLICA_CNF_PATH`), whatever `DB_USE_REPLICA_CNF` says, and kept for one minute. The replicas are reachable from Wikimedia Cloud (Toolforge) only; elsewhere the endpoint answers 503 unless an SSH tunnel is set:
+```
+# WIKI_REPLICA_HOST=127.0.0.1
+# WIKI_REPLICA_PORT=4711
+```
+Tests (no `npm install` needed): `node --test tests/articleCount.test.js`
+
 #### Database (translate request history)
 
 Each `/api/translate` request is stored as one row in the `translate_events` table. The server creates the table at startup if it does not exist (`utf8mb4`, timestamps in UTC).

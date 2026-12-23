@@ -1,6 +1,7 @@
 const express = require('express');
 const { getV2Script } = require('../services/v2ScriptService');
 const { getUpdateTimes } = require('../services/updateTimeService');
+const { getArticleCounts } = require('../services/articleCountService');
 const { serverLogger } = require('../config/logger');
 
 // Mounted at /api/v2.
@@ -31,6 +32,18 @@ router.get('/info', async (req, res) => {
   } catch (err) {
     serverLogger.error('v2 update times could not be read', { message: err.message });
     res.status(500).json({ error: 'Update times are unavailable.', code: 'info_unavailable' });
+  }
+});
+
+// Article counts of Korean Wikipedia (status bar). Public: they are public numbers, and
+// the one-minute cache keeps repeated requests away from the replica.
+router.get('/article-count', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json(Object.assign({ status: 'ok' }, await getArticleCounts()));
+  } catch (err) {
+    serverLogger.error('article counts could not be read', { message: err.message, code: err.code });
+    res.status(503).json({ error: 'Article counts are unavailable.', code: 'article_count_unavailable' });
   }
 });
 

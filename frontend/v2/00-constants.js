@@ -48,7 +48,7 @@
  * 69-delete.js      Delete dialog of wiki page tabs: delete now, or request a speedy deletion
  * 69-protect.js     Protect dialog of wiki page tabs (and the terminal's pp)
  * 69-short-desc-langs.js  짧은 설명 from another language's on Wikidata, machine-translated into Korean
- * 70-statusbar.js   Status bar (cursor Ln/Col, notification counts)
+ * 70-statusbar.js   Status bar (article counts of kowiki, cursor Ln/Col, notification counts)
  * 71-notifications.js Notification boxes of the status bar (Echo alerts / notices)
  * 72-preferences.js 파일 → 기본 설정 (AI / 일반 설정, shared with v1)
  * 73-publish.js     일반 문서로 게시 (move a reviewed translation to an article, interwiki)
@@ -68,6 +68,7 @@ WV.CONST = {
 		SUGGESTED_PAGES: '/api/get-suggested-pages',
 		CLOUD: '/api/v2/cloud/',
 		INFO: '/api/v2/info',
+		ARTICLE_COUNT: '/api/v2/article-count',
 		TRANSLATE: '/api/translate',
 		// v1's legacy machine translation (Google): 제목 번역하기 and 고속 번역 (59-translate.js)
 		FAST_TRANSLATE: '/api/fast-translate',

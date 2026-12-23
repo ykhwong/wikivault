@@ -799,6 +799,15 @@ const CONFIG = {
     SPOOL_MAX_LINES: 100000,
     RETRY_INTERVAL_MS: 60 * 1000
   },
+  WIKI_REPLICA: {
+    // Korean Wikipedia's database copy (Wiki Replicas), read with the user and password of
+    // DB.REPLICA_CNF_PATH. Reachable from Wikimedia Cloud only; elsewhere point HOST and
+    // PORT to an SSH tunnel.
+    HOST: process.env.WIKI_REPLICA_HOST || 'kowiki.web.db.svc.wikimedia.cloud',
+    PORT: parseInt(process.env.WIKI_REPLICA_PORT, 10) || 3306,
+    NAME: 'kowiki_p',
+    QUERY_TIMEOUT_S: 30
+  },
   CLOUD: {
     // Where the v2 cloud space keeps files: 'mariadb' (ToolsDB, the default when DB_NAME
     // is set), 'memory' (local testing only: lost on restart) or 'off'
