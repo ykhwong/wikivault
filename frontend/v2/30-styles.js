@@ -1,6 +1,35 @@
 // CSS. Colors are CSS variables on #wv2-root: light by default, dark when the wiki
 // is in night mode (Vector: html.skin-theme-clientpref-night, or -os + a dark OS).
 
+/**
+ * Wikipedia's dark-mode rules (ext.wikimediamessages.styles) that need the page
+ * view's <body> classes: ns-0 (links in light-background tables of articles turn
+ * dark) and page-Main_Page / ns-100 (every color reset). v2 runs on the blank page,
+ * so the same rules go on the wrapper's data-ns / data-page (52-wiki-html.js).
+ * theme: 'night', or 'os' (put inside a prefers-color-scheme: dark query).
+ */
+WV.wikiNightCss = (theme) => {
+	const html = 'html.skin-theme-clientpref-' + theme;
+	const table = html + ' .wv2-wiki-html[data-ns="0"]:not([data-page="Main_Page"]) .mw-parser-output table:not(.infobox):not(.navbox-inner):not(.navbox)';
+	const bg = '[style*="background"]:not([style*="transparent"]):not([style*="inherit"])';
+	const inBackground = (a) => [
+		table + ' [bgcolor] ' + a,
+		table + bg + ' ' + a,
+		table + ' th' + bg + ' ' + a,
+		table + ' td' + bg + ' ' + a,
+		table + ' tr' + bg + ' td ' + a
+	].join(',\n');
+	return `
+${inBackground('a:not(.mw-selflink)')} { color: var(--color-base-fixed, #202122); text-decoration: underline; }
+${inBackground('a.new')} { text-decoration-style: wavy; }
+${html} .wv2-wiki-html:is([data-ns="0"][data-page="Main_Page"], [data-ns="100"]) .mw-parser-output :not(.notheme):not(a) {
+	background: inherit !important;
+	color: inherit !important;
+	border-color: var(--border-color-subtle, #c8ccd1) !important;
+}
+`;
+};
+
 WV.CSS = `
 #wv2-root {
 	--wv2-bg: #ffffff;
@@ -712,6 +741,11 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 /* The table of contents is in the sidebar's 개요 instead (action=parse also gets disabletoc) */
 .wv2-wiki-html #toc, .wv2-wiki-html .toc, .wv2-wiki-html .mw-toc, .wv2-wiki-html meta[property="mw:PageProp/toc"] { display: none !important; }
 .wv2-wiki-html { max-width: 960px; font-size: 14px; line-height: 1.6; color: var(--color-base, var(--wv2-fg)); }
+/* Dark mode of templates: Wikipedia's rules that need <body> classes, on the wrapper instead */
+${WV.wikiNightCss('night')}
+@media screen and (prefers-color-scheme: dark) {
+${WV.wikiNightCss('os')}
+}
 .wv2-wiki-html .wv2-wiki-title { margin: 0 0 12px; font-family: 'Linux Libertine', Georgia, Times, serif; font-size: 1.8em; font-weight: normal; border-bottom: 1px solid var(--wv2-border); }
 /* Title line of a page: title, copy icon right after it, ☰ at the far right (52-wiki-html.js) */
 .wv2-wiki-titlebar { display: flex; align-items: center; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--wv2-border); }

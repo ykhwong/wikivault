@@ -180,7 +180,7 @@ WV.WikiSpace = class {
 	/**
 	 * Renders unsaved wikitext as it would show on that page (action=parse, pre-save
 	 * transform applied, so ~~~~ and subst: show as they will be saved).
-	 * @returns {Promise<{displayTitle: string, html: string}>}
+	 * @returns {Promise<{title: string, displayTitle: string, html: string, moduleStyles: string[]}>}
 	 */
 	async preview(uri, text) {
 		const title = this.titleOf(uri);
@@ -191,13 +191,14 @@ WV.WikiSpace = class {
 			pst: 1,
 			preview: 1,
 			contentmodel: 'wikitext',
-			prop: 'text|displaytitle',
+			prop: 'text|displaytitle|modulestyles',
 			disableeditsection: 1,
 			disabletoc: 1, // headings are listed in the sidebar's 개요 (63-outline.js)
 			disablelimitreport: 1,
 			formatversion: 2
 		}));
-		return { displayTitle: res.parse.displaytitle || title, html: res.parse.text };
+		const p = res.parse;
+		return { title: p.title || title, displayTitle: p.displaytitle || title, html: p.text, moduleStyles: p.modulestyles || [] };
 	}
 
 	/**
@@ -250,7 +251,7 @@ WV.WikiSpace = class {
 
 	/**
 	 * Rendered HTML of the current revision (action=parse), for read-only views.
-	 * @returns {Promise<{title: string, displayTitle: string, html: string, revid: number}|null>}
+	 * @returns {Promise<{title: string, displayTitle: string, html: string, revid: number, moduleStyles: string[]}|null>}
 	 *   null if the page does not exist
 	 */
 	async parse(uri) {
@@ -259,14 +260,14 @@ WV.WikiSpace = class {
 			const res = await WV.wiki.api(this.wiki).get({
 				action: 'parse',
 				page: title,
-				prop: 'text|displaytitle|revid',
+				prop: 'text|displaytitle|revid|modulestyles',
 				disableeditsection: 1,
 				disabletoc: 1, // headings are listed in the sidebar's 개요 (63-outline.js)
 				disablelimitreport: 1,
 				formatversion: 2
 			});
 			const p = res.parse;
-			return { title: p.title, displayTitle: p.displaytitle || p.title, html: p.text, revid: p.revid };
+			return { title: p.title, displayTitle: p.displaytitle || p.title, html: p.text, revid: p.revid, moduleStyles: p.modulestyles || [] };
 		} catch (code) {
 			if (code === 'missingtitle') return null;
 			throw code;

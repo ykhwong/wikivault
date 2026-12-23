@@ -48,13 +48,55 @@ WV.wikiHtml = {
 	 */
 	show(container, wiki, result, options = {}) {
 		const lang = wiki.replace(/wiki$/, '');
+		this.loadStyles(result.moduleStyles);
 		const heading = WV.h('h1', { class: 'wv2-wiki-title' });
 		heading.innerHTML = result.displayTitle; // displaytitle HTML from the wiki
 		const body = WV.h('div', { class: 'mw-body-content', lang, dir: 'ltr' });
 		body.innerHTML = result.html;
 		this.fixLinks(body, wiki);
 		const top = options.titleActions ? this.titleRow(heading, wiki, result) : heading;
-		container.replaceChildren(WV.h('div', { class: 'wv2-wiki-html' }, top, body));
+		const wrap = WV.h('div', { class: 'wv2-wiki-html' }, top, body);
+		this.markPage(wrap, wiki, result.title);
+		container.replaceChildren(wrap);
+	},
+
+	/**
+	 * Style modules a page view on the wiki has but Special:BlankPage (where v2 runs)
+	 * has not. ext.wikimediamessages.styles holds Wikipedia's dark-mode fixes for
+	 * common templates (infobox, navbox, hatnote, side boxes, inline backgrounds):
+	 * without it they stay light in dark mode. The rest are content styles every page
+	 * view gets (floats, collapsible and sortable tables, references).
+	 */
+	PAGE_STYLES: [
+		'ext.wikimediamessages.styles',
+		'mediawiki.skins.legacy',
+		'jquery.makeCollapsible.styles',
+		'jquery.tablesorter.styles',
+		'ext.cite.styles'
+	],
+
+	/**
+	 * Loads PAGE_STYLES and the parser output's own module styles (action=parse
+	 * modulestyles) that this page has not loaded yet. Only modules registered here
+	 * (on kowiki) can load; another wiki's are the same software, so the same names.
+	 */
+	loadStyles(moduleStyles) {
+		const wanted = this.PAGE_STYLES.concat(moduleStyles || [])
+			.filter((m, i, all) => all.indexOf(m) === i && mw.loader.getState(m) === 'registered');
+		if (wanted.length) mw.loader.load(wanted);
+	},
+
+	/**
+	 * data-ns / data-page on the wrapper stand for the page view's <body> classes
+	 * (ns-0, page-Main_Page): Wikipedia keys some dark-mode rules to them, and here
+	 * <body> is the blank page's. 30-styles.js has those rules for the wrapper.
+	 */
+	markPage(wrap, wiki, title) {
+		if (!title) return;
+		wrap.dataset.page = title.replace(/ /g, '_');
+		WV.wiki.table(wiki).then((table) => {
+			wrap.dataset.ns = String(WV.titlePath.splitTitle(title, table).ns.id);
+		}, () => {});
 	},
 
 	/** The title line: title, copy icon, then (far right) ☰ with searches elsewhere */
