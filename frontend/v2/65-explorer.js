@@ -776,9 +776,10 @@ WV.explorer = {
 	/**
 	 * The translation priority and the ko mark (outside kowiki) and the globe count,
 	 * as elements. With a title, a non-zero count is a button listing the other
-	 * languages (WV.langLinks).
+	 * languages (WV.langLinks). options.link (page tabs, 55-wiki-page.js): a zero
+	 * count is a button that calls it with itself (the 인터위키 연결 popup, 69-interwiki.js).
 	 */
-	langParts(info, wiki, title) {
+	langParts(info, wiki, title, options = {}) {
 		const parts = [];
 		if (!WV.wiki.isHome(wiki)) {
 			parts.push(this.priorityPart(info, wiki));
@@ -795,15 +796,19 @@ WV.explorer = {
 				}, 'ko')
 				: WV.h('span', { class: 'wv2-explorer-ko wv2-missing', title: '한국어 위키백과에 없음', 'aria-label': '한국어 위키백과에 없음' }, 'ko'));
 		}
-		const clickable = !!(title && info.count);
+		const linkable = !info.count && typeof options.link === 'function';
+		const clickable = !!(title && info.count) || linkable;
 		const count = WV.h(clickable ? 'button' : 'span', {
 			type: clickable ? 'button' : null,
 			class: 'wv2-explorer-langs' + (info.count ? '' : ' wv2-zero') + (clickable ? ' wv2-clickable' : ''),
-			title: info.count ? '다른 언어 위키백과 ' + info.count + '개' + (clickable ? ' (클릭해서 목록 보기)' : '') : '다른 언어 위키백과에 없음',
-			'aria-haspopup': clickable ? 'menu' : null,
+			title: info.count
+				? '다른 언어 위키백과 ' + info.count + '개' + (clickable ? ' (클릭해서 목록 보기)' : '')
+				: '다른 언어 위키백과에 없음' + (linkable ? ' (클릭해서 인터위키 연결)' : ''),
+			'aria-haspopup': clickable ? (linkable ? 'dialog' : 'menu') : null,
 			onclick: clickable ? (e) => {
 				e.stopPropagation();
-				WV.langLinks.toggle(count, wiki, title);
+				if (linkable) options.link(count);
+				else WV.langLinks.toggle(count, wiki, title);
 			} : null
 		}, WV.icon('globe'), String(info.count));
 		parts.push(count);
@@ -956,9 +961,6 @@ WV.langLinks = {
 	},
 
 	async open(anchor, wiki, title) {
-		this.close();
-		this.anchor = anchor;
-		anchor.classList.add('wv2-open');
 		this.listEl = WV.h('div', { class: 'wv2-lang-list', role: 'menu' }, WV.h('div', { class: 'wv2-lang-status' }, WV.loading.bar()));
 		this.filterEl = WV.h('input', {
 			type: 'search',
@@ -978,30 +980,7 @@ WV.langLinks = {
 				}
 			}
 		});
-		this.popup = WV.h('div', { class: 'wv2-menu wv2-lang-menu' },
-			WV.h('div', { class: 'wv2-lang-head' }, '다른 언어로 보기'), this.filterEl, this.listEl);
-		(WV.app.root || document.body).appendChild(this.popup);
-		this.place();
-		this.onDown = (e) => {
-			if (this.popup && !this.popup.contains(e.target) && !anchor.contains(e.target)) this.close();
-		};
-		this.onKey = (e) => {
-			if (e.key === 'Escape' && this.popup) {
-				e.preventDefault();
-				this.close();
-				anchor.focus();
-			} else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && this.popup && this.popup.contains(document.activeElement)) {
-				const entries = [...this.listEl.querySelectorAll('.wv2-menu-entry')];
-				const i = entries.indexOf(document.activeElement);
-				if (i === -1) return;
-				e.preventDefault();
-				if (e.key === 'ArrowUp' && i === 0) this.filterEl.focus();
-				else if (entries[i + (e.key === 'ArrowDown' ? 1 : -1)]) entries[i + (e.key === 'ArrowDown' ? 1 : -1)].focus();
-			}
-		};
-		document.addEventListener('mousedown', this.onDown, true);
-		document.addEventListener('keydown', this.onKey, true);
-		const popup = this.popup;
+		const popup = this.mount(anchor, '다른 언어로 보기', [this.filterEl, this.listEl], { filterEl: this.filterEl, listEl: this.listEl });
 		try {
 			this.links = await this.load(wiki, title);
 		} catch (e) {
@@ -1014,6 +993,51 @@ WV.langLinks = {
 		this.render();
 		this.place();
 		(this.filterEl.hidden ? this.listEl.querySelector('.wv2-menu-entry') : this.filterEl)?.focus();
+	},
+
+	/**
+	 * The popup under the 🌐 anchor (also the 인터위키 연결 popup, 69-interwiki.js):
+	 * a head line, then the given nodes. Esc or a click outside closes it; ↑/↓ move
+	 * between the .wv2-menu-entry rows of parts.listEl, ↑ on the first one goes back to
+	 * parts.filterEl. Both can be swapped later with setParts().
+	 * @returns {HTMLElement} the popup (this.popup until it is closed)
+	 */
+	mount(anchor, head, nodes, parts) {
+		this.close();
+		this.anchor = anchor;
+		anchor.classList.add('wv2-open');
+		this.setParts(parts);
+		this.popup = WV.h('div', { class: 'wv2-menu wv2-lang-menu' },
+			WV.h('div', { class: 'wv2-lang-head' }, head), ...nodes);
+		(WV.app.root || document.body).appendChild(this.popup);
+		this.place();
+		this.onDown = (e) => {
+			if (this.popup && !this.popup.contains(e.target) && !anchor.contains(e.target)) this.close();
+		};
+		this.onKey = (e) => {
+			if (e.key === 'Escape' && this.popup) {
+				e.preventDefault();
+				this.close();
+				anchor.focus();
+			} else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && this.popup && this.popup.contains(document.activeElement)) {
+				const { listEl, filterEl } = this.nav;
+				const entries = listEl ? [...listEl.querySelectorAll('.wv2-menu-entry')] : [];
+				const i = entries.indexOf(document.activeElement);
+				if (i === -1) return;
+				e.preventDefault();
+				if (e.key === 'ArrowUp' && i === 0) {
+					if (filterEl) filterEl.focus();
+				} else if (entries[i + (e.key === 'ArrowDown' ? 1 : -1)]) entries[i + (e.key === 'ArrowDown' ? 1 : -1)].focus();
+			}
+		};
+		document.addEventListener('mousedown', this.onDown, true);
+		document.addEventListener('keydown', this.onKey, true);
+		return this.popup;
+	},
+
+	/** Which list ↑/↓ walk through, and the input above it */
+	setParts(parts) {
+		this.nav = { listEl: (parts && parts.listEl) || null, filterEl: (parts && parts.filterEl) || null };
 	},
 
 	/** [{ db, lang, name, title, url }] in the order shown */

@@ -252,13 +252,16 @@ WV.WikiPageView = class {
 		}
 	}
 
-	/** Fills the toolbar's language marks (nothing for a page that does not exist) */
+	/**
+	 * Fills the toolbar's language marks (nothing for a page that does not exist).
+	 * 🌐 0 opens the 인터위키 연결 popup (69-interwiki.js), except on redirects.
+	 */
 	async showLangs(doc) {
 		this.langsEl.replaceChildren();
-		if (!doc.exists) return;
-		const info = await WV.explorer.langInfo(this.wiki, this.pageTitle);
-		if (!info || this.doc !== doc) return;
-		this.langsEl.replaceChildren(...WV.explorer.langParts(info, this.wiki, this.pageTitle));
+		const info = doc.exists ? await WV.explorer.langInfo(this.wiki, this.pageTitle) : null;
+		if (this.doc !== doc) return;
+		const options = WV.interwiki.applies(this) ? { link: (anchor) => WV.interwiki.toggle(anchor, this) } : {};
+		this.langsEl.replaceChildren(...(info ? WV.explorer.langParts(info, this.wiki, this.pageTitle, options) : []));
 	}
 
 	setDoc(doc) {

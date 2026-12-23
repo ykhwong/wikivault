@@ -712,6 +712,17 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 .wv2-lang-code { flex: none; font-size: 11px; color: var(--wv2-fg-muted); font-variant-numeric: tabular-nums; }
 .wv2-menu-entry:hover .wv2-lang-title, .wv2-menu-entry:focus-visible .wv2-lang-title,
 .wv2-menu-entry:hover .wv2-lang-code, .wv2-menu-entry:focus-visible .wv2-lang-code { color: inherit; }
+/* 🌐 0 → 인터위키 연결 (WV.interwiki, 69-interwiki.js): the same popup, in two steps */
+.wv2-interwiki-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wv2-interwiki-chosen { flex: none; margin-bottom: 6px; }
+.wv2-interwiki-chosen .wv2-lang-name { font-weight: 600; }
+.wv2-interwiki-back { flex: none; width: 12px; color: var(--wv2-fg-muted); }
+.wv2-menu-entry:hover .wv2-interwiki-back, .wv2-menu-entry:focus-visible .wv2-interwiki-back { color: inherit; }
+.wv2-interwiki-page .wv2-interwiki-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-interwiki-foot { flex: none; display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; padding: 6px 8px 2px; border-top: 1px solid var(--wv2-border); margin-top: 4px; }
+.wv2-interwiki-message { flex: 1; min-width: 0; align-self: center; font-size: 12px; color: var(--wv2-fg-muted); white-space: pre-line; }
+.wv2-interwiki-message[hidden] { display: none; }
+.wv2-interwiki-error { color: var(--wv2-danger, #c0392b); }
 .wv2-explorer-ko {
 	padding: 0 3px;
 	border: 1px solid currentColor;
