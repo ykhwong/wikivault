@@ -11,14 +11,15 @@ WV.wikiHtml = {
 	/**
 	 * Renders a page into container. Returns the parse result (null if missing).
 	 * Later calls on the same container win over slower earlier ones.
+	 * pending: a parse() of that page already under way (the page tab starts it early)
 	 */
-	async render(container, wiki, title) {
+	async render(container, wiki, title, pending) {
 		const token = (container.wv2RenderToken || 0) + 1;
 		container.wv2RenderToken = token;
 		container.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
 		let result;
 		try {
-			result = await WV.spaces.wiki(wiki).parse(WV.uri.wiki(wiki, title));
+			result = await (pending || WV.spaces.wiki(wiki).parse(WV.uri.wiki(wiki, title)));
 		} catch (e) {
 			if (container.wv2RenderToken !== token) return null;
 			console.warn('WikiVault v2: parse failed', wiki, title, e);

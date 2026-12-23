@@ -185,6 +185,23 @@ WV.WikiPageView = class {
 	}
 
 	async load() {
+		// Read mode needs only the title: start rendering (action=parse, the wiki's parser
+		// cache) together with read() instead of after it, as v1 does. Used only by the
+		// first setMode('read') below; dropped otherwise (missing page, draft, error).
+		// Wait a microtask first: callers ask for a mode (requestMode) right after
+		// WV.tabs.open() activates the tab, and source mode needs no parse.
+		await null;
+		const willRead = !this.requestedMode || this.requestedMode === 'read';
+		this.readPrefetch = willRead ? this.space.parse(this.uri) : null;
+		if (this.readPrefetch) this.readPrefetch.catch(() => {}); // no unhandled rejection when dropped
+		try {
+			await this.loadDoc();
+		} finally {
+			this.readPrefetch = null;
+		}
+	}
+
+	async loadDoc() {
 		let doc;
 		try {
 			doc = await this.space.read(this.uri);
@@ -313,9 +330,11 @@ WV.WikiPageView = class {
 			if (this.readStale) {
 				this.readStale = false;
 				this.readReady = false;
+				const pending = this.readPrefetch; // started in load(), only on the first render
+				this.readPrefetch = null;
 				// A category without a page of its own still lists its members (52-category-list.js)
 				if (this.doc.exists || this.doc.ns === WV.categoryList.CATEGORY_NS) {
-					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title).then((result) => {
+					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title, pending).then((result) => {
 						if (!result) return;
 						this.readReady = true;
 						this.scrollToFragment();
