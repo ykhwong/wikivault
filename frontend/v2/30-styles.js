@@ -27,6 +27,7 @@ WV.CSS = `
 	--wv2-badge-high-bg: #ffe9e5; --wv2-badge-high-fg: #bf3c2c;
 	--wv2-badge-mid-bg: #dff2eb; --wv2-badge-mid-fg: #177860;
 	--wv2-badge-low-bg: #f1f4fd; --wv2-badge-low-fg: #6a60b0;
+	--wv2-translate-bg: #1a7f37; --wv2-translate-fg: #ffffff;
 }
 html.skin-theme-clientpref-night #wv2-root {
 	--wv2-bg: #1f1f1f;
@@ -51,6 +52,7 @@ html.skin-theme-clientpref-night #wv2-root {
 	--wv2-badge-high-bg: #4b2420; --wv2-badge-high-fg: #ff9e90;
 	--wv2-badge-mid-bg: #1d3b31; --wv2-badge-mid-fg: #7fd3b3;
 	--wv2-badge-low-bg: #2a2a45; --wv2-badge-low-fg: #b3abf0;
+	--wv2-translate-bg: #238636; --wv2-translate-fg: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
 	html.skin-theme-clientpref-os #wv2-root {
@@ -76,6 +78,7 @@ html.skin-theme-clientpref-night #wv2-root {
 		--wv2-badge-high-bg: #4b2420; --wv2-badge-high-fg: #ff9e90;
 		--wv2-badge-mid-bg: #1d3b31; --wv2-badge-mid-fg: #7fd3b3;
 		--wv2-badge-low-bg: #2a2a45; --wv2-badge-low-fg: #b3abf0;
+		--wv2-translate-bg: #238636; --wv2-translate-fg: #ffffff;
 	}
 }
 
@@ -461,6 +464,20 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-tab-action.wv2-selected { background: var(--wv2-hover-bg); font-weight: 600; }
 .wv2-tab-action-primary { background: var(--wv2-selection-bg) !important; color: var(--wv2-selection-fg) !important; }
 .wv2-tab-action-primary:not(:disabled):hover { filter: brightness(1.1); }
+/* 번역: the main action of other Wikipedias' pages, in its own color so it stands out */
+.wv2-tab-action.wv2-tab-action-translate {
+	height: 24px;
+	margin: 0 4px;
+	padding: 0 12px 0 9px;
+	gap: 5px;
+	background: var(--wv2-translate-bg);
+	color: var(--wv2-translate-fg);
+	font-size: 13px;
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.wv2-tab-action.wv2-tab-action-translate:not(:disabled):hover { background: var(--wv2-translate-bg); filter: brightness(1.12); }
+.wv2-tab-action.wv2-tab-action-translate:disabled { box-shadow: none; }
 .wv2-tab-modes { display: flex; gap: 1px; padding: 0 4px; border-left: 1px solid var(--wv2-border); border-right: 1px solid var(--wv2-border); }
 .wv2-tab-lock { font-size: 12px; color: var(--wv2-fg-muted); white-space: nowrap; }
 .wv2-tab-lock[hidden] { display: none; }
@@ -696,6 +713,13 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 .wv2-wiki-html #toc, .wv2-wiki-html .toc, .wv2-wiki-html .mw-toc, .wv2-wiki-html meta[property="mw:PageProp/toc"] { display: none !important; }
 .wv2-wiki-html { max-width: 960px; font-size: 14px; line-height: 1.6; color: var(--color-base, var(--wv2-fg)); }
 .wv2-wiki-html .wv2-wiki-title { margin: 0 0 12px; font-family: 'Linux Libertine', Georgia, Times, serif; font-size: 1.8em; font-weight: normal; border-bottom: 1px solid var(--wv2-border); }
+/* Title line of a page: title, copy icon right after it, ☰ at the far right (52-wiki-html.js) */
+.wv2-wiki-titlebar { display: flex; align-items: center; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--wv2-border); }
+.wv2-wiki-titlebar .wv2-wiki-title { flex: 0 1 auto; min-width: 0; margin: 0; border-bottom: 0; overflow-wrap: anywhere; }
+.wv2-wiki-titlebar-space { flex: 1; }
+.wv2-wiki-titlebar .wv2-icon-button { flex: none; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--wv2-fg-muted); }
+.wv2-wiki-titlebar .wv2-icon-button:not(:disabled):hover, .wv2-wiki-titlebar .wv2-icon-button.wv2-open { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+.wv2-wiki-titlebar .wv2-wiki-title-menu { width: 28px; height: 28px; }
 /* Members of a category page (52-category-list.js), laid out like the wiki's CategoryViewer */
 .wv2-category-list { margin-top: 16px; clear: both; }
 .wv2-category-list .wv2-category-status { color: var(--wv2-fg-muted); }
@@ -852,6 +876,10 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 .wv2-save-dialog-pages { max-height: 160px; overflow-y: auto; margin: 0 0 12px; text-align: left; }
 .wv2-save-dialog-warning { color: var(--wv2-danger); }
 .wv2-save-dialog .oo-ui-fieldLayout { text-align: left; }
+/* 번역 dialog: 제목 번역하기 beside the 한국어 제목 label (59-translate.js) */
+#wv2-root .wv2-translate-title-link { margin-left: 6px; font-size: 0.9em; font-weight: normal; color: var(--wv2-link); cursor: pointer; }
+#wv2-root .wv2-translate-title-link:hover { text-decoration: underline; }
+#wv2-root .wv2-translate-title-link.wv2-disabled { color: var(--wv2-fg-muted); opacity: 0.6; cursor: default; text-decoration: none; }
 
 /* Search tab */
 .wv2-search-page { max-width: 860px; padding: 24px 32px 48px; }

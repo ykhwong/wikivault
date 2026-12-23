@@ -35,21 +35,69 @@ WV.wikiHtml = {
 			WV.categoryList.attach(wrap, wiki, title, isCurrent);
 			return null;
 		}
-		this.show(container, wiki, result);
+		this.show(container, wiki, result, { titleActions: true });
 		// 하위 분류 / 문서 / 미디어 of a category page (52-category-list.js): not in action=parse
 		WV.categoryList.attach(container.querySelector('.wv2-wiki-html'), wiki, result.title, isCurrent);
 		return result;
 	},
 
-	/** Puts parsed HTML ({displayTitle, html} from action=parse) into container */
-	show(container, wiki, result) {
+	/**
+	 * Puts parsed HTML ({displayTitle, html} from action=parse) into container.
+	 * options.titleActions: the copy icon right after the title and the ☰ menu at the
+	 * far right of the title line (pages, not source previews), as in v1.
+	 */
+	show(container, wiki, result, options = {}) {
 		const lang = wiki.replace(/wiki$/, '');
 		const heading = WV.h('h1', { class: 'wv2-wiki-title' });
 		heading.innerHTML = result.displayTitle; // displaytitle HTML from the wiki
 		const body = WV.h('div', { class: 'mw-body-content', lang, dir: 'ltr' });
 		body.innerHTML = result.html;
 		this.fixLinks(body, wiki);
-		container.replaceChildren(WV.h('div', { class: 'wv2-wiki-html' }, heading, body));
+		const top = options.titleActions ? this.titleRow(heading, wiki, result) : heading;
+		container.replaceChildren(WV.h('div', { class: 'wv2-wiki-html' }, top, body));
+	},
+
+	/** The title line: title, copy icon, then (far right) ☰ with searches elsewhere */
+	titleRow(heading, wiki, result) {
+		// The title as shown (display title), for copying and searching
+		const text = () => heading.textContent.replace(/\s+/g, ' ').trim();
+		const pageTitle = result.title || text();
+		const copy = WV.h('button', {
+			type: 'button',
+			class: 'wv2-icon-button wv2-wiki-title-copy',
+			title: '제목 복사',
+			'aria-label': '제목 복사',
+			onclick: () => WV.copyText(text())
+		}, WV.icon('copy'));
+		const search = (base) => () => WV.openExternal(base + encodeURIComponent(text()));
+		const menu = WV.h('button', {
+			type: 'button',
+			class: 'wv2-icon-button wv2-wiki-title-menu',
+			title: '다른 곳에서 보기',
+			'aria-label': '다른 곳에서 보기',
+			'aria-haspopup': 'true',
+			onclick: (e) => WV.popupMenu.toggle(e.currentTarget, [
+				{ label: '위키데이터에서 보기', run: () => this.openWikidata(wiki, pageTitle) },
+				'-',
+				{ label: '네이버에서 찾기', run: search('https://search.naver.com/search.naver?query=') },
+				{ label: '다음에서 찾기', run: search('https://search.daum.net/search?q=') },
+				{ label: '구글에서 찾기', run: search('https://www.google.com/search?q=') }
+			], { align: 'right' })
+		}, WV.icon('menu'));
+		return WV.h('div', { class: 'wv2-wiki-titlebar' }, heading, copy, WV.h('span', { class: 'wv2-wiki-titlebar-space' }), menu);
+	},
+
+	/** The page's Wikidata item (pageprops of its own wiki) in a browser tab */
+	async openWikidata(wiki, title) {
+		const opened = await WV.openExternalLater(async () => {
+			const res = await WV.wiki.call(WV.wiki.api(wiki).get({
+				action: 'query', titles: title, prop: 'pageprops', ppprop: 'wikibase_item', redirects: 1, formatversion: 2
+			}));
+			const page = ((res.query && res.query.pages) || [])[0];
+			const id = page && page.pageprops && page.pageprops.wikibase_item;
+			return id ? 'https://www.wikidata.org/wiki/Special:EntityPage/' + encodeURIComponent(id) : null;
+		});
+		if (!opened) WV.notify('위키데이터 항목을 찾을 수 없습니다.', { type: 'error' });
 	},
 
 	// Absolute URLs for another wiki's links; wiki links open as tabs

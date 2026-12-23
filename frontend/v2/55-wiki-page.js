@@ -73,11 +73,11 @@ WV.WikiPageView = class {
 		// Translation (design §7.2, §9): pages of any Wikipedia but the Korean one (59-translate.js)
 		this.translateButton = WV.translate.supports(this.wiki) ? WV.h('button', {
 			type: 'button',
-			class: 'wv2-tab-action',
+			class: 'wv2-tab-action wv2-tab-action-translate',
 			title: '한국어로 번역해 새 탭(제목 없음)에 넣기',
 			disabled: true,
 			onclick: () => WV.translate.start(this)
-		}, '번역') : '';
+		}, WV.icon('translate'), '번역') : '';
 		// 일반 문서로 게시 (73-publish.js): kowiki translations outside the article
 		// namespace that still have {{WikiVault 번역 검토 필요}}
 		this.publishButton = WV.h('button', {

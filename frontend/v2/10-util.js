@@ -51,7 +51,10 @@ WV.ICONS = {
 	search: '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M10.3 10.3l3.5 3.5" stroke="currentColor" stroke-width="1.4"/></svg>',
 	image: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M3 12l3.5-4.5 2.5 3 2-2.5L13.5 12z" fill="currentColor"/></svg>',
 	globe: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.1" fill="none"/><path d="M2 8h12M8 2c-2 2-2 10 0 12M8 2c2 2 2 10 0 12" stroke="currentColor" stroke-width="1.1" fill="none"/></svg>',
-	chevron: '<svg viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>'
+	chevron: '<svg viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
+	copy: '<svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M3.5 10.5h-1V2.5h7.5v1" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	menu: '<svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
+	translate: '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h7M5 2v1.5M3 3.5c.6 2.4 2.2 4.3 4.5 5.3M7 3.5c-.6 2.6-2.4 4.7-5 5.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8.5 14.5l3-7.5 3 7.5M9.6 12h3.8" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>'
 };
 
 WV.icon = (name, className) => {
@@ -216,6 +219,43 @@ WV.escapeParam = (text) => String(text).replace(/\|/g, '{{!}}').replace(/\}\}/g,
 
 WV.openExternal = (url) => {
 	window.open(url, '_blank', 'noopener');
+};
+
+/**
+ * Opens a browser tab at once (while the click still allows pop-ups) and sends it to
+ * the URL that getUrl() resolves to; closes it again when that gives no URL.
+ * @param {function(): Promise<string|null>} getUrl
+ * @returns {Promise<boolean>} whether a URL was opened
+ */
+WV.openExternalLater = async (getUrl) => {
+	const win = window.open('about:blank', '_blank');
+	if (win) win.opener = null;
+	let url = null;
+	try {
+		url = await getUrl();
+	} catch (e) {
+		url = null;
+	}
+	if (!url) {
+		if (win) win.close();
+		return false;
+	}
+	if (win) win.location.href = url;
+	else WV.openExternal(url);
+	return true;
+};
+
+/** Copies text to the clipboard and says so (v1's copyTextToClipboard) */
+WV.copyText = async (text) => {
+	try {
+		await navigator.clipboard.writeText(text);
+		WV.notify('클립보드에 복사되었습니다.', { type: 'success', tag: 'wv2-copy' });
+		return true;
+	} catch (e) {
+		console.warn('WikiVault v2: copy failed', e);
+		WV.notify('클립보드 복사에 실패했습니다.', { type: 'error', tag: 'wv2-copy' });
+		return false;
+	}
 };
 
 // A link that opens uri as a tab of WikiVault; its href (the page on the wiki) is

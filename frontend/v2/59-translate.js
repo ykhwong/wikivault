@@ -15,6 +15,11 @@
 // while editing the source, else from the current revision. Its result is a piece to
 // paste into a page, so no categories or review template are added; the edit summary
 // names the section ([[:en:Page#Section]]). 처음 위치's button translates the whole page.
+//
+// From v1's translation options (번역 dialog): 제목 번역하기 beside 한국어 제목 fills it with
+// the title through the legacy model (POST /api/fast-translate), and 고속 번역: 레거시 모델
+// 사용 (whole pages only) translates as v1's fast mode did: the page's extract
+// (prop=extracts) through /api/fast-translate, with 한국어 제목 and 추가 요청 disabled.
 
 WV.translate = {
 	/** Can pages of this wiki be translated? Every known Wikipedia but the Korean one. */
@@ -67,7 +72,7 @@ WV.translate = {
 				source,
 				translation: { state: 'running' }
 			},
-			job: (tab) => this.run(tab, job, options)
+			job: (tab) => (options.fast ? this.runFast(tab, job) : this.run(tab, job, options))
 		});
 	},
 
@@ -99,18 +104,60 @@ WV.translate = {
 		return page.langlinks && page.langlinks[0] ? page.langlinks[0].title : null;
 	},
 
-	/** @returns {Promise<{koTitle: string, request: string}|null>} */
+	/**
+	 * Options before translating:
+	 *   한국어 제목 (+ 제목 번역하기: fills it with the legacy machine translation of the title, as v1's menu did)
+	 *   추가 요청
+	 *   고속 번역: 레거시 모델 사용 (whole pages only): v1's fast translation; the two fields above
+	 *   are disabled then, as in v1, because that model reads neither
+	 * @returns {Promise<{koTitle: string, request: string, fast: boolean}|null>}
+	 */
 	async optionsDialog(wiki, title, koTitle, section) {
 		const wikiLabel = WV.CONST.WIKIS[wiki].label;
 		const koInput = new OO.ui.TextInputWidget({ value: koTitle || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
 		const requestInput = new OO.ui.MultilineTextInputWidget({ rows: 3, placeholder: '선택: 번역할 때 추가로 요청할 사항' });
+		const fastInput = section ? null : new OO.ui.CheckboxInputWidget({ selected: false });
+		const titleStatus = $('<p>').addClass('wv2-dialog-help').hide();
+		let titleBusy = false;
+		const titleLink = $('<a>').attr({ href: '#', role: 'button' }).addClass('wv2-translate-title-link').text('제목 번역하기');
+		const setLinkEnabled = (on) => titleLink.toggleClass('wv2-disabled', !on).attr('aria-disabled', on ? null : 'true');
+		titleLink.on('click', async (e) => {
+			e.preventDefault();
+			e.stopPropagation(); // the link is inside the field's <label>
+			if (titleBusy || titleLink.hasClass('wv2-disabled')) return;
+			titleBusy = true;
+			setLinkEnabled(false);
+			titleLink.text('제목 번역 중…');
+			titleStatus.hide();
+			try {
+				const translated = await this.translateTitle(title);
+				if (translated) koInput.setValue(translated);
+				else titleStatus.removeClass('wv2-dialog-error').text('번역된 제목을 받지 못했습니다.').show();
+			} catch (err) {
+				titleStatus.addClass('wv2-dialog-error').text('제목을 번역하지 못했습니다: ' + ((err && err.message) || err)).show();
+			} finally {
+				titleBusy = false;
+				titleLink.text('제목 번역하기');
+				setLinkEnabled(!(fastInput && fastInput.isSelected()));
+			}
+		});
+		const koLabel = $('<span>').append('한국어 제목', ' ', titleLink);
+		if (fastInput) {
+			fastInput.on('change', (selected) => {
+				koInput.setDisabled(selected);
+				requestInput.setDisabled(selected);
+				if (!titleBusy) setLinkEnabled(!selected);
+			});
+		}
 		const $content = $('<div>').addClass('wv2-save-dialog').append(
 			$('<p>').text(section
 				? wikiLabel + ' "' + title + '" 문서의 "' + section.heading + '" 섹션(하위 섹션 포함)만 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'
 				: wikiLabel + ' "' + title + '" 문서를 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'),
 			koTitle ? $('<p>').addClass('wv2-dialog-help').text('한국어판 문서가 있습니다: ' + koTitle) : null,
-			new OO.ui.FieldLayout(koInput, { label: '한국어 제목', align: 'top' }).$element,
+			new OO.ui.FieldLayout(koInput, { label: koLabel, align: 'top' }).$element,
+			titleStatus,
 			new OO.ui.FieldLayout(requestInput, { label: '추가 요청', align: 'top' }).$element,
+			fastInput ? new OO.ui.FieldLayout(fastInput, { label: '고속 번역: 레거시 모델 사용 (권장하지 않음)', align: 'inline' }).$element : null,
 			$('<p>').addClass('wv2-dialog-help').text('⚡ 번역 결과는 반드시 직접 확인해 주세요. 하루 사용량 제한이 있습니다.')
 		);
 		const win = WV.dialog.manager.openWindow(WV.dialog.messageDialog, {
@@ -124,7 +171,115 @@ WV.translate = {
 		});
 		const data = await Promise.resolve(win.closed);
 		if (!data || data.action !== 'accept') return null;
-		return { koTitle: koInput.getValue().trim(), request: requestInput.getValue().trim() };
+		if (fastInput && fastInput.isSelected()) return { koTitle: '', request: '', fast: true };
+		return { koTitle: koInput.getValue().trim(), request: requestInput.getValue().trim(), fast: false };
+	},
+
+	/**
+	 * v1's legacy machine translation (POST /api/fast-translate, Google on the server):
+	 * plain text or HTML in, Korean text out.
+	 */
+	async fastTranslate(prompt, signal) {
+		let res;
+		try {
+			res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.FAST_TRANSLATE, {
+				method: 'POST',
+				headers: WV.auth.headers({ 'Content-Type': 'application/json' }),
+				body: JSON.stringify({ username: mw.config.get('wgUserName'), prompt }),
+				signal
+			});
+		} catch (e) {
+			if (e && e.name === 'AbortError') throw e;
+			throw new Error('WikiVault 서버에 연결하지 못했습니다.');
+		}
+		let data = {};
+		try {
+			data = await res.json();
+		} catch (e) {
+			data = {};
+		}
+		if (res.status === 401) {
+			WV.auth.handleUnauthorized();
+			throw new Error('WikiVault 로그인이 필요하거나 만료되었습니다.');
+		}
+		if (!res.ok || data.error) throw new Error(data.error || '서버 오류 (' + res.status + ')');
+		return String(data.translatedText || '');
+	},
+
+	/** 제목 번역하기: the page title through the legacy model (v1's translateTitle) */
+	async translateTitle(title) {
+		return (await this.fastTranslate(title)).replace(/\s+/g, ' ').trim();
+	},
+
+	/**
+	 * The page as HTML for the legacy model, as v1 sent it: the wiki's plain extract
+	 * (prop=extracts), bold and headings turned into wikitext marks.
+	 */
+	async extractHtml(wiki, title) {
+		const res = await WV.wiki.call(WV.wiki.api(wiki).get({
+			action: 'query', prop: 'extracts', titles: title, formatversion: 2
+		}));
+		const page = ((res.query && res.query.pages) || [])[0] || {};
+		return String(page.extract || '')
+			.replace(/<b>(.*?)<\/b>/mg, "'''$1'''")
+			.replace(/<h2[^>]*>(.*?)<\/h2>/mg, '<h2>== $1 ==</h2>')
+			.replace(/<h3[^>]*>(.*?)<\/h3>/mg, '<h3>=== $1 ===</h3>')
+			.replace(/<h4[^>]*>(.*?)<\/h4>/mg, '<h4>==== $1 ====</h4>')
+			.replace(/<h5[^>]*>(.*?)<\/h5>/mg, '<h5>===== $1 =====</h5>')
+			.replace(/<li>/mg, '<li>*&nbsp;')
+			.replace(/<p>/mg, '<p>\n');
+	},
+
+	/**
+	 * What both kinds of translation do at the end: cleanup, Korean categories and the
+	 * review template (whole pages that are not templates), then the editor.
+	 */
+	finisher(view, job) {
+		const categories = job.section ? Promise.resolve([]) : this.koreanCategories(job.wiki, job.text).catch(() => []);
+		const isTemplate = this.isTemplate(job.wiki, job.title).catch(() => /^template:/i.test(job.title));
+		return async (state, message) => {
+			view.meta.translation = { state };
+			let text = view.text;
+			if (state === 'done') {
+				text = this.cleanup(text);
+				if (!job.section && !await isTemplate) {
+					text = this.appendCategories(text, await categories);
+					text += '\n{{WikiVault 번역 검토 필요|번역된 원문=:' + this.langOf(job.wiki) + ':' + job.title + '}}\n';
+				}
+			}
+			await view.endStream(text, message);
+		};
+	},
+
+	/**
+	 * 고속 번역 (legacy model), v1's fast translation: the page's extract through
+	 * /api/fast-translate in one answer (no stream), then the same finish as run().
+	 */
+	async runFast(view, job) {
+		const controller = new AbortController();
+		let stopped = false;
+		view.onDispose = () => controller.abort();
+		view.beginStream(job.label + ' 고속 번역 중… (레거시 모델: 끝나면 한꺼번에 채워집니다)', () => {
+			stopped = true;
+			controller.abort();
+		});
+		const finish = this.finisher(view, job);
+		try {
+			const html = await this.extractHtml(job.wiki, job.title);
+			if (stopped) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+			if (!html.trim()) {
+				await finish('failed', '고속 번역할 원문 내용(요약문)을 가져오지 못했습니다.');
+				return;
+			}
+			const translated = await this.fastTranslate(html, controller.signal);
+			view.appendStream(translated);
+		} catch (e) {
+			await finish('failed', stopped || (e && e.name === 'AbortError') ? '번역을 중지했습니다.'
+				: '고속 번역에 실패했습니다: ' + ((e && e.message) || e));
+			return;
+		}
+		await finish('done', '고속 번역(레거시 모델)을 마쳤습니다. 내용을 확인한 뒤 저장해 주세요. 저장할 때 원본 문서와 판이 편집 요약에 들어갑니다.');
+		WV.notify(job.label + ' 고속 번역을 마쳤습니다.');
 	},
 
 	/**
@@ -152,20 +307,7 @@ WV.translate = {
 		if (options.koTitle) payload.korean_title = options.koTitle;
 		if (options.request) payload.translation_request = options.request;
 
-		const categories = job.section ? Promise.resolve([]) : this.koreanCategories(job.wiki, job.text).catch(() => []);
-		const isTemplate = this.isTemplate(job.wiki, job.title).catch(() => /^template:/i.test(job.title));
-		const finish = async (state, message) => {
-			view.meta.translation = { state };
-			let text = view.text;
-			if (state === 'done') {
-				text = this.cleanup(text);
-				if (!job.section && !await isTemplate) {
-					text = this.appendCategories(text, await categories);
-					text += '\n{{WikiVault 번역 검토 필요|번역된 원문=:' + this.langOf(job.wiki) + ':' + job.title + '}}\n';
-				}
-			}
-			await view.endStream(text, message);
-		};
+		const finish = this.finisher(view, job);
 
 		let res;
 		try {

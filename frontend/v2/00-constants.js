@@ -65,6 +65,8 @@ WV.CONST = {
 		CLOUD: '/api/v2/cloud/',
 		INFO: '/api/v2/info',
 		TRANSLATE: '/api/translate',
+		// v1's legacy machine translation (Google): 제목 번역하기 and 고속 번역 (59-translate.js)
+		FAST_TRANSLATE: '/api/fast-translate',
 		STATS_SCRIPT: '/api/stats/app.js'
 	},
 	// 환영합니다 → 유용한 링크 (as in v1): kowiki's most viewed articles of last month
