@@ -786,6 +786,18 @@ ${WV.wikiNightCss('os')}
 .wv2-wiki-titlebar .wv2-wiki-title { flex: 0 1 auto; min-width: 0; margin: 0; border-bottom: 0; overflow-wrap: anywhere; }
 .wv2-wiki-titlebar .wv2-icon-button { flex: none; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--wv2-fg-muted); }
 .wv2-wiki-titlebar .wv2-icon-button:not(:disabled):hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+/* File pages (52-file-media.js): the file above the text, like the wiki's ImagePage */
+.wv2-file-media { margin: 0 0 1em; }
+.wv2-file-media .fullImageLink { margin: 0 0 0.5em; }
+.wv2-file-media img, .wv2-file-media video { max-width: 100%; height: auto; }
+.wv2-file-media audio { width: min(100%, 400px); }
+/* Transparent parts show as a checkerboard on hover, as on the wiki */
+.wv2-file-media .wv2-file-link img:hover { background: repeating-conic-gradient(#c8ccd1 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.wv2-file-media .mw-filepage-resolutioninfo, .wv2-file-media .fileInfo { color: var(--color-subtle, var(--wv2-fg-muted)); font-size: 0.94em; }
+.wv2-file-media.wv2-file-missing { color: var(--wv2-fg-muted); }
+.wv2-file-shared { clear: both; margin-top: 1em; }
+.wv2-file-shared-notice { display: flex; align-items: center; gap: 12px; margin: 0 0 1em; padding: 6px 12px; border: 1px solid var(--border-color-base, var(--wv2-border)); background: var(--background-color-neutral-subtle, transparent); }
+.wv2-file-shared-notice img { flex: none; }
 /* Members of a category page (52-category-list.js), laid out like the wiki's CategoryViewer */
 .wv2-category-list { margin-top: 16px; clear: both; }
 .wv2-category-list .wv2-category-status { color: var(--wv2-fg-muted); }

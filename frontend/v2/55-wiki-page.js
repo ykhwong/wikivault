@@ -345,8 +345,9 @@ WV.WikiPageView = class {
 				this.readReady = false;
 				const pending = this.readPrefetch; // started in load(), only on the first render
 				this.readPrefetch = null;
-				// A category without a page of its own still lists its members (52-category-list.js)
-				if (this.doc.exists || this.doc.ns === WV.categoryList.CATEGORY_NS) {
+				// A category without a page of its own still lists its members (52-category-list.js),
+				// a file kept on Commons still shows itself and Commons' description (52-file-media.js)
+				if (this.doc.exists || this.doc.ns === WV.categoryList.CATEGORY_NS || this.doc.ns === WV.fileMedia.FILE_NS) {
 					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title, pending).then((result) => {
 						if (!result) return;
 						this.readReady = true;
@@ -356,7 +357,7 @@ WV.WikiPageView = class {
 					this.readEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
 				}
 			}
-			if (this.doc.exists) this.outline.showHtml(this.readEl);
+			if (this.doc.exists || this.doc.ns === WV.fileMedia.FILE_NS) this.outline.showHtml(this.readEl);
 			else this.outline.showMessage('이 문서는 아직 없습니다.');
 		} else if (this.useFrame) {
 			this.outline.showMessage('위키 편집기(iframe)에서는 개요를 표시하지 않습니다. 읽기 모드에서 볼 수 있습니다.');

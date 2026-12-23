@@ -27,6 +27,7 @@
  * 50-tabs.js        Tabs, URL hash, beforeunload
  * 51-tab-views.js   Tab contents (placeholder for types not built yet)
  * 52-category-list.js  Members of category pages (하위 분류 / 문서 / 미디어) under their text
+ * 52-file-media.js  File pages (파일:): the file itself above the text, Commons' description for shared files
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
  * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)
  * 54-frame-editor.js   kowiki's own editors in an iframe (veaction=editsource / edit)

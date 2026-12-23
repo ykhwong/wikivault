@@ -1,7 +1,8 @@
 // Rendered HTML of wiki pages (action=parse).
 //   WV.wikiHtml        renders a page (or a preview) into an element; used by the
 //                      wiki page tab (54-wiki-page.js) and the preview tab; category
-//                      pages also get their member lists (52-category-list.js)
+//                      pages also get their member lists (52-category-list.js), file
+//                      pages the file and Commons' description (52-file-media.js)
 //   WV.PreviewView     the explorer's preview tab (wv://preview), reused for every
 //                      selection, shown in italics, never kept in the URL hash
 // Parsed HTML comes from the wiki itself (already sanitized by MediaWiki). Links in it
@@ -19,6 +20,12 @@ WV.wikiHtml = {
 		// The title line first, grey lines where the text will be (the page tab may
 		// have put them there already, before read() answered)
 		this.placeholder(container, wiki, title);
+		// A file page also shows the file, and Commons' description for a shared file
+		// (52-file-media.js); null for other pages. Asked alongside the parse.
+		const filePromise = WV.fileMedia.load(wiki, title).catch((e) => {
+			console.warn('WikiVault v2: file info failed', wiki, title, e);
+			return null;
+		});
 		let result;
 		try {
 			result = await (pending || WV.spaces.wiki(wiki).parse(WV.uri.wiki(wiki, title)));
@@ -28,8 +35,13 @@ WV.wikiHtml = {
 			container.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '문서를 불러오지 못했습니다. (' + String(e) + ')'));
 			return null;
 		}
+		const file = await filePromise;
 		if (container.wv2RenderToken !== token) return null;
 		const isCurrent = () => container.wv2RenderToken === token;
+		if (!result && file && file.info) {
+			// A file on Commons with no page of that name here: the wiki still shows it
+			result = { title: file.title, displayTitle: mw.html.escape(file.title), html: '', revid: null, moduleStyles: [] };
+		}
 		if (!result) {
 			container.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
 			// A category lists its members even without a page of its own
@@ -39,6 +51,8 @@ WV.wikiHtml = {
 			return null;
 		}
 		this.show(container, wiki, result, { titleActions: true, fadeIn: true });
+		// At once, before the outline (63-outline.js) scans the new text for headings
+		if (file) WV.fileMedia.decorate(container.querySelector('.wv2-wiki-html .mw-body-content'), wiki, file);
 		// 하위 분류 / 문서 / 미디어 of a category page (52-category-list.js): not in action=parse
 		WV.categoryList.attach(container.querySelector('.wv2-wiki-html'), wiki, result.title, isCurrent);
 		return result;
@@ -187,17 +201,20 @@ WV.wikiHtml = {
 
 	// Absolute URLs for another wiki's links; wiki links open as tabs
 	fixLinks(body, wiki) {
-		const host = WV.wiki.host(wiki);
-		const origin = 'https://' + host;
-		body.querySelectorAll('a[href]').forEach((a) => {
+		this.absolutize(body, 'https://' + WV.wiki.host(wiki));
+		// Pages, special pages and diffs open as tabs (56-special.js)
+		body.addEventListener('click', (e) => WV.special.onLinkClick(e, wiki));
+	},
+
+	/** Makes root-relative links and pictures (/wiki/…, /w/…) point to origin */
+	absolutize(el, origin) {
+		el.querySelectorAll('a[href]').forEach((a) => {
 			const href = a.getAttribute('href');
 			if (href.startsWith('/') && !href.startsWith('//')) a.setAttribute('href', origin + href);
 		});
-		body.querySelectorAll('img[src^="/"]:not([src^="//"])').forEach((img) => {
+		el.querySelectorAll('img[src^="/"]:not([src^="//"])').forEach((img) => {
 			img.setAttribute('src', origin + img.getAttribute('src'));
 		});
-		// Pages, special pages and diffs open as tabs (56-special.js)
-		body.addEventListener('click', (e) => WV.special.onLinkClick(e, wiki));
 	},
 
 	/**
