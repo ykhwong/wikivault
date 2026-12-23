@@ -286,7 +286,6 @@ WV.app = {
 				label: '파일',
 				items: [
 					{ label: '새 페이지', run: () => WV.untitled.open() },
-					{ label: '워크스페이스 열기' },
 					{ label: '최근 항목 열기', submenu: () => this.recentMenu() },
 					'-',
 					{
