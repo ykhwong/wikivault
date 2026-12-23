@@ -15,7 +15,9 @@
 //   with the text as before. Redirects that only start with the text are not listed.
 //   Each page shows on the right in how many other languages it exists (the number of
 //   Wikipedia's 언어 button), and outside kowiki whether kowiki has it ("ko"; struck
-//   through when it does not; a click opens the Korean page).
+//   through when it does not; a click opens the Korean page). Pages kowiki lacks also
+//   get the translation priority of the 번역 제안 as bars (3 high / 2 mid / 1 low:
+//   en, ja, zh all there / two of them / fewer; priority()).
 //   Click or Enter: own tab, in read mode; arrow keys: preview tab (debounced).
 // Defaults: kowiki, (일반), redirects left out. The last choice is kept per browser.
 
@@ -629,50 +631,26 @@ WV.explorer = {
 
 	// --- Languages (other Wikipedias, kowiki) ---
 
-	langCache: new Map(), // 'wiki|title' -> { count, ko: title|null }
+	langCache: new Map(), // 'wiki|title' -> { count, ko: title|null, langs: { en, ja, zh }|null }
 
 	/**
-	 * Puts the language count (and outside kowiki the Korean page) on the page items,
-	 * once known. Redirects count as their target. 50 titles per request.
+	 * Puts the language count (and outside kowiki the Korean page and the
+	 * translation priority) on the page items, once known. Redirects count as
+	 * their target. 50 titles per request.
 	 */
 	async annotate(token, wiki, items) {
 		const pages = items.filter((it) => it.kind === 'page' && it.title);
 		const missing = [...new Set(pages.map((it) => it.title))].filter((t) => !this.langCache.has(wiki + '|' + t));
-		const home = WV.wiki.isHome(wiki);
 		for (let i = 0; i < missing.length; i += 50) {
 			const batch = missing.slice(i, i + 50);
-			let res;
+			let infos;
 			try {
-				const params = {
-					action: 'query',
-					titles: batch.join('|'),
-					redirects: 1,
-					prop: home ? 'langlinkscount' : 'langlinkscount|langlinks',
-					formatversion: 2
-				};
-				if (!home) Object.assign(params, { lllang: 'ko', lllimit: 'max' });
-				res = await WV.wiki.call(WV.wiki.api(wiki).get(params));
+				infos = await this.fetchLangs(wiki, batch);
 			} catch (e) {
 				console.warn('WikiVault v2: language counts failed', e);
 				return;
 			}
-			const q = res.query || {};
-			const target = {};
-			batch.forEach((t) => { target[t] = t; });
-			(q.normalized || []).forEach((n) => { if (target[n.from] !== undefined) target[n.from] = n.to; });
-			const redirects = {};
-			(q.redirects || []).forEach((r) => { redirects[r.from] = r.to; });
-			const byTitle = {};
-			(q.pages || []).forEach((p) => { byTitle[p.title] = p; });
-			batch.forEach((t) => {
-				const resolved = redirects[target[t]] || target[t];
-				const p = byTitle[resolved];
-				if (!p || p.missing) return;
-				this.langCache.set(wiki + '|' + t, {
-					count: p.langlinkscount || 0,
-					ko: !home && p.langlinks && p.langlinks[0] ? p.langlinks[0].title : null
-				});
-			});
+			infos.forEach((info, t) => this.langCache.set(wiki + '|' + t, info));
 			if (token !== this.loadToken) return;
 			pages.forEach((it) => this.showLangs(it, wiki));
 		}
@@ -689,44 +667,121 @@ WV.explorer = {
 	 * The language count (and outside kowiki the Korean page) of one page, as
 	 * annotate finds it; null for a missing page or when the lookup fails.
 	 * Shared with the page tabs' toolbar (55-wiki-page.js).
-	 * @returns {Promise<{count: number, ko: string|null}|null>}
+	 * @returns {Promise<{count: number, ko: string|null, langs: Object|null}|null>}
 	 */
 	async langInfo(wiki, title) {
 		const key = wiki + '|' + title;
 		if (this.langCache.has(key)) return this.langCache.get(key);
-		const home = WV.wiki.isHome(wiki);
-		const params = {
-			action: 'query',
-			titles: title,
-			redirects: 1,
-			prop: home ? 'langlinkscount' : 'langlinkscount|langlinks',
-			formatversion: 2
-		};
-		if (!home) Object.assign(params, { lllang: 'ko', lllimit: 'max' });
-		let res;
+		let infos;
 		try {
-			res = await WV.wiki.call(WV.wiki.api(wiki).get(params));
+			infos = await this.fetchLangs(wiki, [title]);
 		} catch (e) {
 			console.warn('WikiVault v2: language count failed', e);
 			return null;
 		}
-		const p = ((res.query && res.query.pages) || [])[0];
-		if (!p || p.missing || p.invalid) return null;
-		const info = {
-			count: p.langlinkscount || 0,
-			ko: !home && p.langlinks && p.langlinks[0] ? p.langlinks[0].title : null
-		};
-		this.langCache.set(key, info);
+		const info = infos.get(title) || null;
+		if (info) this.langCache.set(key, info);
 		return info;
 	},
 
 	/**
-	 * The ko mark (outside kowiki) and the globe count, as elements. With a title,
-	 * a non-zero count is a button listing the other languages (WV.langLinks).
+	 * Language facts of up to 50 titles of one wiki: Map title -> info (missing
+	 * pages left out). Outside kowiki also whether en/ja/zh have the page (one
+	 * lllang request each, beside the ko one), for the translation priority; if
+	 * those fail, langs is null and no priority is shown.
+	 */
+	async fetchLangs(wiki, titles) {
+		const home = WV.wiki.isHome(wiki);
+		const api = WV.wiki.api(wiki);
+		const query = (prop, lang) => WV.wiki.call(api.get(Object.assign({
+			action: 'query',
+			titles: titles.join('|'),
+			redirects: 1,
+			prop,
+			formatversion: 2
+		}, lang ? { lllang: lang, lllimit: 'max' } : {})));
+		const own = (WV.CONST.WIKIS[wiki] && WV.CONST.WIKIS[wiki].lang) || '';
+		const others = home ? [] : WV.CONST.PRIORITY_LANGS.filter((l) => l !== own);
+		const [main, ...extra] = await Promise.all([
+			query(home ? 'langlinkscount' : 'langlinkscount|langlinks', home ? null : 'ko'),
+			...others.map((l) => query('langlinks', l).catch((e) => {
+				console.warn('WikiVault v2: ' + l + ' language links failed', e);
+				return null;
+			}))
+		]);
+		const mainPages = this.pagesByTitle(main, titles);
+		const extraPages = extra.map((res) => res && this.pagesByTitle(res, titles));
+		const linked = (p) => !!(p && p.langlinks && p.langlinks[0]);
+		const result = new Map();
+		titles.forEach((t) => {
+			const p = mainPages[t];
+			if (!p || p.missing || p.invalid) return;
+			let langs = null;
+			if (!home && extraPages.every(Boolean)) {
+				langs = {};
+				WV.CONST.PRIORITY_LANGS.forEach((l) => { langs[l] = l === own; });
+				others.forEach((l, i) => { langs[l] = linked(extraPages[i][t]); });
+			}
+			result.set(t, {
+				count: p.langlinkscount || 0,
+				ko: !home && linked(p) ? p.langlinks[0].title : null,
+				langs
+			});
+		});
+		return result;
+	},
+
+	/** title as asked -> its page in a query result (normalized, redirects followed) */
+	pagesByTitle(res, titles) {
+		const q = (res && res.query) || {};
+		const normalized = {};
+		(q.normalized || []).forEach((n) => { normalized[n.from] = n.to; });
+		const redirects = {};
+		(q.redirects || []).forEach((r) => { redirects[r.from] = r.to; });
+		const byTitle = {};
+		(q.pages || []).forEach((p) => { byTitle[p.title] = p; });
+		const out = {};
+		titles.forEach((t) => {
+			const name = normalized[t] || t;
+			out[t] = byTitle[redirects[name] || name];
+		});
+		return out;
+	},
+
+	/**
+	 * The translation priority of a page (a WV.CONST.SUGGEST_CATEGORIES entry), or
+	 * null: on kowiki, when kowiki has the page, or when it is not known. Of en, ja
+	 * and zh (the page's own language counts): all three → high, two → mid, else low.
+	 */
+	priority(info, wiki) {
+		if (WV.wiki.isHome(wiki) || !info || info.ko || !info.langs) return null;
+		const found = WV.CONST.PRIORITY_LANGS.filter((l) => info.langs[l]).length;
+		const cats = WV.CONST.SUGGEST_CATEGORIES;
+		return found >= 3 ? cats[0] : found === 2 ? cats[1] : cats[2];
+	},
+
+	/** The priority mark; outside kowiki an empty slot when there is none (rows line up) */
+	priorityPart(info, wiki) {
+		if (WV.wiki.isHome(wiki)) return null;
+		const cat = this.priority(info, wiki);
+		if (!cat) return WV.h('span', { class: 'wv2-priority wv2-empty', 'aria-hidden': 'true' });
+		return WV.h('span', {
+			class: 'wv2-priority ' + cat.className,
+			title: '번역 ' + cat.label,
+			role: 'img',
+			'aria-label': '번역 ' + cat.label
+		}, WV.icon(cat.icon));
+	},
+
+	/**
+	 * The translation priority and the ko mark (outside kowiki) and the globe count,
+	 * as elements. With a title, a non-zero count is a button listing the other
+	 * languages (WV.langLinks).
 	 */
 	langParts(info, wiki, title) {
 		const parts = [];
 		if (!WV.wiki.isHome(wiki)) {
+			parts.push(this.priorityPart(info, wiki));
 			parts.push(info.ko
 				? WV.h('button', {
 					type: 'button',

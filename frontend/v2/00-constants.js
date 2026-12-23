@@ -140,9 +140,13 @@ WV.CONST = {
 	// manager inside the UI (40-dialogs.js), so they are not hidden behind it.
 	Z_INDEX: 1000,
 	NOTIFICATION_REFRESH_MS: 2 * 60 * 1000,
+	// Translation priority, as the server sorts the 번역 제안 (wikiService.js): no
+	// Korean page, and en/ja/zh all there → high, two of them → mid, else low.
+	// The explorer and the page tabs show the same mark (65-explorer.js, WV.explorer.priority).
 	SUGGEST_CATEGORIES: [
-		{ key: 'bothJaZh', label: '중요도 높음', className: 'wv2-badge-high' },
-		{ key: 'eitherJaZh', label: '중요도 보통', className: 'wv2-badge-mid' },
-		{ key: 'multiLang', label: '중요도 낮음', className: 'wv2-badge-low' }
-	]
+		{ key: 'bothJaZh', label: '중요도 높음', className: 'wv2-badge-high', icon: 'priorityHigh' },
+		{ key: 'eitherJaZh', label: '중요도 보통', className: 'wv2-badge-mid', icon: 'priorityMid' },
+		{ key: 'multiLang', label: '중요도 낮음', className: 'wv2-badge-low', icon: 'priorityLow' }
+	],
+	PRIORITY_LANGS: ['en', 'ja', 'zh']
 };

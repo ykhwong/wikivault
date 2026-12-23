@@ -5,6 +5,9 @@
 // image, short description and the redirect it was found by ("X에서 넘어옴").
 // Nothing opens while typing. Enter on a suggestion opens it; Enter on the typed text
 // opens that page when it exists (redirects followed), else the search tab (56-search.js).
+// Each suggestion also shows, as v1 did, in how many other languages it exists, and
+// outside kowiki whether kowiki has it and its translation priority: the explorer's
+// marks (65-explorer.js langParts, sharing its cache). The ko mark opens the Korean page.
 
 WV.searchbox = {
 	DEBOUNCE_MS: 200,
@@ -60,7 +63,50 @@ WV.searchbox = {
 		}
 		if (token !== this.token) return; // a newer query is on its way
 		this.show(pages.map((p) => Object.assign({ kind: 'page' }, p))
-			.concat([{ kind: 'search', title: query }]));
+			.concat([{ kind: 'search', title: query }]), wiki);
+		this.annotate(token, wiki, this.items);
+	},
+
+	/** Fills the language slots of the suggestions (on kowiki the count only), once known */
+	async annotate(token, wiki, items) {
+		const pages = items.filter((it) => it.kind === 'page' && it.metaEl);
+		if (!pages.length) return;
+		const cache = WV.explorer.langCache;
+		const missing = [...new Set(pages.map((it) => it.title))].filter((t) => !cache.has(wiki + '|' + t));
+		if (missing.length) {
+			try {
+				const infos = await WV.explorer.fetchLangs(wiki, missing);
+				infos.forEach((info, t) => cache.set(wiki + '|' + t, info));
+			} catch (e) {
+				console.warn('WikiVault v2: language counts failed', e);
+				return;
+			}
+		}
+		if (token !== this.token) return;
+		pages.forEach((it) => {
+			const info = cache.get(wiki + '|' + it.title);
+			// No title: the 🌐 count stays a plain mark (its language menu would close the list)
+			if (info) it.metaEl.replaceChildren(...WV.explorer.langParts(info, wiki));
+		});
+	},
+
+	/**
+	 * The slot for a suggestion's language marks. A click on the ko mark opens the
+	 * Korean page (its own handler) instead of the suggestion, and closes the list.
+	 */
+	langSlot() {
+		const slot = WV.h('span', {
+			class: 'wv2-explorer-meta wv2-search-langs',
+			onmousedown: (e) => {
+				if (!e.target.closest('button')) return;
+				e.preventDefault(); // keep the focus in the input
+				e.stopPropagation(); // not a pick of the suggestion
+			}
+		});
+		slot.addEventListener('click', (e) => {
+			if (e.target.closest('button')) this.close();
+		}, true);
+		return slot;
 	},
 
 	/** The user's 검색 완성 preference (completion profile), or null for the wiki's default */
@@ -125,9 +171,10 @@ WV.searchbox = {
 			item.description ? WV.h('span', { class: 'wv2-search-desc' }, item.description) : null)];
 	},
 
-	show(items) {
+	show(items, wiki) {
 		this.items = items;
 		this.selected = -1;
+		items.forEach((item) => { item.metaEl = wiki && item.kind === 'page' ? this.langSlot() : null; });
 		this.dropdown.replaceChildren(...items.map((item, index) => WV.h('li', {
 			class: 'wv2-search-option' + (item.kind === 'search' ? ' wv2-search-fulltext' : ''),
 			role: 'option',
@@ -136,7 +183,7 @@ WV.searchbox = {
 				e.preventDefault(); // keep the focus in the input
 				this.pick(index);
 			}
-		}, ...this.optionContent(item))));
+		}, ...this.optionContent(item), item.metaEl)));
 		this.dropdown.hidden = !items.length || document.activeElement !== this.input;
 	},
 

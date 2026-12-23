@@ -105,7 +105,8 @@ WV.WikiPageView = class {
 			hidden: true,
 			onclick: () => WV.protection.open(this)
 		}, WV.icon('lock'));
-		// Other-language count and (outside kowiki) the Korean page, as in the explorer
+		// Other-language count and (outside kowiki) the Korean page and the translation
+		// priority, as in the explorer
 		this.langsEl = WV.h('span', { class: 'wv2-explorer-meta wv2-tab-langs' });
 		toolbar.append(
 			this.lockEl,

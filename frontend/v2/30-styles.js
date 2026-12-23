@@ -212,6 +212,8 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-search-from { font-weight: normal; color: var(--wv2-fg-muted); }
 .wv2-search-desc { font-size: 12px; color: var(--wv2-fg-muted); }
 .wv2-search-option.wv2-selected .wv2-search-from, .wv2-search-option.wv2-selected .wv2-search-desc { color: inherit; opacity: 0.85; }
+.wv2-search-option.wv2-selected .wv2-explorer-meta, .wv2-search-option.wv2-selected .wv2-explorer-ko,
+.wv2-search-option.wv2-selected .wv2-priority { color: inherit; }
 .wv2-search :disabled { opacity: 0.6; cursor: not-allowed; }
 .wv2-close {
 	display: flex;
@@ -717,6 +719,14 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 }
 .wv2-explorer-ko.wv2-missing { color: var(--wv2-danger, #c0392b); text-decoration: line-through; cursor: default; opacity: 0.85; }
 .wv2-tab-langs { padding: 0 4px; }
+/* Translation priority (65-explorer.js priorityPart): bars in the badge colour */
+.wv2-priority { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; }
+.wv2-priority .wv2-icon { width: 13px; height: 13px; }
+.wv2-priority.wv2-badge-high, .wv2-priority.wv2-badge-mid, .wv2-priority.wv2-badge-low { background: none; }
+.wv2-priority.wv2-badge-high { color: var(--wv2-badge-high-fg); }
+.wv2-priority.wv2-badge-mid { color: var(--wv2-badge-mid-fg); }
+.wv2-priority.wv2-badge-low { color: var(--wv2-badge-low-fg); }
+.wv2-explorer-item.wv2-selected .wv2-priority { color: inherit; }
 .wv2-explorer-item.wv2-selected .wv2-explorer-meta, .wv2-explorer-item.wv2-selected .wv2-explorer-ko { color: inherit; }
 .wv2-explorer-status { padding: 8px 16px; color: var(--wv2-fg-muted); white-space: normal; }
 .wv2-explorer-pager { display: flex; align-items: center; gap: 6px; }
