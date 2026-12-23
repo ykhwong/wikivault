@@ -281,15 +281,15 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-menu-entry .wv2-menu-check { width: 20px; display: inline-flex; justify-content: center; }
 .wv2-menu-entry .wv2-menu-label { flex: 1; }
 .wv2-menu-entry .wv2-menu-shortcut { color: var(--wv2-fg-muted); margin-left: 24px; }
-.wv2-menu-entry:not(:disabled):hover, .wv2-menu-entry:not(:disabled):focus {
+.wv2-menu-entry:not(:disabled):hover, .wv2-menu-entry:not(:disabled):focus-visible {
 	background: var(--wv2-selection-bg);
 	color: var(--wv2-selection-fg);
 	outline: none;
 }
 .wv2-menu-entry:not(:disabled):hover .wv2-menu-shortcut,
-.wv2-menu-entry:not(:disabled):focus .wv2-menu-shortcut { color: inherit; }
+.wv2-menu-entry:not(:disabled):focus-visible .wv2-menu-shortcut { color: inherit; }
 .wv2-menu-entry:disabled { opacity: 0.45; }
-.wv2-menu-parent.wv2-open:not(:hover):not(:focus) { background: var(--wv2-hover-bg); }
+.wv2-menu-parent.wv2-open:not(:hover):not(:focus-visible) { background: var(--wv2-hover-bg); }
 .wv2-menu-arrow { display: inline-flex; }
 .wv2-submenu { min-width: 260px; max-width: 480px; }
 .wv2-submenu .wv2-menu-shortcut { white-space: nowrap; }
@@ -710,8 +710,8 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 .wv2-lang-name { flex: none; min-width: 72px; }
 .wv2-lang-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wv2-fg-muted); }
 .wv2-lang-code { flex: none; font-size: 11px; color: var(--wv2-fg-muted); font-variant-numeric: tabular-nums; }
-.wv2-menu-entry:hover .wv2-lang-title, .wv2-menu-entry:focus .wv2-lang-title,
-.wv2-menu-entry:hover .wv2-lang-code, .wv2-menu-entry:focus .wv2-lang-code { color: inherit; }
+.wv2-menu-entry:hover .wv2-lang-title, .wv2-menu-entry:focus-visible .wv2-lang-title,
+.wv2-menu-entry:hover .wv2-lang-code, .wv2-menu-entry:focus-visible .wv2-lang-code { color: inherit; }
 .wv2-explorer-ko {
 	padding: 0 3px;
 	border: 1px solid currentColor;
