@@ -191,7 +191,7 @@ WV.WikiSpace = class {
 			pst: 1,
 			preview: 1,
 			contentmodel: 'wikitext',
-			prop: 'text|displaytitle|modulestyles',
+			prop: 'text|displaytitle|modules', // modules: modulestyles comes with it
 			disableeditsection: 1,
 			disabletoc: 1, // headings are listed in the sidebar's 개요 (63-outline.js)
 			disablelimitreport: 1,
@@ -260,7 +260,7 @@ WV.WikiSpace = class {
 			const res = await WV.wiki.api(this.wiki).get({
 				action: 'parse',
 				page: title,
-				prop: 'text|displaytitle|revid|modulestyles',
+				prop: 'text|displaytitle|revid|modules', // modules: modulestyles comes with it
 				disableeditsection: 1,
 				disabletoc: 1, // headings are listed in the sidebar's 개요 (63-outline.js)
 				disablelimitreport: 1,

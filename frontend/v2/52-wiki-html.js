@@ -125,6 +125,7 @@ WV.wikiHtml = {
 		this.markPage(wrap, wiki, result.title);
 		container.replaceChildren(wrap);
 		if (focused) focused.focus();
+		this.activate(body);
 	},
 
 	/**
@@ -151,6 +152,29 @@ WV.wikiHtml = {
 		const wanted = this.PAGE_STYLES.concat(moduleStyles || [])
 			.filter((m, i, all) => all.indexOf(m) === i && mw.loader.getState(m) === 'registered');
 		if (wanted.length) mw.loader.load(wanted);
+	},
+
+	/**
+	 * Makes sortable tables and the [펼치기]/[접기] of collapsible boxes work. Until this
+	 * runs, their style modules only draw the arrows and the button. On a page view
+	 * mediawiki.page.ready does it, through the wikipage.content hook; that hook is not
+	 * fired here, since every gadget listening to it would run on the tab's text too.
+	 */
+	async activate(body) {
+		const modules = [];
+		if (body.querySelector('table.sortable')) modules.push('jquery.tablesorter');
+		if (body.querySelector('.mw-collapsible')) modules.push('jquery.makeCollapsible');
+		if (!modules.length) return;
+		try {
+			await mw.loader.using(modules);
+		} catch (e) {
+			console.warn('WikiVault v2: page scripts failed', modules, e);
+			return;
+		}
+		if (!body.isConnected) return; // replaced by a newer text meanwhile
+		// Sortable first: the sorter stumbles on the buttons makeCollapsible adds (T64878)
+		if (modules.includes('jquery.tablesorter')) $(body).find('table.sortable').tablesorter();
+		if (modules.includes('jquery.makeCollapsible')) $(body).find('.mw-collapsible').makeCollapsible();
 	},
 
 	/**
