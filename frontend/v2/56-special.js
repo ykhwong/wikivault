@@ -15,6 +15,8 @@
 // mw.ForeignApi, the rest shows only that link.
 // Random pages (임의문서, 임의넘겨주기, 임의최상위문서) are picked with list=random
 // and opened as ordinary page tabs.
+// 특수:문서편집/문서 (EditPage) opens that page's own tab in source mode, as the wiki
+// itself only redirects it to action=edit.
 //
 // URIs: wiki://kowiki/특수:기여/사용자명. The page's query follows a '?' (titles of
 // special pages cannot contain one): wiki://kowiki/특수:기록?type=delete
@@ -157,6 +159,20 @@ WV.special = {
 	/** WikiVault's statistics page (특수:빈문서/WikiVault/Statistics, shown by WV.StatsFrame) */
 	isStats(wiki, parts) {
 		return WV.wiki.isHome(wiki) && parts.real === 'Blankpage' && parts.sub.replace(/_/g, ' ') === WV.CONST.STATS_SUBPAGE;
+	},
+
+	/**
+	 * The page 특수:문서편집/X edits, or null (another special page, or no page given:
+	 * the wiki's own form asks for one). The query is dropped, as the wiki does.
+	 * Taken from the full title, not parts.sub: that ends at the first '?', which may
+	 * belong to the page's title (특수:문서편집/누구?), and would edit another page.
+	 */
+	editTarget(parts, fullTitle) {
+		if (parts.real !== 'EditPage' || !parts.sub) return null;
+		const title = fullTitle.slice(fullTitle.indexOf('/') + 1)
+			.replace(/\?[\w.*%+-]+=[^?]*$/, '')
+			.replace(/_/g, ' ').trim();
+		return title && !WV.isSpecialTitle(title) ? title : null;
 	},
 
 	/** Is uri (a special page URI of this wiki) the page parts already shows? */
@@ -314,6 +330,12 @@ WV.SpecialView = class {
 			this.openRandom(WV.special.RANDOM[real]);
 			return;
 		}
+		const editTitle = WV.special.editTarget(parts, this.fullTitle);
+		if (editTitle) {
+			this.persist = false;
+			this.replaceWith(WV.uri.wiki(this.wiki, editTitle), 'source');
+			return;
+		}
 		if (WV.special.isStats(this.wiki, parts)) {
 			this.inner = new WV.StatsFrame(this);
 		} else if (WV.special.canFrame(this.wiki, parts) && await WV.special.frameAllowed(WV.SpecialFrame.url(parts))) {
@@ -345,12 +367,17 @@ WV.SpecialView = class {
 		}
 	}
 
-	/** Closes this tab for another one (a random page, a redirect to a page) */
-	replaceWith(uri) {
+	/**
+	 * Puts another tab in this one's place (a random page, a redirect to a page, the
+	 * page to edit); if that page is already open, only closes this tab.
+	 * mode: the mode to show the page in (view.requestMode), e.g. 'source'
+	 */
+	replaceWith(uri, mode) {
 		const tab = WV.tabs.findByUri(this.uri);
 		const wasActive = !!tab && WV.tabs.activeId === tab.id;
-		const opened = WV.tabs.open(uri, { activate: wasActive });
-		if (tab && opened !== tab) WV.tabs.close(tab.id);
+		const opened = WV.tabs.open(uri, { activate: wasActive, replace: tab ? tab.id : null });
+		if (mode && opened && opened.view.requestMode) opened.view.requestMode(mode);
+		if (tab && opened !== tab && WV.tabs.get(tab.id)) WV.tabs.close(tab.id);
 	}
 
 	async openRandom(how) {
