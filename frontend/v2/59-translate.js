@@ -177,15 +177,15 @@ WV.translate = {
 
 	/**
 	 * v1's legacy machine translation (POST /api/fast-translate, Google on the server):
-	 * plain text or HTML in, Korean text out.
+	 * plain text or HTML in, Korean text out. source: its language code (guessed if left out).
 	 */
-	async fastTranslate(prompt, signal) {
+	async fastTranslate(prompt, signal, source) {
 		let res;
 		try {
 			res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.FAST_TRANSLATE, {
 				method: 'POST',
 				headers: WV.auth.headers({ 'Content-Type': 'application/json' }),
-				body: JSON.stringify({ username: mw.config.get('wgUserName'), prompt }),
+				body: JSON.stringify({ username: mw.config.get('wgUserName'), prompt, source }),
 				signal
 			});
 		} catch (e) {

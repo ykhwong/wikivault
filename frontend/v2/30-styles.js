@@ -815,6 +815,25 @@ ${WV.wikiNightCss('os')}
 .wv2-wiki-titlebar .wv2-wiki-title { flex: 0 1 auto; min-width: 0; margin: 0; border-bottom: 0; overflow-wrap: anywhere; }
 .wv2-wiki-titlebar .wv2-icon-button { flex: none; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--wv2-fg-muted); }
 .wv2-wiki-titlebar .wv2-icon-button:not(:disabled):hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+/* 짧은 설명 under the title line (52-short-desc.js) */
+.wv2-shortdesc { min-height: 24px; margin: -6px 0 12px; font-size: 13px; line-height: 1.5; color: var(--wv2-fg-muted); }
+.wv2-shortdesc[hidden] { display: none; }
+.wv2-shortdesc-line { display: flex; align-items: center; gap: 4px; min-height: 24px; }
+.wv2-shortdesc-text { min-width: 0; overflow-wrap: anywhere; }
+.wv2-shortdesc-none { font-style: italic; }
+.wv2-shortdesc-source { flex: none; margin-left: 4px; padding: 0 5px; border: 1px solid var(--wv2-border); font-size: 11px; }
+.wv2-shortdesc .wv2-button, .wv2-shortdesc .wv2-icon-button, .wv2-shortdesc-input { box-sizing: border-box; flex: none; }
+.wv2-shortdesc-edit { display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--wv2-fg-muted); }
+.wv2-shortdesc-edit:not(:disabled):hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+.wv2-shortdesc-locked { opacity: 0.45; }
+.wv2-shortdesc .wv2-shortdesc-input { flex: 0 1 480px; }
+.wv2-shortdesc-count { flex: none; min-width: 24px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+.wv2-shortdesc-long { color: var(--wv2-banner-fg); font-weight: 600; }
+.wv2-shortdesc-foot { display: flex; flex-wrap: wrap; column-gap: 10px; min-height: 18px; margin-top: 2px; font-size: 12px; }
+.wv2-shortdesc-note { min-width: 80px; white-space: pre-line; }
+#wv2-root .wv2-shortdesc-langs { align-self: flex-start; font-size: 12px; }
+#wv2-root .wv2-shortdesc-langs:disabled { color: var(--wv2-fg-muted); opacity: 0.6; cursor: default; text-decoration: none; }
+.wv2-shortdesc-too-long, .wv2-shortdesc-error { color: var(--wv2-danger); }
 /* File pages (52-file-media.js): the file above the text, like the wiki's ImagePage */
 .wv2-file-media { margin: 0 0 1em; }
 .wv2-file-media .fullImageLink { margin: 0 0 0.5em; }

@@ -43,6 +43,7 @@ WV.WikiPageView = class {
 		this.readStale = true;
 		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
 		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)
+		this.shortDesc = new WV.ShortDesc(this); // under the title in read mode (52-short-desc.js)
 	}
 
 	// --- Building ---
@@ -200,7 +201,8 @@ WV.WikiPageView = class {
 		if (willRead) {
 			// The title line (title, copy) at once, grey lines until the text is in;
 			// wikiHtml.render() later keeps them (same container)
-			WV.wikiHtml.placeholder(this.readEl, this.wiki, this.pageTitle);
+			WV.wikiHtml.placeholder(this.readEl, this.wiki, this.pageTitle, this.shortDesc.el);
+			this.shortDesc.load();
 			this.statusEl.hidden = true;
 			this.readEl.hidden = false;
 		}
@@ -289,6 +291,7 @@ WV.WikiPageView = class {
 			this.translateButton.disabled = !doc.exists || doc.contentModel !== 'wikitext';
 			this.translateButton.title = doc.exists ? '한국어로 번역해 새 탭(제목 없음)에 넣기' : '없는 문서는 번역할 수 없습니다';
 		}
+		this.shortDesc.render(); // may it be edited? (enwiki: a matter of the page)
 		this.ctx.refresh();
 	}
 
@@ -351,7 +354,8 @@ WV.WikiPageView = class {
 				// A category without a page of its own still lists its members (52-category-list.js),
 				// a file kept on Commons still shows itself and Commons' description (52-file-media.js)
 				if (this.doc.exists || this.doc.ns === WV.categoryList.CATEGORY_NS || this.doc.ns === WV.fileMedia.FILE_NS) {
-					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title, pending).then((result) => {
+					if (!pending) this.shortDesc.load(); // load() asked already
+					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title, pending, this.shortDesc.el).then((result) => {
 						if (!result) return;
 						this.readReady = true;
 						this.scrollToFragment();
@@ -622,6 +626,10 @@ WV.WikiPageView = class {
 
 	/** 파일 → 저장, Ctrl+S, the 저장 button */
 	async save() {
+		if (this.shortDesc.isFocused()) {
+			this.shortDesc.save();
+			return false;
+		}
 		if (!this.doc || !this.canEdit()) return false;
 		if (this.useFrame) {
 			if (this.mode === 'read') await this.setMode((this.frame && this.frame.mode) || 'source');
@@ -764,6 +772,12 @@ WV.WikiPageView = class {
 		this.load();
 	}
 
+	/** The page got a new revision from read mode (짧은 설명 on enwiki): load it, stay in read mode */
+	reloadRead() {
+		this.requestedMode = 'read';
+		this.refresh();
+	}
+
 	/** 파일 → 다른 이름으로 저장: the editor's text (or the current revision's) */
 	saveAsSource() {
 		return {
@@ -799,6 +813,7 @@ WV.WikiPageView = class {
 	dispose() {
 		this.categoryBar.dispose();
 		this.outline.dispose();
+		this.shortDesc.dispose();
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		// The tab was closed: unsaved changes were given up (tabs.close asked first)

@@ -21,6 +21,7 @@
  * 26-spaces.js      Space interface, wiki space
  * 27-file-spaces.js Local space (a folder of this computer), cloud space (WikiVault server)
  * 29-category-sort.js  Category member groups (first letters) and count lines (pure; tested)
+ * 29-short-desc-text.js  {{Short description}} in wikitext, edit summaries (pure; tested)
  * 30-styles.js      CSS
  * 40-dialogs.js     OOUI dialogs inside the full-screen UI
  * 41-menu.js        Menu bar
@@ -28,6 +29,7 @@
  * 51-tab-views.js   Tab contents (placeholder for types not built yet)
  * 52-category-list.js  Members of category pages (하위 분류 / 문서 / 미디어) under their text
  * 52-file-media.js  File pages (파일:): the file itself above the text, Commons' description for shared files
+ * 52-short-desc.js  짧은 설명 under the title of a page tab: Wikidata's (enwiki: the page's), edited in place
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
  * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)
  * 54-frame-editor.js   kowiki's own editors in an iframe (veaction=editsource / edit)
@@ -45,6 +47,7 @@
  * 68-terminal-commands.js  Terminal commands: cd ls cat vi mv cp ... and Tab completion
  * 69-delete.js      Delete dialog of wiki page tabs: delete now, or request a speedy deletion
  * 69-protect.js     Protect dialog of wiki page tabs (and the terminal's pp)
+ * 69-short-desc-langs.js  짧은 설명 from another language's on Wikidata, machine-translated into Korean
  * 70-statusbar.js   Status bar (cursor Ln/Col, notification counts)
  * 71-notifications.js Notification boxes of the status bar (Echo alerts / notices)
  * 72-preferences.js 파일 → 기본 설정 (AI / 일반 설정, shared with v1)
@@ -89,6 +92,8 @@ WV.CONST = {
 	//   summary(label): edit summary of the tagging edit
 	//   notify: tell the page's creator (enwiki convention), with db-<code>-notice
 	// Reason presets come from the wiki itself (MediaWiki:Deletereason-dropdown).
+	// localShortDesc: pages have their own {{Short description|…}} (52-short-desc.js);
+	//   elsewhere the short description is the Wikidata item's.
 	WIKIS: {
 		kowiki: {
 			host: 'ko.wikipedia.org',
@@ -107,6 +112,7 @@ WV.CONST = {
 			host: 'en.wikipedia.org',
 			lang: 'en',
 			label: '영어 위키백과',
+			localShortDesc: true,
 			speedy: {
 				tracking: 'Template:Db-meta',
 				tag: (code) => '{{db-' + code.toLowerCase() + '}}',

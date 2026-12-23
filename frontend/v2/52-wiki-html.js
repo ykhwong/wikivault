@@ -33,13 +33,14 @@ WV.wikiHtml = {
 	 * Renders a page into container. Returns the parse result (null if missing).
 	 * Later calls on the same container win over slower earlier ones.
 	 * pending: a prefetch() of that page already under way (the page tab starts it early)
+	 * subtitle: an element kept under the title line (the page tab's 짧은 설명, 52-short-desc.js)
 	 */
-	async render(container, wiki, title, pending) {
+	async render(container, wiki, title, pending, subtitle) {
 		const token = (container.wv2RenderToken || 0) + 1;
 		container.wv2RenderToken = token;
 		// The title line first, grey lines where the text will be (the page tab may
 		// have put them there already, before read() answered)
-		this.placeholder(container, wiki, title);
+		this.placeholder(container, wiki, title, subtitle);
 		// The text, a file page's file and a category's members are asked together
 		const { parse, file: filePromise, members } = pending || this.prefetch(wiki, title);
 		let result;
@@ -66,7 +67,7 @@ WV.wikiHtml = {
 			WV.categoryList.attach(wrap, wiki, title, isCurrent, members);
 			return null;
 		}
-		this.show(container, wiki, result, { titleActions: true, fadeIn: true });
+		this.show(container, wiki, result, { titleActions: true, fadeIn: true, subtitle });
 		// At once, before the outline (63-outline.js) scans the new text for headings
 		if (file) WV.fileMedia.decorate(container.querySelector('.wv2-wiki-html .mw-body-content'), wiki, file);
 		// 하위 분류 / 문서 / 미디어 of a category page (52-category-list.js): not in action=parse
@@ -79,7 +80,7 @@ WV.wikiHtml = {
 	 * icon, working already) and grey lines where the text will be. Kept if it is
 	 * already there (same container), only the title is brought up to date.
 	 */
-	placeholder(container, wiki, title) {
+	placeholder(container, wiki, title, subtitle) {
 		const pending = this.pendingWrap(container);
 		if (pending && pending.dataset.wiki === wiki) {
 			const heading = pending.querySelector('.wv2-wiki-title');
@@ -89,7 +90,7 @@ WV.wikiHtml = {
 		}
 		const heading = WV.h('h1', { class: 'wv2-wiki-title', dataset: { page: title } }, title);
 		container.replaceChildren(WV.h('div', { class: 'wv2-wiki-html wv2-wiki-pending', dataset: { wiki } },
-			this.titleRow(heading), WV.loading.skeleton('문서를 불러오는 중…')));
+			this.titleRow(heading), subtitle || null, WV.loading.skeleton('문서를 불러오는 중…')));
 	},
 
 	pendingWrap(container) {
@@ -101,6 +102,7 @@ WV.wikiHtml = {
 	 * Puts parsed HTML ({displayTitle, html} from action=parse) into container.
 	 * options.titleActions: the copy icon right after the title (pages, not source
 	 * previews), as in v1; the title line of a placeholder() there is reused.
+	 * options.subtitle: an element under the title line, moved here from the placeholder
 	 * options.fadeIn: the text fades in (after a placeholder, not for live previews)
 	 */
 	show(container, wiki, result, options = {}) {
@@ -116,9 +118,13 @@ WV.wikiHtml = {
 		this.fixLinks(body, wiki);
 		const top = titlebar || (options.titleActions ? this.titleRow(heading) : heading);
 		// A new wrapper (not the placeholder's): the outline watches the container's children
-		const wrap = WV.h('div', { class: 'wv2-wiki-html' }, top, body);
+		// Moving an element drops the focus: give it back if the subtitle is being edited
+		const subtitle = options.subtitle || null;
+		const focused = subtitle && subtitle.contains(document.activeElement) ? document.activeElement : null;
+		const wrap = WV.h('div', { class: 'wv2-wiki-html' }, top, subtitle, body);
 		this.markPage(wrap, wiki, result.title);
 		container.replaceChildren(wrap);
+		if (focused) focused.focus();
 	},
 
 	/**
