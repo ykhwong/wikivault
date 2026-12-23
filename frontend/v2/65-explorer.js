@@ -19,6 +19,10 @@
 //   get the translation priority of the 번역 제안 as bars (3 high / 2 mid / 1 low:
 //   en, ja, zh all there / two of them / fewer; priority()).
 //   Click or Enter: own tab, in read mode; arrow keys: preview tab (debounced).
+//   Searched name with no page (wiki: the exact title, redirects count as pages) or no
+//   file (local, cloud: the name, case aside) of its own yet: a first row "X 문서 만들기"
+//   opens it as a new page (wiki: source mode, WV.searchbox.createPage; greyed without
+//   the right to create it), above a separator.
 // Defaults: kowiki, (일반), redirects left out. The last choice is kept per browser.
 
 WV.explorer = {
@@ -299,10 +303,33 @@ WV.explorer = {
 				items.push({ kind: 'other', path: itemPath, label });
 			}
 		});
-		this.setItems(items);
-		if (!items.length) {
-			this.setStatus(filter ? '"' + this.state.filter + '"이(가) 들어간 이름이 없습니다.' : '빈 폴더입니다. "새 문서"로 문서를 만들 수 있습니다.');
+		const found = items.length;
+		const name = this.state.filter;
+		if (name && !items.some((it) => (it.kind === 'page' || it.kind === 'both') && it.label.toLowerCase() === filter)) {
+			let valid = true;
+			try {
+				WV.FileSpace.segmentFor(name, 'file');
+			} catch (e) {
+				valid = false; // not a possible file name: no row
+			}
+			if (valid) this.addCreateItem(items, { name, label: name, canCreate: true });
 		}
+		this.setItems(items);
+		if (!found) {
+			this.showNote(filter ? '"' + this.state.filter + '"이(가) 들어간 이름이 없습니다.' : '빈 폴더입니다. "새 문서"로 문서를 만들 수 있습니다.');
+		}
+	},
+
+	/** The "X 문서 만들기" row first (above a separator when other rows follow) */
+	addCreateItem(items, create) {
+		if (items.length) items[0].sepBefore = true;
+		items.unshift(Object.assign({ kind: 'create' }, create));
+	},
+
+	/** A message in the list: alone, or under the rows shown (the "X 문서 만들기" row) */
+	showNote(text) {
+		if (!this.items.length) this.setStatus(text);
+		else this.listEl.append(WV.h('div', { class: 'wv2-explorer-status' }, text));
 	},
 
 	renderFileBar(scheme, status, result) {
@@ -412,7 +439,11 @@ WV.explorer = {
 			okLabel: '만들기',
 			help: '.wiki 파일로 만들어집니다. 이름 안의 "/"는 폴더가 아니라 이름의 일부입니다. 첫 저장 때 파일이 생깁니다.'
 		});
-		if (name === null) return;
+		if (name !== null) this.openNewFile(name);
+	},
+
+	/** A new document of that name in the folder shown, as a tab (the file appears on the first save) */
+	async openNewFile(name) {
 		try {
 			const segment = WV.FileSpace.segmentFor(name, 'file');
 			const path = WV.FileSpace.join(WV.FileSpace.segments(this.state.filePaths[this.state.space]).concat(segment));
@@ -567,16 +598,22 @@ WV.explorer = {
 				return [];
 			})
 			: Promise.resolve([]);
+		// The searched title itself, when no page has it yet (first page only)
+		const nsName = table.byId.get(s.ns).name;
+		const missing = s.prefix && !s.stack.length
+			? WV.searchbox.creatable(s.wiki, s.ns === 0 ? s.prefix : nsName + ':' + s.prefix)
+			: Promise.resolve(null);
 		let result;
 		let redirected;
+		let create;
 		try {
-			[result, redirected] = await Promise.all([WV.spaces.wiki(s.wiki).listPages({
+			[result, redirected, create] = await Promise.all([WV.spaces.wiki(s.wiki).listPages({
 				ns: s.ns,
 				prefix: s.prefix,
 				redirects: s.redirects,
 				limit: s.pageSize,
 				next: s.current
-			}), viaRedirects]);
+			}), viaRedirects, missing]);
 		} catch (e) {
 			if (token !== this.loadToken) return;
 			console.warn('WikiVault v2: listing failed', e);
@@ -586,13 +623,14 @@ WV.explorer = {
 		}
 		if (token !== this.loadToken) return;
 		s.next = result.next;
-		const nsName = table.byId.get(s.ns).name;
 		const label = (title) => (s.ns === 0 || !title.startsWith(nsName + ':') ? title : title.slice(nsName.length + 1));
 		const items = redirected.map((r) => ({ kind: 'page', title: r.title, from: r.from, label: label(r.title) }))
 			.concat(result.pages.map((p) => ({ kind: 'page', title: p.title, redirect: p.redirect, label: label(p.title) })));
 		if (redirected.length && result.pages.length) items[redirected.length].sepBefore = true;
+		const found = items.length;
+		if (create) this.addCreateItem(items, { title: create.title, label: label(create.title), canCreate: create.canCreate });
 		this.setItems(items);
-		if (!items.length) this.setStatus(s.prefix ? '"' + s.prefix + '"(으)로 시작하는 문서가 없습니다.' : '문서가 없습니다.');
+		if (!found) this.showNote(s.prefix ? '"' + s.prefix + '"(으)로 시작하는 문서가 없습니다.' : '문서가 없습니다.');
 		else this.annotate(token, s.wiki, items);
 		this.updatePager(false);
 	},
@@ -849,6 +887,18 @@ WV.explorer = {
 
 	/** One row of the list (wiki pages get a slot for their languages, showLangs) */
 	itemElement(item, index, tips) {
+		if (item.kind === 'create') {
+			item.el = WV.h('div', {
+				class: 'wv2-explorer-item wv2-explorer-create' + (item.canCreate ? '' : ' wv2-disabled'),
+				role: 'option',
+				'aria-selected': 'false',
+				'aria-disabled': item.canCreate ? null : 'true',
+				title: !item.canCreate ? '이 문서를 만들 권한이 없습니다'
+					: item.title ? item.title + ' (새 탭에서 원본 편집으로 엽니다)' : '이 폴더에 새 문서(.wiki)를 만듭니다',
+				onclick: () => this.activateItem(index)
+			}, WV.icon('newPage'), WV.h('span', { class: 'wv2-explorer-label' }, '"' + item.label + '" 문서 만들기'));
+			return item.el;
+		}
 		const folderLike = item.kind === 'folder' || item.kind === 'both';
 		const openPage = item.kind === 'both' ? WV.h('button', {
 			type: 'button',
@@ -916,6 +966,11 @@ WV.explorer = {
 		}
 		this.select(index, false);
 		clearTimeout(this.previewTimer);
+		if (item.kind === 'create') {
+			if (item.title) WV.searchbox.createPage(this.state.wiki, item.title, item.canCreate);
+			else this.openNewFile(item.name);
+			return;
+		}
 		if (item.kind === 'other') WV.notify('"' + item.label + '"은(는) 위키 문서(.wiki)가 아니어서 열 수 없습니다.');
 		else this.openRead(item.uri || WV.uri.wiki(this.state.wiki, item.title));
 	},

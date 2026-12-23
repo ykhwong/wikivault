@@ -8,6 +8,9 @@
 // Each suggestion also shows, as v1 did, in how many other languages it exists, and
 // outside kowiki whether kowiki has it and its translation priority: the explorer's
 // marks (65-explorer.js langParts, sharing its cache). The ko mark opens the Korean page.
+// When the typed title itself does not exist, a last row "X 문서 만들기" opens that
+// page as a tab in source mode (creatable / createPage, shared with the explorer);
+// without the right to create it the row stays, greyed, and says so.
 
 WV.searchbox = {
 	DEBOUNCE_MS: 200,
@@ -55,15 +58,17 @@ WV.searchbox = {
 			this.show([]);
 			return;
 		}
-		let pages = [];
-		try {
-			pages = await WV.searchbox.complete(wiki, query, { limit: this.LIMIT, ns: 0, details: true });
-		} catch (e) {
-			console.warn('WikiVault v2: completion search failed', e);
-		}
+		const [pages, missing] = await Promise.all([
+			WV.searchbox.complete(wiki, query, { limit: this.LIMIT, ns: 0, details: true }).catch((e) => {
+				console.warn('WikiVault v2: completion search failed', e);
+				return [];
+			}),
+			this.creatable(wiki, query)
+		]);
 		if (token !== this.token) return; // a newer query is on its way
 		this.show(pages.map((p) => Object.assign({ kind: 'page' }, p))
-			.concat([{ kind: 'search', title: query }]), wiki);
+			.concat([{ kind: 'search', title: query }])
+			.concat(missing ? [{ kind: 'create', title: missing.title, canCreate: missing.canCreate }] : []), wiki);
 		this.annotate(token, wiki, this.items);
 	},
 
@@ -156,8 +161,56 @@ WV.searchbox = {
 			}));
 	},
 
+	/**
+	 * The typed title, when no page has it (redirects count as pages) and it could be
+	 * one: { title (normalized, with its namespace), canCreate (intestactions=create) }.
+	 * null when the page exists, the title is invalid, special or another wiki's
+	 * (interwiki prefix), or the lookup failed. Shared with the explorer (65-explorer.js).
+	 * @returns {Promise<{title: string, canCreate: boolean}|null>}
+	 */
+	async creatable(wiki, title) {
+		if (!title || WV.isSpecialTitle(title)) return null;
+		let res;
+		try {
+			res = await WV.wiki.call(WV.wiki.api(wiki).get({
+				action: 'query',
+				titles: title,
+				prop: 'info',
+				intestactions: 'create',
+				formatversion: 2
+			}));
+		} catch (e) {
+			console.warn('WikiVault v2: title lookup failed', e);
+			return null;
+		}
+		const q = res.query || {};
+		const page = q.pages && q.pages[0];
+		if (!page || !page.missing || page.invalid || page.special || (q.interwiki && q.interwiki.length)) return null;
+		return { title: page.title, canCreate: !!(page.actions && page.actions.create) };
+	},
+
+	/**
+	 * Opens a page that does not exist yet as a tab, in source mode, to write it
+	 * (an open tab of it switches to source mode, as terminal vi does).
+	 * Without the right to create it, only says so.
+	 */
+	createPage(wiki, title, canCreate) {
+		if (!canCreate) {
+			WV.notify('"' + title + '" 문서를 만들 권한이 없습니다.' + (mw.config.get('wgUserName') ? '' : ' 로그인해 주세요.'));
+			return;
+		}
+		const tab = WV.tabs.open(WV.uri.wiki(wiki, title));
+		if (tab && tab.view.requestMode) tab.view.requestMode('source');
+	},
+
 	/** One suggestion: image (or a placeholder), title (+ redirect), short description */
 	optionContent(item) {
+		if (item.kind === 'create') {
+			return [WV.h('span', { class: 'wv2-search-thumb wv2-search-thumb-icon' }, WV.icon('newPage')),
+				WV.h('span', { class: 'wv2-search-text' },
+					WV.h('span', { class: 'wv2-search-title' }, '"' + item.title + '" 문서 만들기'),
+					item.canCreate ? null : WV.h('span', { class: 'wv2-search-desc' }, '이 문서를 만들 권한이 없습니다'))];
+		}
 		if (item.kind === 'search') {
 			return [WV.h('span', { class: 'wv2-search-thumb wv2-search-thumb-icon' }, WV.icon('search')),
 				WV.h('span', { class: 'wv2-search-text' }, WV.h('span', { class: 'wv2-search-title' }, '"' + item.title + '"이(가) 포함된 문서 검색'))];
@@ -176,9 +229,12 @@ WV.searchbox = {
 		this.selected = -1;
 		items.forEach((item) => { item.metaEl = wiki && item.kind === 'page' ? this.langSlot() : null; });
 		this.dropdown.replaceChildren(...items.map((item, index) => WV.h('li', {
-			class: 'wv2-search-option' + (item.kind === 'search' ? ' wv2-search-fulltext' : ''),
+			class: 'wv2-search-option' + (item.kind === 'search' ? ' wv2-search-fulltext' : '') +
+				(item.kind === 'create' ? ' wv2-search-create' + (item.canCreate ? '' : ' wv2-disabled') : ''),
 			role: 'option',
-			title: item.kind === 'page' ? item.title : null,
+			'aria-disabled': item.kind === 'create' && !item.canCreate ? 'true' : null,
+			title: item.kind === 'page' ? item.title
+				: item.kind === 'create' ? (item.canCreate ? '새 탭에서 원본 편집으로 엽니다' : '이 문서를 만들 권한이 없습니다') : null,
 			onmousedown: (e) => {
 				e.preventDefault(); // keep the focus in the input
 				this.pick(index);
@@ -221,7 +277,8 @@ WV.searchbox = {
 		if (!item) return;
 		const wiki = this.wiki;
 		this.close();
-		WV.tabs.open(item.kind === 'search' ? WV.searchUri(wiki, item.title) : WV.uri.wiki(wiki, item.title));
+		if (item.kind === 'create') this.createPage(wiki, item.title, item.canCreate);
+		else WV.tabs.open(item.kind === 'search' ? WV.searchUri(wiki, item.title) : WV.uri.wiki(wiki, item.title));
 	},
 
 	// Enter on the typed text: the page itself if it exists, else a search

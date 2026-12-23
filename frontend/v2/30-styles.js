@@ -215,6 +215,10 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-search-option.wv2-selected .wv2-explorer-meta, .wv2-search-option.wv2-selected .wv2-explorer-ko,
 .wv2-search-option.wv2-selected .wv2-priority { color: inherit; }
 .wv2-search :disabled { opacity: 0.6; cursor: not-allowed; }
+/* "X 문서 만들기": the typed title has no page yet */
+.wv2-search-create .wv2-search-thumb { height: 24px; background: none; }
+.wv2-search-option.wv2-search-create .wv2-search-title { font-weight: normal; }
+.wv2-search-create.wv2-disabled { opacity: 0.6; }
 .wv2-close {
 	display: flex;
 	align-items: center;
@@ -691,6 +695,9 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-explorer-from { font-size: 11px; color: var(--wv2-fg-muted); }
 .wv2-explorer-item.wv2-selected .wv2-explorer-from { color: inherit; opacity: 0.85; }
 .wv2-explorer-sep { height: 1px; margin: 4px 8px; background: var(--wv2-border); }
+/* "X 문서 만들기" (no page/file has the searched name yet) */
+.wv2-explorer-item.wv2-explorer-create:not(.wv2-selected) { color: var(--wv2-link); }
+.wv2-explorer-item.wv2-explorer-create.wv2-disabled { opacity: 0.6; }
 /* Right side of a wiki page: kowiki has it (ko, struck through when not), other languages */
 .wv2-explorer-meta { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--wv2-fg-muted); font-style: normal; }
 .wv2-explorer-meta:empty { display: none; }
