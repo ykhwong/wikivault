@@ -54,6 +54,7 @@ WV.ICONS = {
 	globe: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.1" fill="none"/><path d="M2 8h12M8 2c-2 2-2 10 0 12M8 2c2 2 2 10 0 12" stroke="currentColor" stroke-width="1.1" fill="none"/></svg>',
 	chevron: '<svg viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	copy: '<svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M3.5 10.5h-1V2.5h7.5v1" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	edit: '<svg viewBox="0 0 16 16"><path d="M3 13l.7-3L11 2.7l2.3 2.3L6 12.3zM9.4 4.3l2.3 2.3" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	menu: '<svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
 	translate: '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h7M5 2v1.5M3 3.5c.6 2.4 2.2 4.3 4.5 5.3M7 3.5c-.6 2.6-2.4 4.7-5 5.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8.5 14.5l3-7.5 3 7.5M9.6 12h3.8" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	// Translation priority (00-constants.js SUGGEST_CATEGORIES): 3 / 2 / 1 bars

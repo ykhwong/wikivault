@@ -1002,7 +1002,8 @@ WV.explorer = {
 // The other languages of a page, from its 🌐 count (explorer rows, page tab toolbar):
 // kowiki, enwiki, zhwiki, jawiki first, then the rest by their Korean names. A click
 // opens that page as a tab (the wiki is added to WV.CONST.WIKIS, 21-wiki-list.js);
-// Ctrl/Shift+click opens it in a browser tab.
+// Ctrl/Shift+click opens it in a browser tab. The pencil in the head opens the page's
+// Wikidata item at its Wikipedia links, to edit them there.
 WV.langLinks = {
 	popup: null,
 	anchor: null,
@@ -1035,7 +1036,17 @@ WV.langLinks = {
 				}
 			}
 		});
-		const popup = this.mount(anchor, '다른 언어로 보기', [this.filterEl, this.listEl], { filterEl: this.filterEl, listEl: this.listEl });
+		const head = [WV.h('span', {}, '다른 언어로 보기'), WV.h('button', {
+			type: 'button',
+			class: 'wv2-lang-edit',
+			title: '위키데이터에서 언어 링크 수정 (새 탭)',
+			'aria-label': '위키데이터에서 언어 링크 수정 (새 탭)',
+			onclick: () => {
+				this.close();
+				WV.wikiHtml.openWikidata(wiki, title, 'sitelinks-wikipedia');
+			}
+		}, WV.icon('edit'))];
+		const popup = this.mount(anchor, head, [this.filterEl, this.listEl], { filterEl: this.filterEl, listEl: this.listEl });
 		try {
 			this.links = await this.load(wiki, title);
 		} catch (e) {
@@ -1052,7 +1063,7 @@ WV.langLinks = {
 
 	/**
 	 * The popup under the 🌐 anchor (also the 인터위키 연결 popup, 69-interwiki.js):
-	 * a head line, then the given nodes. Esc or a click outside closes it; ↑/↓ move
+	 * a head line (text or nodes), then the given nodes. Esc or a click outside closes it; ↑/↓ move
 	 * between the .wv2-menu-entry rows of parts.listEl, ↑ on the first one goes back to
 	 * parts.filterEl. Both can be swapped later with setParts().
 	 * @returns {HTMLElement} the popup (this.popup until it is closed)

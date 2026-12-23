@@ -716,7 +716,10 @@ button.wv2-explorer-langs { border: 0; background: none; padding: 0 2px; border-
 button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background: var(--wv2-hover-bg); color: var(--wv2-link); }
 /* 🌐 → other languages of a page (WV.langLinks, 65-explorer.js) */
 .wv2-lang-menu { width: 340px; max-width: calc(100vw - 16px); max-height: min(60vh, 480px); display: flex; flex-direction: column; z-index: 30; }
-.wv2-lang-head { flex: none; padding: 4px 12px 6px; font-size: 12px; font-weight: 600; color: var(--wv2-fg-muted); }
+.wv2-lang-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 12px 6px; font-size: 12px; font-weight: 600; color: var(--wv2-fg-muted); }
+.wv2-lang-edit { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--wv2-radius); background: none; color: inherit; cursor: pointer; }
+.wv2-lang-edit .wv2-icon { width: 14px; height: 14px; }
+.wv2-lang-edit:hover, .wv2-lang-edit:focus-visible { background: var(--wv2-hover-bg); color: var(--wv2-link); }
 .wv2-lang-filter { flex: none; margin: 0 8px 6px; width: auto; }
 .wv2-lang-filter[hidden] { display: none; }
 .wv2-lang-list { flex: 1; min-height: 0; overflow-y: auto; }

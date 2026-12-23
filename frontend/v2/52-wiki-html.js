@@ -202,15 +202,18 @@ WV.wikiHtml = {
 		}, WV.icon('menu'));
 	},
 
-	/** The page's Wikidata item (pageprops of its own wiki) in a browser tab */
-	async openWikidata(wiki, title) {
+	/**
+	 * The page's Wikidata item (pageprops of its own wiki) in a browser tab.
+	 * fragment: a section of the item page, e.g. 'sitelinks-wikipedia' (its Wikipedia links)
+	 */
+	async openWikidata(wiki, title, fragment) {
 		const opened = await WV.openExternalLater(async () => {
 			const res = await WV.wiki.call(WV.wiki.api(wiki).get({
 				action: 'query', titles: title, prop: 'pageprops', ppprop: 'wikibase_item', redirects: 1, formatversion: 2
 			}));
 			const page = ((res.query && res.query.pages) || [])[0];
 			const id = page && page.pageprops && page.pageprops.wikibase_item;
-			return id ? 'https://www.wikidata.org/wiki/Special:EntityPage/' + encodeURIComponent(id) : null;
+			return id ? 'https://www.wikidata.org/wiki/Special:EntityPage/' + encodeURIComponent(id) + (fragment ? '#' + fragment : '') : null;
 		});
 		if (!opened) WV.notify('위키데이터 항목을 찾을 수 없습니다.', { type: 'error' });
 	},
