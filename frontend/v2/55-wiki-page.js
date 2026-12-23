@@ -195,8 +195,8 @@ WV.WikiPageView = class {
 		// WV.tabs.open() activates the tab, and source mode needs no parse.
 		await null;
 		const willRead = !this.requestedMode || this.requestedMode === 'read';
-		this.readPrefetch = willRead ? this.space.parse(this.uri) : null;
-		if (this.readPrefetch) this.readPrefetch.catch(() => {}); // no unhandled rejection when dropped
+		// (with a file page's file and a category's member lists: WV.wikiHtml.prefetch)
+		this.readPrefetch = willRead ? WV.wikiHtml.prefetch(this.wiki, this.pageTitle, this.uri) : null;
 		if (willRead) {
 			// The title line (title, copy) at once, grey lines until the text is in;
 			// wikiHtml.render() later keeps them (same container)

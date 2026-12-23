@@ -10,9 +10,29 @@
 
 WV.wikiHtml = {
 	/**
+	 * Starts every request render() needs, all at once: the page text (action=parse),
+	 * the file of a file page (52-file-media.js) and the member lists of a category
+	 * (52-category-list.js). The last two cost nothing for other pages. The page tab
+	 * calls it alongside read(); render() otherwise. uri: the page's wiki:// URI, if
+	 * the caller has it.
+	 */
+	prefetch(wiki, title, uri) {
+		const parse = WV.spaces.wiki(wiki).parse(uri || WV.uri.wiki(wiki, title));
+		const file = WV.fileMedia.load(wiki, title).catch((e) => {
+			console.warn('WikiVault v2: file info failed', wiki, title, e);
+			return null;
+		});
+		const members = WV.categoryList.load(wiki, title);
+		// no unhandled rejection when dropped (missing page, draft, error)
+		parse.catch(() => {});
+		members.catch(() => {});
+		return { parse, file, members };
+	},
+
+	/**
 	 * Renders a page into container. Returns the parse result (null if missing).
 	 * Later calls on the same container win over slower earlier ones.
-	 * pending: a parse() of that page already under way (the page tab starts it early)
+	 * pending: a prefetch() of that page already under way (the page tab starts it early)
 	 */
 	async render(container, wiki, title, pending) {
 		const token = (container.wv2RenderToken || 0) + 1;
@@ -20,15 +40,11 @@ WV.wikiHtml = {
 		// The title line first, grey lines where the text will be (the page tab may
 		// have put them there already, before read() answered)
 		this.placeholder(container, wiki, title);
-		// A file page also shows the file, and Commons' description for a shared file
-		// (52-file-media.js); null for other pages. Asked alongside the parse.
-		const filePromise = WV.fileMedia.load(wiki, title).catch((e) => {
-			console.warn('WikiVault v2: file info failed', wiki, title, e);
-			return null;
-		});
+		// The text, a file page's file and a category's members are asked together
+		const { parse, file: filePromise, members } = pending || this.prefetch(wiki, title);
 		let result;
 		try {
-			result = await (pending || WV.spaces.wiki(wiki).parse(WV.uri.wiki(wiki, title)));
+			result = await parse;
 		} catch (e) {
 			if (container.wv2RenderToken !== token) return null;
 			console.warn('WikiVault v2: parse failed', wiki, title, e);
@@ -47,14 +63,14 @@ WV.wikiHtml = {
 			// A category lists its members even without a page of its own
 			const wrap = WV.h('div', { class: 'wv2-wiki-html' });
 			container.appendChild(wrap);
-			WV.categoryList.attach(wrap, wiki, title, isCurrent);
+			WV.categoryList.attach(wrap, wiki, title, isCurrent, members);
 			return null;
 		}
 		this.show(container, wiki, result, { titleActions: true, fadeIn: true });
 		// At once, before the outline (63-outline.js) scans the new text for headings
 		if (file) WV.fileMedia.decorate(container.querySelector('.wv2-wiki-html .mw-body-content'), wiki, file);
 		// 하위 분류 / 문서 / 미디어 of a category page (52-category-list.js): not in action=parse
-		WV.categoryList.attach(container.querySelector('.wv2-wiki-html'), wiki, result.title, isCurrent);
+		WV.categoryList.attach(container.querySelector('.wv2-wiki-html'), wiki, result.title, isCurrent, members);
 		return result;
 	},
 

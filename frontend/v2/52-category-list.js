@@ -23,24 +23,61 @@ WV.categoryList = {
 	},
 
 	/**
-	 * Appends the member lists to parent when title is a category. isCurrent() turns
-	 * false once the container shows something else (a newer render): nothing is
-	 * drawn then.
+	 * Everything the member lists need, asked all at once: the category's counts and
+	 * the wiki's collation, and the first page of each kind with its details.
+	 * Resolves to null when title is not a category (no request then: the namespace
+	 * table is cached). WV.wikiHtml starts it together with action=parse, so the
+	 * lists do not wait for the page text.
 	 */
-	async attach(parent, wiki, title, isCurrent) {
+	async load(wiki, title) {
 		let category = false;
 		try {
 			category = await this.isCategory(wiki, title);
 		} catch (e) {
 			console.warn('WikiVault v2: namespace table failed', wiki, e);
 		}
-		if (!category || !isCurrent()) return;
+		if (!category) return null;
+		const api = WV.wiki.api(wiki);
+		// cmtitle is normalized by the API: the member lists need not wait for the
+		// category's own title and counts
+		const ctx = { wiki, api, title, name: '', info: {}, collation: 'uppercase' };
+		const sections = this.KINDS.map((k) => Object.assign({ ctx, cont: null, stack: [] }, k));
+		const [res, ...firsts] = await Promise.all([
+			api.get({
+				action: 'query',
+				titles: title,
+				prop: 'categoryinfo',
+				meta: 'siteinfo',
+				siprop: 'general',
+				formatversion: 2
+			}),
+			...sections.map((s) => this.loadPage(s, null))
+		]);
+		const page = (res.query && res.query.pages && res.query.pages[0]) || {};
+		ctx.title = page.title || title;
+		ctx.name = ctx.title.slice(ctx.title.indexOf(':') + 1);
+		ctx.info = page.categoryinfo || {};
+		ctx.collation = (res.query && res.query.general && res.query.general.categorycollation) || 'uppercase';
+		return { sections, firsts };
+	},
+
+	/**
+	 * Appends the member lists to parent when title is a category. loaded: a load()
+	 * of that title already under way (started alongside the page text); asked here
+	 * otherwise. isCurrent() turns false once the container shows something else
+	 * (a newer render): nothing is drawn then.
+	 */
+	async attach(parent, wiki, title, isCurrent, loaded) {
+		const data = loaded || this.load(wiki, title);
+		// Not a category: known without a request (cached namespace table)
+		if (!(await this.isCategory(wiki, title).catch(() => false)) || !isCurrent()) return;
 		const lang = wiki.replace(/wiki$/, '');
 		const el = WV.h('div', { class: 'wv2-category-list', lang, dir: 'ltr' },
 			WV.h('div', { class: 'wv2-category-status' }, WV.loading.bar('분류 목록을 불러오는 중…')));
 		parent.appendChild(el);
 		try {
-			await this.fill(el, wiki, title, isCurrent);
+			const result = await data;
+			if (result && isCurrent()) this.fill(el, result);
 		} catch (e) {
 			if (!isCurrent()) return;
 			console.warn('WikiVault v2: category members failed', wiki, title, e);
@@ -48,28 +85,8 @@ WV.categoryList = {
 		}
 	},
 
-	async fill(el, wiki, title, isCurrent) {
-		const api = WV.wiki.api(wiki);
-		const res = await api.get({
-			action: 'query',
-			titles: title,
-			prop: 'categoryinfo',
-			meta: 'siteinfo',
-			siprop: 'general',
-			formatversion: 2
-		});
-		const page = (res.query && res.query.pages && res.query.pages[0]) || {};
-		const ctx = {
-			wiki,
-			api,
-			title: page.title || title,
-			name: (page.title || title).slice((page.title || title).indexOf(':') + 1),
-			info: page.categoryinfo || {},
-			collation: (res.query && res.query.general && res.query.general.categorycollation) || 'uppercase'
-		};
-		const sections = this.KINDS.map((k) => Object.assign({ ctx, cont: null, stack: [] }, k));
-		const firsts = await Promise.all(sections.map((s) => this.loadPage(s, null)));
-		if (!isCurrent()) return;
+	/** Draws what load() brought */
+	fill(el, { sections, firsts }) {
 		const shown = sections.filter((s, i) => firsts[i].members.length);
 		if (!shown.length) {
 			el.replaceChildren(WV.h('p', null, '현재 이 분류에는 문서나 미디어가 하나도 없습니다.'));
