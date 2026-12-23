@@ -283,6 +283,32 @@ WV.tabs = {
 		return true;
 	},
 
+	/**
+	 * Closes every tab; asks once first if any has unsaved changes.
+	 * @returns {Promise<boolean>} whether they were closed
+	 */
+	async closeAll() {
+		if (!this.list.length) return false;
+		const dirty = this.list.filter((t) => t.dirty);
+		if (dirty.length) {
+			const what = dirty.length === 1
+				? '"' + dirty[0].view.title + '"에'
+				: '탭 ' + dirty.length + '개에';
+			const ok = await WV.dialog.confirm(
+				what + ' 저장하지 않은 변경 사항이 있습니다. 저장하지 않고 모두 닫을까요?',
+				{ title: '모든 탭 닫기', okLabel: '저장하지 않고 닫기', destructive: true }
+			);
+			if (!ok) return false;
+		}
+		[...this.list].forEach((tab) => this.remove(tab));
+		this.activeId = null;
+		this.toolbar.replaceChildren();
+		this.refreshBreadcrumb();
+		this.saveToHash();
+		WV.events.emit('tabs');
+		return true;
+	},
+
 	/** Takes a tab out of the list and the page, without asking (close() asks) */
 	remove(tab) {
 		this.list.splice(this.list.indexOf(tab), 1);

@@ -302,7 +302,8 @@ WV.app = {
 					{ label: '모두 저장', shortcut: 'Ctrl+Shift+S', run: () => WV.saveAll(), enabled: () => WV.tabs.hasDirty() },
 					'-',
 					{ label: '기본 설정', run: () => WV.preferences.open() },
-					{ label: '편집 탭 닫기', run: closeActiveTab, enabled: () => !!WV.tabs.active() }
+					{ label: '현재 탭 닫기', run: closeActiveTab, enabled: () => !!WV.tabs.active() },
+					{ label: '모든 탭 닫기', run: () => WV.tabs.closeAll(), enabled: () => WV.tabs.list.length > 0 }
 				]
 			},
 			{
