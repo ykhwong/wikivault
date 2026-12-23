@@ -22,7 +22,7 @@ WV.SearchView = class {
 			target: '_blank',
 			rel: 'noopener'
 		}, WV.icon('page'), '위키백과에서 검색'));
-		this.info = WV.h('p', { class: 'wv2-search-info' }, '검색하는 중…');
+		this.info = WV.h('div', { class: 'wv2-search-info' }, WV.loading.bar('검색하는 중…'));
 		this.list = WV.h('ol', { class: 'wv2-search-results' });
 		this.more = WV.h('button', { type: 'button', class: 'wv2-button', hidden: true, onclick: () => this.load() }, '더 보기');
 		panel.appendChild(WV.h('div', { class: 'wv2-search-page' },

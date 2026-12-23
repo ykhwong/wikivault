@@ -273,3 +273,39 @@ WV.tabLink = (uri, href, attrs, ...children) => WV.h('a', Object.assign({
 		WV.redirects.open(uri);
 	}
 }, attrs || {}), ...children);
+
+// Loading indicators instead of "불러오는 중…" text (CSS in 30-styles.js). Both stay
+// invisible for the first 300 ms, so quick loads show nothing at all, and both keep
+// still when the OS asks for reduced motion.
+//   WV.loading.skeleton()  grey lines where a page's text will be (page tabs, previews)
+//   WV.loading.bar()       a thin line sliding across the top, VS Code style (lists,
+//                          popups, frames, small spots); inline: true for inside a text line
+// WV.loading.TEXT is still what a status that is a plain string says while loading
+// (the outline, the explorer…); their renderers draw a bar for it (WV.loading.status).
+WV.loading = {
+	TEXT: '불러오는 중…',
+
+	/** Grey placeholder lines of a page's text */
+	skeleton(label) {
+		const widths = [96, 90, 94, 62, 0, 92, 97, 85, 70];
+		return WV.h('div', { class: 'wv2-skeleton', role: 'status', 'aria-live': 'polite' },
+			WV.h('span', { class: 'wv2-sr-only' }, label || this.TEXT),
+			widths.map((w) => WV.h('div', w
+				? { class: 'wv2-skeleton-line', style: { width: w + '%' } }
+				: { class: 'wv2-skeleton-gap' })));
+	},
+
+	/** The sliding progress line */
+	bar(label, options = {}) {
+		return WV.h(options.inline ? 'span' : 'div', {
+			class: 'wv2-loadbar' + (options.inline ? ' wv2-loadbar-inline' : ''),
+			role: 'progressbar',
+			'aria-label': label || this.TEXT
+		}, WV.h('span', { class: 'wv2-loadbar-run' }));
+	},
+
+	/** A status line's content: the bar for TEXT, else the text itself */
+	status(text) {
+		return text === this.TEXT ? this.bar() : text;
+	}
+};

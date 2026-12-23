@@ -37,7 +37,7 @@ WV.categoryList = {
 		if (!category || !isCurrent()) return;
 		const lang = wiki.replace(/wiki$/, '');
 		const el = WV.h('div', { class: 'wv2-category-list', lang, dir: 'ltr' },
-			WV.h('p', { class: 'wv2-category-status' }, '분류 목록을 불러오는 중…'));
+			WV.h('div', { class: 'wv2-category-status' }, WV.loading.bar('분류 목록을 불러오는 중…')));
 		parent.appendChild(el);
 		try {
 			await this.fill(el, wiki, title, isCurrent);
@@ -220,7 +220,7 @@ WV.categoryList = {
 		children.hidden = !open;
 		if (!open || children.dataset.loaded) return;
 		children.dataset.loaded = '1';
-		children.replaceChildren(WV.h('div', { class: 'wv2-category-status' }, '불러오는 중…'));
+		children.replaceChildren(WV.h('div', { class: 'wv2-category-status' }, WV.loading.bar(null, { inline: true })));
 		try {
 			const sub = { ctx: Object.assign({}, ctx, { title }), kind: 'subcat' };
 			const result = await this.loadPage(sub, null);

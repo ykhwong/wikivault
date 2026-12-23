@@ -43,7 +43,7 @@ WV.notifPopup = {
 			onclick: () => this.markAllRead()
 		}, '모두 읽음으로 표시');
 		this.listEl = WV.h('div', { class: 'wv2-notif-list' },
-			WV.h('div', { class: 'wv2-notif-status' }, '불러오는 중…'));
+			WV.h('div', { class: 'wv2-notif-status' }, WV.loading.bar()));
 		this.el = WV.h('div', { class: 'wv2-notif-popup', role: 'dialog', 'aria-label': info.label },
 			WV.h('div', { class: 'wv2-notif-head' },
 				WV.h('strong', null, info.label),

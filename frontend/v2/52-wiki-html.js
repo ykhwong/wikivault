@@ -16,7 +16,9 @@ WV.wikiHtml = {
 	async render(container, wiki, title, pending) {
 		const token = (container.wv2RenderToken || 0) + 1;
 		container.wv2RenderToken = token;
-		container.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
+		// The title line first, grey lines where the text will be (the page tab may
+		// have put them there already, before read() answered)
+		this.placeholder(container, wiki, title);
 		let result;
 		try {
 			result = await (pending || WV.spaces.wiki(wiki).parse(WV.uri.wiki(wiki, title)));
@@ -36,26 +38,55 @@ WV.wikiHtml = {
 			WV.categoryList.attach(wrap, wiki, title, isCurrent);
 			return null;
 		}
-		this.show(container, wiki, result, { titleActions: true });
+		this.show(container, wiki, result, { titleActions: true, fadeIn: true });
 		// 하위 분류 / 문서 / 미디어 of a category page (52-category-list.js): not in action=parse
 		WV.categoryList.attach(container.querySelector('.wv2-wiki-html'), wiki, result.title, isCurrent);
 		return result;
 	},
 
 	/**
+	 * What a page shows until action=parse answers: its title line (title, copy icon,
+	 * ☰, all working already) and grey lines where the text will be. Kept if it is
+	 * already there (same container), only the title is brought up to date.
+	 */
+	placeholder(container, wiki, title) {
+		const pending = this.pendingWrap(container);
+		if (pending && pending.dataset.wiki === wiki) {
+			const heading = pending.querySelector('.wv2-wiki-title');
+			heading.textContent = title;
+			heading.dataset.page = title;
+			return;
+		}
+		const heading = WV.h('h1', { class: 'wv2-wiki-title', dataset: { page: title } }, title);
+		container.replaceChildren(WV.h('div', { class: 'wv2-wiki-html wv2-wiki-pending', dataset: { wiki } },
+			this.titleRow(heading, wiki), WV.loading.skeleton('문서를 불러오는 중…')));
+	},
+
+	pendingWrap(container) {
+		const first = container.firstElementChild;
+		return first && first.classList.contains('wv2-wiki-pending') ? first : null;
+	},
+
+	/**
 	 * Puts parsed HTML ({displayTitle, html} from action=parse) into container.
 	 * options.titleActions: the copy icon right after the title and the ☰ menu at the
-	 * far right of the title line (pages, not source previews), as in v1.
+	 * far right of the title line (pages, not source previews), as in v1; the title
+	 * line of a placeholder() there is reused (an open ☰ menu stays open).
+	 * options.fadeIn: the text fades in (after a placeholder, not for live previews)
 	 */
 	show(container, wiki, result, options = {}) {
 		const lang = wiki.replace(/wiki$/, '');
 		this.loadStyles(result.moduleStyles);
-		const heading = WV.h('h1', { class: 'wv2-wiki-title' });
+		const pending = options.titleActions ? this.pendingWrap(container) : null;
+		const titlebar = pending && pending.querySelector('.wv2-wiki-titlebar');
+		const heading = titlebar ? titlebar.querySelector('.wv2-wiki-title') : WV.h('h1', { class: 'wv2-wiki-title' });
 		heading.innerHTML = result.displayTitle; // displaytitle HTML from the wiki
-		const body = WV.h('div', { class: 'mw-body-content', lang, dir: 'ltr' });
+		if (result.title) heading.dataset.page = result.title;
+		const body = WV.h('div', { class: 'mw-body-content' + (options.fadeIn ? ' wv2-fade-in' : ''), lang, dir: 'ltr' });
 		body.innerHTML = result.html;
 		this.fixLinks(body, wiki);
-		const top = options.titleActions ? this.titleRow(heading, wiki, result) : heading;
+		const top = titlebar || (options.titleActions ? this.titleRow(heading, wiki) : heading);
+		// A new wrapper (not the placeholder's): the outline watches the container's children
 		const wrap = WV.h('div', { class: 'wv2-wiki-html' }, top, body);
 		this.markPage(wrap, wiki, result.title);
 		container.replaceChildren(wrap);
@@ -100,11 +131,14 @@ WV.wikiHtml = {
 		}, () => {});
 	},
 
-	/** The title line: title, copy icon, then (far right) ☰ with searches elsewhere */
-	titleRow(heading, wiki, result) {
+	/**
+	 * The title line: title, copy icon, then (far right) ☰ with searches elsewhere.
+	 * heading.dataset.page: the page's real title (for Wikidata), read when used, so
+	 * the line of a placeholder still works once the page is in.
+	 */
+	titleRow(heading, wiki) {
 		// The title as shown (display title), for copying and searching
 		const text = () => heading.textContent.replace(/\s+/g, ' ').trim();
-		const pageTitle = result.title || text();
 		const copy = WV.h('button', {
 			type: 'button',
 			class: 'wv2-icon-button wv2-wiki-title-copy',
@@ -120,7 +154,7 @@ WV.wikiHtml = {
 			'aria-label': '다른 곳에서 보기',
 			'aria-haspopup': 'true',
 			onclick: (e) => WV.popupMenu.toggle(e.currentTarget, [
-				{ label: '위키데이터에서 보기', run: () => this.openWikidata(wiki, pageTitle) },
+				{ label: '위키데이터에서 보기', run: () => this.openWikidata(wiki, heading.dataset.page || text()) },
 				'-',
 				{ label: '네이버에서 찾기', run: search('https://search.naver.com/search.naver?query=') },
 				{ label: '다음에서 찾기', run: search('https://search.daum.net/search?q=') },
@@ -256,7 +290,7 @@ WV.PreviewView = class {
 		this.ctx.setTitle('미리 보기: ' + WV.uri.label(uri).replace(/^\[\w+\] /, ''));
 		this.breadcrumb = WV.uri.label(uri);
 		WV.tabs.refreshBreadcrumb();
-		this.content.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
+		this.content.replaceChildren(WV.h('div', { class: 'wv2-wiki-html' }, WV.loading.skeleton('미리 보기를 만드는 중…')));
 		const space = WV.spaces.forUri(uri);
 		try {
 			const doc = await space.read(uri);
@@ -267,7 +301,7 @@ WV.PreviewView = class {
 			}
 			const result = await space.preview(uri, doc.text);
 			if (token !== this.renderToken) return;
-			WV.wikiHtml.show(this.content, WV.CONST.HOME_WIKI, result);
+			WV.wikiHtml.show(this.content, WV.CONST.HOME_WIKI, result, { fadeIn: true });
 		} catch (e) {
 			if (token !== this.renderToken) return;
 			this.content.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만들지 못했습니다. (' + ((e && e.message) || e) + ')'));

@@ -65,7 +65,7 @@ WV.FilePageView = class {
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
 		this.readEl = WV.h('div', { class: 'wv2-wiki-page wv2-page-surface', hidden: true });
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
-		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' }, WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
+		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' }, WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar()));
 		panel.classList.add('wv2-page-panel');
 		panel.append(this.banner, this.statusEl, this.readEl, this.sourceEl);
 		WV.events.on('space', this.onSpace);
@@ -238,7 +238,7 @@ WV.FilePageView = class {
 	async renderInto(container, text) {
 		const token = (container.wv2RenderToken || 0) + 1;
 		container.wv2RenderToken = token;
-		if (!container.firstChild) container.append(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만드는 중…'));
+		if (!container.firstChild) container.append(WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar('미리 보기를 만드는 중…')));
 		try {
 			const result = await this.space.preview(this.uri, text);
 			if (token !== container.wv2RenderToken) return;

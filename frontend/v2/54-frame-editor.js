@@ -27,7 +27,7 @@ WV.FrameEditor = class {
 		this.pollTimer = null;
 		this.bound = new WeakSet(); // targets whose events are followed (the frame's target outlives a teardown)
 		this.iframe = WV.h('iframe', { class: 'wv2-frame', title: '위키 편집기' });
-		this.status = WV.h('div', { class: 'wv2-frame-status' }, '편집기를 불러오는 중…');
+		this.status = WV.h('div', { class: 'wv2-frame-status' }, WV.loading.bar('편집기를 불러오는 중…'));
 		this.container.append(this.status, this.iframe);
 		this.iframe.addEventListener('load', () => this.onLoad());
 	}
@@ -58,7 +58,7 @@ WV.FrameEditor = class {
 		this.target = null;
 		this.setModified(false);
 		this.status.hidden = false;
-		this.status.textContent = '편집기를 불러오는 중…';
+		this.status.replaceChildren(WV.loading.bar('편집기를 불러오는 중…'));
 		this.iframe.src = this.url(mode);
 	}
 

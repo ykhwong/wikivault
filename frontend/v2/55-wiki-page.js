@@ -141,8 +141,10 @@ WV.WikiPageView = class {
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
 		// kowiki iframe editor | side preview (filled when the editor is first opened)
 		this.frameEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
+		// Until read() answers: the progress line (read mode shows the title line and
+		// grey lines in readEl instead, see load())
 		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' },
-			WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
+			WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar()));
 		panel.classList.add('wv2-page-panel');
 		panel.append(this.redirectNote, this.categoryBar.el, this.banner, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
 		this.updateModeButtons();
@@ -194,6 +196,13 @@ WV.WikiPageView = class {
 		const willRead = !this.requestedMode || this.requestedMode === 'read';
 		this.readPrefetch = willRead ? this.space.parse(this.uri) : null;
 		if (this.readPrefetch) this.readPrefetch.catch(() => {}); // no unhandled rejection when dropped
+		if (willRead) {
+			// The title line (copy, ☰) at once, grey lines until the text is in;
+			// wikiHtml.render() later keeps them (same container)
+			WV.wikiHtml.placeholder(this.readEl, this.wiki, this.pageTitle);
+			this.statusEl.hidden = true;
+			this.readEl.hidden = false;
+		}
 		try {
 			await this.loadDoc();
 		} finally {
@@ -207,6 +216,9 @@ WV.WikiPageView = class {
 			doc = await this.space.read(this.uri);
 		} catch (e) {
 			console.warn('WikiVault v2: failed to read', this.uri, e);
+			this.readEl.hidden = true;
+			this.readEl.replaceChildren();
+			this.statusEl.hidden = false;
 			this.statusEl.firstChild.textContent = '문서를 불러오지 못했습니다. (' + String((e && e.message) || e) + ')';
 			this.outline.showMessage('문서를 불러오지 못했습니다.');
 			return;
@@ -527,11 +539,11 @@ WV.WikiPageView = class {
 		this.previewToken = token;
 		if (typeof text !== 'string') {
 			// The iframe editor is still loading: its onChange refreshes once it is ready
-			el.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '편집기를 불러오는 중…'));
+			el.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar('편집기를 불러오는 중…')));
 			return;
 		}
 		if (!el.firstChild || el.querySelector(':scope > .wv2-wiki-status')) {
-			el.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '미리 보기를 만드는 중…'));
+			el.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar('미리 보기를 만드는 중…')));
 		}
 		try {
 			const result = await this.space.preview(this.uri, text);
@@ -741,8 +753,8 @@ WV.WikiPageView = class {
 		this.mode = null;
 		this.readStale = true;
 		this.statusEl.hidden = false;
-		this.statusEl.firstChild.textContent = '불러오는 중…';
-		this.outline.showMessage('불러오는 중…');
+		this.statusEl.firstChild.replaceChildren(WV.loading.bar());
+		this.outline.showMessage(WV.loading.TEXT);
 		this.updateModeButtons();
 		this.load();
 	}

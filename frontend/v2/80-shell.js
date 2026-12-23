@@ -235,8 +235,8 @@ WV.app = {
 		const format = (ms) => new Date(ms).toLocaleString('ko-KR', {
 			year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
 		});
-		const backend = $('<span>').text('불러오는 중…');
-		const frontend = $('<span>').text('불러오는 중…');
+		const backend = $('<span>').append(WV.loading.bar(null, { inline: true }));
+		const frontend = $('<span>').append(WV.loading.bar(null, { inline: true }));
 		fetch(WV.CONST.MAIN_URI + WV.CONST.API.INFO)
 			.then((res) => (res.ok ? res.json() : Promise.reject(new Error('HTTP ' + res.status))))
 			.then((info) => {

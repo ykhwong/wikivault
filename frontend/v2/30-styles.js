@@ -750,6 +750,24 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 #wv2-root .wv2-button-primary:not(:disabled):hover { background: var(--wv2-selection-bg); filter: brightness(1.1); }
 .wv2-dialog-help { color: #54595d; font-size: 0.9em; }
 
+/* Loading indicators (WV.loading, 10-util.js): hidden for the first 300 ms, slow, calm */
+.wv2-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes wv2-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wv2-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes wv2-slide { from { left: -30%; } to { left: 100%; } }
+.wv2-skeleton { padding: 4px 0; max-width: 960px; animation: wv2-appear 0.2s ease-out 0.3s both; }
+.wv2-skeleton-line { height: 12px; margin: 0 0 10px; border-radius: 4px; background: color-mix(in srgb, var(--wv2-fg) 12%, transparent); animation: wv2-pulse 1.8s ease-in-out infinite; }
+.wv2-skeleton-gap { height: 16px; }
+.wv2-loadbar { display: block; position: relative; height: 2px; overflow: hidden; animation: wv2-appear 0.2s ease-out 0.3s both; }
+.wv2-loadbar-inline { display: inline-block; width: 80px; vertical-align: middle; }
+.wv2-loadbar-run { position: absolute; top: 0; left: -30%; width: 30%; height: 100%; background: var(--wv2-selection-bg); animation: wv2-slide 1.6s ease-in-out infinite; }
+.wv2-fade-in { animation: wv2-appear 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+	.wv2-skeleton-line { animation: none; }
+	.wv2-loadbar-run { animation: none; left: 0; width: 100%; opacity: 0.5; }
+	.wv2-fade-in { animation: none; }
+}
+
 /* Read-only wiki pages and the preview tab */
 .wv2-wiki-page { padding: 16px 32px 48px; }
 .wv2-wiki-status { padding: 24px 0; color: var(--wv2-fg-muted); }
@@ -892,6 +910,8 @@ ${WV.wikiNightCss('os')}
 .wv2-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--wv2-bg); }
 .wv2-frame-status { position: absolute; top: 16px; left: 24px; color: var(--wv2-fg-muted); }
 .wv2-frame-status[hidden] { display: none; }
+/* While loading: the progress line across the top of the frame */
+.wv2-frame-status:has(> .wv2-loadbar) { top: 0; left: 0; right: 0; }
 
 /* Special page tabs (56-special.js, 56-special-lists.js) */
 .wv2-special-body { flex: 1; min-height: 0; overflow: auto; }

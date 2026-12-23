@@ -531,7 +531,7 @@ WV.explorer = {
 	async load() {
 		const token = ++this.loadToken;
 		const s = this.state;
-		this.setStatus('불러오는 중…');
+		this.setStatus(WV.loading.TEXT);
 		if (s.space !== 'wiki') {
 			this.loadFiles(token);
 			return;
@@ -813,7 +813,7 @@ WV.explorer = {
 	setStatus(text) {
 		this.items = [];
 		this.selected = -1;
-		this.listEl.replaceChildren(WV.h('div', { class: 'wv2-explorer-status' }, text));
+		this.listEl.replaceChildren(WV.h('div', { class: 'wv2-explorer-status' }, WV.loading.status(text)));
 	},
 
 	updatePager(loading) {
@@ -959,7 +959,7 @@ WV.langLinks = {
 		this.close();
 		this.anchor = anchor;
 		anchor.classList.add('wv2-open');
-		this.listEl = WV.h('div', { class: 'wv2-lang-list', role: 'menu' }, WV.h('div', { class: 'wv2-lang-status' }, '불러오는 중…'));
+		this.listEl = WV.h('div', { class: 'wv2-lang-list', role: 'menu' }, WV.h('div', { class: 'wv2-lang-status' }, WV.loading.bar()));
 		this.filterEl = WV.h('input', {
 			type: 'search',
 			class: 'wv2-input wv2-lang-filter',

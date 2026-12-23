@@ -286,7 +286,7 @@ WV.SpecialView = class {
 		}, WV.icon('page'), '위키백과에서 열기');
 		this.toolbar = toolbar;
 		toolbar.append(this.openLink);
-		panel.append(this.status('불러오는 중…'));
+		panel.append(this.status(WV.loading.bar()));
 		this.start();
 	}
 
@@ -353,7 +353,7 @@ WV.SpecialView = class {
 	}
 
 	async openRandom(how) {
-		this.panel.append(this.status('임의 문서를 고르는 중…'));
+		this.panel.append(this.status(WV.loading.bar('임의 문서를 고르는 중…')));
 		try {
 			const res = await WV.wiki.call(WV.wiki.api(this.wiki).get({
 				action: 'query',
@@ -391,7 +391,7 @@ WV.SpecialFrame = class {
 
 	render(panel) {
 		this.iframe = WV.h('iframe', { class: 'wv2-frame', title: this.view.title });
-		this.statusEl = WV.h('div', { class: 'wv2-frame-status' }, '불러오는 중…');
+		this.statusEl = WV.h('div', { class: 'wv2-frame-status' }, WV.loading.bar());
 		panel.append(WV.h('div', { class: 'wv2-frame-host wv2-page-surface' }, this.statusEl, this.iframe));
 		this.iframe.addEventListener('load', () => this.onLoad());
 		this.iframe.src = this.frameUrl(this.parts);
@@ -518,7 +518,7 @@ WV.StatsFrame = class {
 	render(panel, toolbar) {
 		this.view.setShownTitle('WikiVault 통계');
 		this.iframe = WV.h('iframe', { class: 'wv2-frame', title: 'WikiVault 통계' });
-		this.statusEl = WV.h('div', { class: 'wv2-frame-status' }, '통계를 불러오는 중…');
+		this.statusEl = WV.h('div', { class: 'wv2-frame-status' }, WV.loading.bar('통계를 불러오는 중…'));
 		panel.append(WV.h('div', { class: 'wv2-frame-host wv2-page-surface' }, this.statusEl, this.iframe));
 		toolbar.prepend(WV.h('button', {
 			type: 'button',
@@ -533,7 +533,7 @@ WV.StatsFrame = class {
 	load() {
 		this.started = false;
 		this.statusEl.hidden = false;
-		this.statusEl.textContent = '통계를 불러오는 중…';
+		this.statusEl.replaceChildren(WV.loading.bar('통계를 불러오는 중…'));
 		this.iframe.src = mw.util.getUrl(WV.CONST.STATS_HOST_PAGE, { useskin: 'vector-2022' });
 	}
 
@@ -686,7 +686,7 @@ WV.SpecialHtml = class {
 		const openUrl = WV.special.url(this.wiki, parts);
 		this.view.setOpenUrl(openUrl);
 		this.notice.querySelector('a').href = openUrl;
-		this.content.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '불러오는 중…'));
+		this.content.replaceChildren(WV.loading.skeleton());
 
 		const q = new URLSearchParams(parts.query);
 		q.set('title', parts.base);

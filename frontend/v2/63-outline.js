@@ -23,7 +23,7 @@
 WV.Outline = class {
 	constructor() {
 		this.provider = null;
-		this.message = '불러오는 중…';
+		this.message = WV.loading.TEXT;
 	}
 
 	get items() {
@@ -127,7 +127,7 @@ WV.Outline.HtmlProvider = class {
 		this.items = items;
 		// Not rendered yet (loading, or failed): the container's own status line
 		const statusEl = body ? null : this.container.querySelector('.wv2-wiki-status');
-		this.status = body ? null : (statusEl ? statusEl.textContent : '불러오는 중…');
+		this.status = body ? null : (statusEl && statusEl.textContent ? statusEl.textContent : WV.loading.TEXT);
 		this.current = -1;
 		this.pinned = -1;
 		this.updateCurrent(true);
@@ -389,7 +389,7 @@ WV.outlinePanel = {
 		if (message) {
 			this.renderedItems = null;
 			this.entries = [];
-			this.body.replaceChildren(WV.h('div', { class: 'wv2-outline-empty' }, message));
+			this.body.replaceChildren(WV.h('div', { class: 'wv2-outline-empty' }, WV.loading.status(message)));
 			return;
 		}
 		// 번역 buttons (shown on hover) only on tabs that can translate (other Wikipedias' pages, WV.translate.supports)

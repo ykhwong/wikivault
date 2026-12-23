@@ -11,7 +11,7 @@ WV.WelcomeView = class {
 
 	render(panel) {
 		this.listEl = WV.h('ul', { class: 'wv2-suggest-list', 'aria-label': '번역 제안 문서' },
-			WV.h('li', { class: 'wv2-suggest-status' }, '번역 제안을 불러오는 중…'));
+			WV.h('li', { class: 'wv2-suggest-status' }, WV.loading.bar('번역 제안을 불러오는 중…')));
 
 		const link = (icon, label, title, note) => WV.h('li', null, WV.icon(icon),
 			WV.tabLink(WV.uri.wiki('kowiki', title), WV.wikiUrl('kowiki', title), null, label),

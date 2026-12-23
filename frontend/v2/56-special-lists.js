@@ -77,14 +77,14 @@ WV.SpecialList = class {
 		}
 		const waiting = this.def.ready && this.def.ready(this);
 		if (waiting) {
-			this.infoEl.textContent = waiting;
+			this.infoEl.replaceChildren(WV.loading.status(waiting));
 			return;
 		}
 		if (this.def.needsLogin && WV.wiki.isHome(this.wiki) && mw.user.isAnon()) {
 			this.infoEl.textContent = '로그인해야 볼 수 있습니다.';
 			return;
 		}
-		this.infoEl.textContent = '불러오는 중…';
+		this.infoEl.replaceChildren(WV.loading.bar());
 		this.moreButton.disabled = true;
 		let res;
 		try {
@@ -513,7 +513,7 @@ WV.specialLists.defs.Log = {
 		});
 		return [type, user, page, L.button('보기', go)];
 	},
-	ready: (L) => (L.state.types ? null : '불러오는 중…'),
+	ready: (L) => (L.state.types ? null : WV.loading.TEXT),
 	params: (L) => ({
 		list: 'logevents',
 		leprop: 'ids|title|type|user|timestamp|parsedcomment|details',
