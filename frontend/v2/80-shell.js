@@ -255,6 +255,24 @@ WV.app = {
 		), { title: '정보' });
 	},
 
+	/** 파일 → 최근 항목 열기: the recently opened tabs (WV.recentTabs, 50-tabs.js), newest first */
+	recentMenu() {
+		const recent = WV.recentTabs.list();
+		const items = recent.length
+			? recent.map((entry) => ({
+				label: entry.title,
+				shortcut: WV.recentTabs.place(entry) || null,
+				tooltip: WV.uri.label(entry.uri),
+				run: () => WV.tabs.open(entry.uri)
+			}))
+			: [{ label: '최근 항목 없음', tooltip: null }];
+		return items.concat('-', {
+			label: '최근 항목 지우기',
+			run: () => WV.recentTabs.clear(),
+			enabled: () => recent.length > 0
+		});
+	},
+
 	// --- Menus (design §10.2) ---
 	// Entries without run are not built yet and show disabled.
 
@@ -269,7 +287,7 @@ WV.app = {
 				items: [
 					{ label: '새 페이지', run: () => WV.untitled.open() },
 					{ label: '워크스페이스 열기' },
-					{ label: '최근 항목 열기' },
+					{ label: '최근 항목 열기', submenu: () => this.recentMenu() },
 					'-',
 					{
 						label: '저장',

@@ -80,6 +80,7 @@ WV.tabs = {
 		const activate = options.activate !== false;
 		const existing = this.findByUri(uri);
 		if (existing) {
+			if (!options.restoring) WV.recentTabs.record(uri, existing.view.title);
 			if (activate) this.activate(existing.id);
 			return existing;
 		}
@@ -96,6 +97,7 @@ WV.tabs = {
 			setTitle: (title) => {
 				tab.view.title = title;
 				this.renderTab(tab);
+				WV.recentTabs.rename(tab.uri, title);
 			},
 			setBadge: (badge) => {
 				tab.view.badge = badge || null;
@@ -104,6 +106,8 @@ WV.tabs = {
 			refresh: () => this.renderTab(tab)
 		};
 		tab.view = type.create(uri, parsed, ctx);
+		// Tabs reopened from the URL hash were recorded when they were first opened
+		if (!options.restoring) WV.recentTabs.record(uri, tab.view.title);
 
 		tab.badgeEl = WV.h('span', { class: 'wv2-tab-badge', hidden: true });
 		tab.labelEl = WV.h('span', { class: 'wv2-tab-label' });
@@ -222,6 +226,8 @@ WV.tabs = {
 		}
 		tab.tabEl.remove();
 		tab.panelEl.remove();
+		// e.g. 특수:임의문서, which replaced itself with the page it picked
+		if (tab.view.persist === false) WV.recentTabs.forget(tab.uri);
 
 		if (this.activeId === id) {
 			this.activeId = null;
@@ -366,9 +372,70 @@ WV.tabs = {
 	restoreFromHash() {
 		const state = this.parseHash();
 		if (!state.uris.length) return false;
-		state.uris.forEach((uri) => this.open(uri, { activate: false }));
+		state.uris.forEach((uri) => this.open(uri, { activate: false, restoring: true }));
 		const target = this.findByUri(state.uris[Math.min(state.active, state.uris.length - 1)]);
 		if (target) this.activate(target.id);
 		return true;
+	}
+};
+
+// 파일 → 최근 항목 열기: the tabs opened most recently, newest first, kept in
+// localStorage [{ uri, title }] (at most WV.CONST.RECENT_TABS_MAX). Left out: the
+// welcome tab, the explorer's preview tab and untitled tabs (their text lives only
+// in a draft that is gone once they are saved or closed).
+WV.recentTabs = {
+	skip(uri) {
+		return uri === WV.WELCOME_URI || uri === WV.PREVIEW_URI || /^wv:\/\/untitled\//.test(uri);
+	},
+
+	list() {
+		const stored = WV.storage.get(WV.CONST.STORAGE_KEYS.RECENT_TABS, []);
+		return (Array.isArray(stored) ? stored : [])
+			.filter((e) => e && typeof e.uri === 'string' && !this.skip(e.uri))
+			.slice(0, WV.CONST.RECENT_TABS_MAX);
+	},
+
+	save(list) {
+		WV.storage.set(WV.CONST.STORAGE_KEYS.RECENT_TABS, list.slice(0, WV.CONST.RECENT_TABS_MAX));
+	},
+
+	record(uri, title) {
+		if (this.skip(uri)) return;
+		const entry = { uri, title: title || WV.uri.label(uri) };
+		this.save([entry].concat(this.list().filter((e) => e.uri !== uri)));
+	},
+
+	/** A tab's title changed (e.g. a page loaded its display title): keep its place */
+	rename(uri, title) {
+		if (!title) return;
+		const list = this.list();
+		const entry = list.find((e) => e.uri === uri);
+		if (!entry || entry.title === title) return;
+		entry.title = title;
+		this.save(list);
+	},
+
+	forget(uri) {
+		const list = this.list();
+		const kept = list.filter((e) => e.uri !== uri);
+		if (kept.length !== list.length) this.save(kept);
+	},
+
+	clear() {
+		this.save([]);
+	},
+
+	/**
+	 * Which wiki a recent tab belongs to, shown dimmed beside its name when the name
+	 * does not say it already (page tabs read "[kowiki] 컴퓨터", special pages and
+	 * searches do not)
+	 */
+	place(entry) {
+		if (/^\[/.test(entry.title)) return '';
+		const p = WV.uri.parse(entry.uri);
+		if (!p) return '';
+		if (p.scheme === 'wiki') return p.wiki;
+		const search = /^search\/([^/]+)\//.exec(p.name || '');
+		return search ? search[1] : '';
 	}
 };

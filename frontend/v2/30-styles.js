@@ -289,6 +289,11 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-menu-entry:not(:disabled):hover .wv2-menu-shortcut,
 .wv2-menu-entry:not(:disabled):focus .wv2-menu-shortcut { color: inherit; }
 .wv2-menu-entry:disabled { opacity: 0.45; }
+.wv2-menu-parent.wv2-open:not(:hover):not(:focus) { background: var(--wv2-hover-bg); }
+.wv2-menu-arrow { display: inline-flex; }
+.wv2-submenu { min-width: 260px; max-width: 480px; }
+.wv2-submenu .wv2-menu-shortcut { white-space: nowrap; }
+.wv2-submenu .wv2-menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv2-menu-separator { height: 1px; margin: 4px 0; background: var(--wv2-border); }
 
 /* Main area: sidebar + editor group */

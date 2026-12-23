@@ -131,8 +131,11 @@ WV.CONST = {
 		UNTITLED_NEXT: 'wikivault2_untitled_next',
 		SAVE_PLACE: 'wikivault2_save_place',
 		OUTLINE_HEIGHT: 'wikivault2_outline_height',
-		OUTLINE_COLLAPSED: 'wikivault2_outline_collapsed'
+		OUTLINE_COLLAPSED: 'wikivault2_outline_collapsed',
+		RECENT_TABS: 'wikivault2_recent_tabs'
 	},
+	// 파일 → 최근 항목 열기: as many as VS Code's Open Recent menu shows (MAX_MENU_RECENT_ENTRIES)
+	RECENT_TABS_MAX: 10,
 	SIDEBAR: { MIN: 200, MAX: 600, DEFAULT: 300 },
 	OUTLINE: { MIN: 60, DEFAULT: 240, EXPLORER_MIN: 140 },
 	// Above the skin (Vector's sticky header etc.) and below mw.notify (z-index 10000),
