@@ -45,8 +45,8 @@ WV.wikiHtml = {
 	},
 
 	/**
-	 * What a page shows until action=parse answers: its title line (title, copy icon,
-	 * ☰, all working already) and grey lines where the text will be. Kept if it is
+	 * What a page shows until action=parse answers: its title line (title and copy
+	 * icon, working already) and grey lines where the text will be. Kept if it is
 	 * already there (same container), only the title is brought up to date.
 	 */
 	placeholder(container, wiki, title) {
@@ -59,7 +59,7 @@ WV.wikiHtml = {
 		}
 		const heading = WV.h('h1', { class: 'wv2-wiki-title', dataset: { page: title } }, title);
 		container.replaceChildren(WV.h('div', { class: 'wv2-wiki-html wv2-wiki-pending', dataset: { wiki } },
-			this.titleRow(heading, wiki), WV.loading.skeleton('문서를 불러오는 중…')));
+			this.titleRow(heading), WV.loading.skeleton('문서를 불러오는 중…')));
 	},
 
 	pendingWrap(container) {
@@ -69,9 +69,8 @@ WV.wikiHtml = {
 
 	/**
 	 * Puts parsed HTML ({displayTitle, html} from action=parse) into container.
-	 * options.titleActions: the copy icon right after the title and the ☰ menu at the
-	 * far right of the title line (pages, not source previews), as in v1; the title
-	 * line of a placeholder() there is reused (an open ☰ menu stays open).
+	 * options.titleActions: the copy icon right after the title (pages, not source
+	 * previews), as in v1; the title line of a placeholder() there is reused.
 	 * options.fadeIn: the text fades in (after a placeholder, not for live previews)
 	 */
 	show(container, wiki, result, options = {}) {
@@ -85,7 +84,7 @@ WV.wikiHtml = {
 		const body = WV.h('div', { class: 'mw-body-content' + (options.fadeIn ? ' wv2-fade-in' : ''), lang, dir: 'ltr' });
 		body.innerHTML = result.html;
 		this.fixLinks(body, wiki);
-		const top = titlebar || (options.titleActions ? this.titleRow(heading, wiki) : heading);
+		const top = titlebar || (options.titleActions ? this.titleRow(heading) : heading);
 		// A new wrapper (not the placeholder's): the outline watches the container's children
 		const wrap = WV.h('div', { class: 'wv2-wiki-html' }, top, body);
 		this.markPage(wrap, wiki, result.title);
@@ -132,36 +131,45 @@ WV.wikiHtml = {
 	},
 
 	/**
-	 * The title line: title, copy icon, then (far right) ☰ with searches elsewhere.
-	 * heading.dataset.page: the page's real title (for Wikidata), read when used, so
-	 * the line of a placeholder still works once the page is in.
+	 * The title line: title, then the copy icon. (The ☰ with the places elsewhere is in
+	 * the page tab's toolbar: pageMenu().) Reads the heading when used, so the line of
+	 * a placeholder still works once the page is in.
 	 */
-	titleRow(heading, wiki) {
-		// The title as shown (display title), for copying and searching
-		const text = () => heading.textContent.replace(/\s+/g, ' ').trim();
+	titleRow(heading) {
+		// The title as shown (display title)
 		const copy = WV.h('button', {
 			type: 'button',
 			class: 'wv2-icon-button wv2-wiki-title-copy',
 			title: '제목 복사',
 			'aria-label': '제목 복사',
-			onclick: () => WV.copyText(text())
+			onclick: () => WV.copyText(heading.textContent.replace(/\s+/g, ' ').trim())
 		}, WV.icon('copy'));
-		const search = (base) => () => WV.openExternal(base + encodeURIComponent(text()));
-		const menu = WV.h('button', {
+		return WV.h('div', { class: 'wv2-wiki-titlebar' }, heading, copy);
+	},
+
+	/**
+	 * The ☰ toolbar button of a page tab: the page on Wikipedia and Wikidata, then
+	 * searches elsewhere, all in browser tabs.
+	 * page(): { title: the page's real title (Wikipedia, Wikidata), text: the title as
+	 * shown (display title, for searching) }, asked when an entry is chosen.
+	 */
+	pageMenu(wiki, page) {
+		const search = (base) => () => WV.openExternal(base + encodeURIComponent(page().text));
+		return WV.h('button', {
 			type: 'button',
-			class: 'wv2-icon-button wv2-wiki-title-menu',
+			class: 'wv2-tab-action wv2-tab-page-menu',
 			title: '다른 곳에서 보기',
 			'aria-label': '다른 곳에서 보기',
 			'aria-haspopup': 'true',
 			onclick: (e) => WV.popupMenu.toggle(e.currentTarget, [
-				{ label: '위키데이터에서 보기', run: () => this.openWikidata(wiki, heading.dataset.page || text()) },
+				{ label: '위키백과에서 열기', run: () => WV.openExternal(WV.wikiUrl(wiki, page().title)) },
+				{ label: '위키데이터에서 보기', run: () => this.openWikidata(wiki, page().title) },
 				'-',
 				{ label: '네이버에서 찾기', run: search('https://search.naver.com/search.naver?query=') },
 				{ label: '다음에서 찾기', run: search('https://search.daum.net/search?q=') },
 				{ label: '구글에서 찾기', run: search('https://www.google.com/search?q=') }
 			], { align: 'right' })
 		}, WV.icon('menu'));
-		return WV.h('div', { class: 'wv2-wiki-titlebar' }, heading, copy, WV.h('span', { class: 'wv2-wiki-titlebar-space' }), menu);
 	},
 
 	/** The page's Wikidata item (pageprops of its own wiki) in a browser tab */

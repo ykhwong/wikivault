@@ -122,13 +122,14 @@ WV.WikiPageView = class {
 			this.specialLink('History', '역사', '문서 역사', WV.wikiUrl(this.wiki, this.pageTitle, { action: 'history' })),
 			this.specialLink('Whatlinkshere', '가리키는 문서', '이 문서를 가리키는 문서',
 				WV.wikiUrl(this.wiki, 'Special:WhatLinksHere/' + this.pageTitle)),
-			WV.h('a', {
-				class: 'wv2-tab-action',
-				href: WV.wikiUrl(this.wiki, this.pageTitle),
-				target: '_blank',
-				rel: 'noopener',
-				title: '위키백과에서 열기'
-			}, WV.icon('page'), '위키백과에서 열기'),
+			// ☰: 위키백과에서 열기, 위키데이터에서 보기, searches elsewhere (52-wiki-html.js)
+			WV.wikiHtml.pageMenu(this.wiki, () => {
+				const title = this.doc ? this.doc.title : this.pageTitle;
+				// The title as shown in read mode (display title), else the real one
+				const heading = this.readEl.querySelector('.wv2-wiki-title');
+				const text = heading && heading.textContent.replace(/\s+/g, ' ').trim();
+				return { title, text: text || title };
+			}),
 			this.protectButton,
 			this.deleteButton
 		);
@@ -197,7 +198,7 @@ WV.WikiPageView = class {
 		this.readPrefetch = willRead ? this.space.parse(this.uri) : null;
 		if (this.readPrefetch) this.readPrefetch.catch(() => {}); // no unhandled rejection when dropped
 		if (willRead) {
-			// The title line (copy, ☰) at once, grey lines until the text is in;
+			// The title line (title, copy) at once, grey lines until the text is in;
 			// wikiHtml.render() later keeps them (same container)
 			WV.wikiHtml.placeholder(this.readEl, this.wiki, this.pageTitle);
 			this.statusEl.hidden = true;

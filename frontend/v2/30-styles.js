@@ -498,6 +498,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-tab-action[hidden] { display: none; }
 .wv2-tab-action:disabled { opacity: 0.45; cursor: default; }
 .wv2-tab-action.wv2-selected { background: var(--wv2-hover-bg); font-weight: 600; }
+.wv2-tab-action.wv2-open { background: var(--wv2-hover-bg); } /* ☰ of a page tab while its menu is open */
 .wv2-tab-action-primary { background: var(--wv2-selection-bg) !important; color: var(--wv2-selection-fg) !important; }
 .wv2-tab-action-primary:not(:disabled):hover { filter: brightness(1.1); }
 /* 번역: the main action of other Wikipedias' pages, in its own color so it stands out */
@@ -780,13 +781,11 @@ ${WV.wikiNightCss('night')}
 ${WV.wikiNightCss('os')}
 }
 .wv2-wiki-html .wv2-wiki-title { margin: 0 0 12px; font-family: 'Linux Libertine', Georgia, Times, serif; font-size: 1.8em; font-weight: normal; border-bottom: 1px solid var(--wv2-border); }
-/* Title line of a page: title, copy icon right after it, ☰ at the far right (52-wiki-html.js) */
+/* Title line of a page: title, copy icon right after it (52-wiki-html.js; the ☰ is in the tab toolbar) */
 .wv2-wiki-titlebar { display: flex; align-items: center; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--wv2-border); }
 .wv2-wiki-titlebar .wv2-wiki-title { flex: 0 1 auto; min-width: 0; margin: 0; border-bottom: 0; overflow-wrap: anywhere; }
-.wv2-wiki-titlebar-space { flex: 1; }
 .wv2-wiki-titlebar .wv2-icon-button { flex: none; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--wv2-fg-muted); }
-.wv2-wiki-titlebar .wv2-icon-button:not(:disabled):hover, .wv2-wiki-titlebar .wv2-icon-button.wv2-open { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
-.wv2-wiki-titlebar .wv2-wiki-title-menu { width: 28px; height: 28px; }
+.wv2-wiki-titlebar .wv2-icon-button:not(:disabled):hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
 /* Members of a category page (52-category-list.js), laid out like the wiki's CategoryViewer */
 .wv2-category-list { margin-top: 16px; clear: both; }
 .wv2-category-list .wv2-category-status { color: var(--wv2-fg-muted); }

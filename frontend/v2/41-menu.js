@@ -180,7 +180,7 @@ WV.MenuBar = class {
 	}
 };
 
-// Small dropdown under a button (e.g. the ☰ beside a page title): one at a time;
+// Small dropdown under a button (e.g. the ☰ in a page tab's toolbar): one at a time;
 // Esc, a click outside, or losing the window closes it.
 // entries: [{ label, run() } | '-']; options.align 'right' lines its right edge up with the button's.
 WV.popupMenu = {
