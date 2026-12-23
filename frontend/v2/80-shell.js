@@ -15,7 +15,6 @@ WV.app = {
 		const titlebar = WV.h('header', { class: 'wv2-titlebar' },
 			WV.h('div', { class: 'wv2-logo', title: 'WikiVault ' + C.VERSION }, WV.icon('logo'), WV.h('span', { class: 'wv2-logo-text' }, 'WikiVault')),
 			this.menubar.element,
-			WV.h('div', { class: 'wv2-titlebar-spacer' }),
 			WV.searchbox.create(),
 			WV.h('button', {
 				type: 'button',
