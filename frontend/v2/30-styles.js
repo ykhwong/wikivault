@@ -504,6 +504,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 }
 .wv2-tab-action:not(:disabled):hover { background: var(--wv2-hover-bg); }
 .wv2-tab-action[hidden] { display: none; }
+#wv2-root a.wv2-tab-action.wv2-tab-action-icon { color: var(--wv2-fg); } /* an icon link looks like the icon buttons beside it */
 .wv2-tab-action:disabled { opacity: 0.45; cursor: default; }
 .wv2-tab-action.wv2-selected { color: var(--wv2-current-fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--wv2-accent); }
 .wv2-tab-action.wv2-open { background: var(--wv2-hover-bg); } /* ☰ of a page tab while its menu is open */

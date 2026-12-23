@@ -106,6 +106,8 @@ WV.WikiPageView = class {
 			hidden: true,
 			onclick: () => WV.protection.open(this)
 		}, WV.icon('lock'));
+		// 특수:이동/문서; shown only for existing pages the user may move
+		this.moveLink = this.movePageLink();
 		// Other-language count and (outside kowiki) the Korean page and the translation
 		// priority, as in the explorer
 		this.langsEl = WV.h('span', { class: 'wv2-explorer-meta wv2-tab-langs' });
@@ -132,6 +134,7 @@ WV.WikiPageView = class {
 				return { title, text: text || title };
 			}),
 			this.protectButton,
+			this.moveLink,
 			this.deleteButton
 		);
 
@@ -166,6 +169,34 @@ WV.WikiPageView = class {
 				WV.tabs.open(WV.special.uri(this.wiki, real, this.doc ? this.doc.title : this.pageTitle));
 			}
 		}, label);
+	}
+
+	/**
+	 * The move icon: 특수:이동/문서 as a tab. Other wikis' move page cannot be shown in
+	 * a tab (56-special.js), so there it is a plain link to a new browser tab.
+	 */
+	movePageLink() {
+		const home = WV.wiki.isHome(this.wiki);
+		return WV.h('a', {
+			class: 'wv2-tab-action wv2-tab-action-icon',
+			href: WV.wikiUrl(this.wiki, 'Special:MovePage/' + this.pageTitle),
+			target: home ? null : '_blank',
+			rel: home ? null : 'noopener',
+			title: home ? '문서 이동' : '문서 이동 (새 브라우저 탭)',
+			'aria-label': '이동',
+			hidden: true,
+			onclick: home ? async (e) => {
+				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+				e.preventDefault();
+				await WV.special.aliases(this.wiki).catch(() => {});
+				const title = this.doc ? this.doc.title : this.pageTitle;
+				// Special page URIs end the subpage at '?' (WV.special.split), which would name
+				// another page (누구? -> 누구): such a title goes in the form's own parameter
+				WV.tabs.open(title.includes('?')
+					? WV.special.uri(this.wiki, 'Movepage', '', { wpOldTitle: title })
+					: WV.special.uri(this.wiki, 'Movepage', title));
+			} : null
+		}, WV.icon('move'));
 	}
 
 	modeButton(mode, label) {
@@ -282,6 +313,7 @@ WV.WikiPageView = class {
 		this.categoryBar.set(doc.categories || []);
 		this.deleteButton.hidden = !doc.exists;
 		this.protectButton.hidden = !(doc.actions && doc.actions.protect);
+		this.moveLink.hidden = !(doc.exists && doc.actions && doc.actions.move);
 		// The template, or (사용자:이름/WikiVault/…) v1's publish summary in the history
 		this.publishButton.hidden = true;
 		WV.publish.applies(this).then((shown) => {

@@ -45,6 +45,7 @@ WV.ICONS = {
 	newPage: '<svg viewBox="0 0 16 16"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5zM9.5 1.5v3h3" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8.25 7.5v5M5.75 10h5" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	trash: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9M7 7v4.5M9 7v4.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	lock: '<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	move: '<svg viewBox="0 0 16 16"><path d="M10.5 5V1.5H3v13h7.5V11M6 8h8M11.5 5.5L14 8l-2.5 2.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	chart: '<svg viewBox="0 0 16 16"><path d="M2.5 13.5h11M4 13.5V9M7 13.5V5M10 13.5V7.5M13 13.5V3" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
 	moon: '<svg viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 016.5 3a5.5 5.5 0 106.5 6.5z" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	sun: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
