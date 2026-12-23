@@ -843,7 +843,7 @@ WV.CategoryBar = class {
 			onclick: (e) => {
 				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
 				e.preventDefault();
-				WV.redirects.open(WV.uri.wiki(this.wiki, c.title));
+				WV.tabs.openLink(WV.uri.wiki(this.wiki, c.title), e.currentTarget);
 			}
 		}, c.title.replace(/^[^:]*:/, ''));
 		const shown = categories.filter((c) => !c.hidden).map(item);

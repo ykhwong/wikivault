@@ -74,7 +74,7 @@ WV.WelcomeView = class {
 			WV.h('button', {
 				type: 'button',
 				class: 'wv2-suggest-item',
-				onclick: () => WV.tabs.open(WV.uri.wiki('enwiki', item.title))
+				onclick: (e) => WV.tabs.openLink(WV.uri.wiki('enwiki', item.title), e.currentTarget, false)
 			},
 			WV.h('span', { class: 'wv2-suggest-title' }, item.title),
 			WV.h('span', { class: 'wv2-badge ' + item.category.className }, item.category.label))

@@ -257,7 +257,7 @@ WV.FrameEditor = class {
 		e.preventDefault();
 		const uri = WV.wikiHtml.uriFromUrl(a.href, WV.CONST.HOME_WIKI);
 		if (uri !== null && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-			WV.tabs.open(uri);
+			WV.tabs.openLink(uri, a, false);
 		} else {
 			WV.openExternal(a.href);
 		}

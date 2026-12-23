@@ -71,7 +71,7 @@ WV.SearchView = class {
 				WV.h('button', {
 					type: 'button',
 					class: 'wv2-link-button wv2-search-title',
-					onclick: () => WV.tabs.open(WV.uri.wiki(this.wiki, r.title))
+					onclick: (e) => WV.tabs.openLink(WV.uri.wiki(this.wiki, r.title), e.currentTarget, false)
 				}, r.title),
 				snippet,
 				WV.h('div', { class: 'wv2-search-meta' },

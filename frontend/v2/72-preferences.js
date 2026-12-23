@@ -7,6 +7,9 @@
 //       sent with document translations (59-translate.js)
 //   attachTranslationTemplate: a translation saved as a kowiki article gets
 //       {{번역된 문서|en|원제}} on its talk page (WV.preferences.attachTemplate)
+// v2 only, in its own key (v1 rewrites 'wikivaultSettings' with its own values only):
+//   링크 열기 (LINK_TARGET_KEY): 'new' (default) = a link clicked in a tab opens a new
+//       tab; 'same' = the linked page replaces that tab (WV.tabs.openLink, 50-tabs.js)
 
 WV.preferences = {
 	KEY: 'wikivaultSettings',
@@ -16,6 +19,18 @@ WV.preferences = {
 		temperature: '0.7',
 		temperatureAuto: true,
 		attachTranslationTemplate: false
+	},
+	LINK_TARGET_KEY: 'wikivault2_link_target',
+	LINK_TARGET_DEFAULT: 'new',
+
+	/** 'new' (a new tab for every link, the default) or 'same' (the link's own tab) */
+	linkTarget() {
+		return localStorage.getItem(this.LINK_TARGET_KEY) === 'same' ? 'same' : this.LINK_TARGET_DEFAULT;
+	},
+
+	setLinkTarget(value) {
+		if (value === 'same') localStorage.setItem(this.LINK_TARGET_KEY, 'same');
+		else localStorage.removeItem(this.LINK_TARGET_KEY);
 	},
 
 	/** The settings, defaults filled in (v1 may have saved only some of them) */
@@ -79,6 +94,16 @@ WV.preferences = {
 		const temperatureValue = WV.h('span', { class: 'wv2-pref-value' });
 		// 일반
 		const attachTemplate = check('wv2-pref-attach-template', s.attachTranslationTemplate);
+		const linkRadio = (id, value) => {
+			const input = WV.h('input', { type: 'radio', id, name: 'wv2-pref-link-target', value, class: 'wv2-pref-check' });
+			input.checked = this.linkTarget() === value;
+			input.addEventListener('change', () => {
+				if (input.checked) this.setLinkTarget(value);
+			});
+			return input;
+		};
+		const linkNew = linkRadio('wv2-pref-link-new', 'new');
+		const linkSame = linkRadio('wv2-pref-link-same', 'same');
 
 		const show = () => {
 			thinkingSlider.disabled = !thinkingEnabled.checked;
@@ -123,6 +148,8 @@ WV.preferences = {
 				temperatureSlider.value = this.DEFAULTS.temperature;
 				attachTemplate.checked = this.DEFAULTS.attachTranslationTemplate;
 				changed();
+				this.setLinkTarget(this.LINK_TARGET_DEFAULT);
+				linkNew.checked = true;
 				WV.notify('설정이 기본값으로 초기화되었습니다.', { type: 'success' });
 			}
 		}, '기본값으로 초기화');
@@ -150,7 +177,10 @@ WV.preferences = {
 			WV.h('section', { class: 'wv2-pref-section' },
 				WV.h('h3', { class: 'wv2-pref-title' }, '일반 설정'),
 				WV.h('div', { class: 'wv2-pref-option' },
-					attachTemplate, WV.h('label', { for: attachTemplate.id }, '토론 문서에 번역된 문서 틀 부착'))
+					attachTemplate, WV.h('label', { for: attachTemplate.id }, '토론 문서에 번역된 문서 틀 부착')),
+				item('링크 열기',
+					option(linkNew, '링크를 클릭할 때마다 새 탭으로 열기'),
+					option(linkSame, '현재 탭에서 열기', '링크가 있던 탭이 링크한 문서의 제목과 내용으로 바뀝니다. 저장하지 않은 변경 사항이 있는 탭에서는 새 탭으로 엽니다.'))
 			),
 			WV.h('div', { class: 'wv2-pref-foot' },
 				resetButton,

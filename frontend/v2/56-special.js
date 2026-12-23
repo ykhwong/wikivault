@@ -191,8 +191,9 @@ WV.special = {
 		const uri = a.dataset.wv2Uri || WV.wikiHtml.uriFromUrl(a.href, wiki);
 		if (uri && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
 			e.preventDefault();
-			// redirects are followed to their target ("X에서 넘어옴", 55-wiki-page.js)
-			if (!(inPlace && inPlace(uri))) WV.redirects.open(uri);
+			// redirects are followed to their target ("X에서 넘어옴", 55-wiki-page.js);
+			// a new tab or this one, as 기본 설정 → 링크 열기 says (50-tabs.js)
+			if (!(inPlace && inPlace(uri))) WV.tabs.openLink(uri, a);
 			return;
 		}
 		if (!a.target) {
@@ -495,7 +496,7 @@ WV.SpecialFrame = class {
 			this.iframe.src = this.frameUrl(same);
 			return;
 		}
-		WV.tabs.open(uri);
+		WV.tabs.openLink(uri, this.iframe, false);
 	}
 
 	dispose() {
@@ -590,7 +591,7 @@ WV.StatsFrame = class {
 		e.preventDefault();
 		const uri = WV.wikiHtml.uriFromUrl(a.href, this.view.wiki);
 		if (!uri || e.ctrlKey || e.metaKey || e.shiftKey) WV.openExternal(a.href);
-		else WV.redirects.open(uri);
+		else WV.tabs.openLink(uri, this.iframe);
 	}
 
 	dispose() {

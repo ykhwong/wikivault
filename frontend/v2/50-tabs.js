@@ -72,12 +72,45 @@ WV.tabs = {
 		return this.list.some((t) => t.dirty);
 	},
 
+	/** The tab whose panel holds el (also an element inside a frame of a panel), or null */
+	fromElement(el) {
+		let node = el;
+		try {
+			while (node && node.ownerDocument && node.ownerDocument !== document) {
+				node = node.ownerDocument.defaultView && node.ownerDocument.defaultView.frameElement;
+			}
+		} catch (e) {
+			return null; // a cross-origin frame
+		}
+		if (!node) return null;
+		return this.list.find((t) => t.panelEl.contains(node)) || null;
+	},
+
+	/**
+	 * Opens a link clicked inside a tab (page text, lists, frames, the welcome tab).
+	 * 기본 설정 → 링크 열기 (WV.preferences.linkTarget): 'new' (the default) opens
+	 * a new tab; 'same' puts the linked page in the tab that holds the link, in its
+	 * place in the tab bar. Redirects are followed unless follow is false.
+	 * Links outside tabs (title bar, menus, explorer, terminal) always use WV.tabs.open.
+	 * @param {Element} from the clicked link
+	 * @returns {Promise<{tab: Object|null, redirect: Object|null}>}
+	 */
+	async openLink(uri, from, follow = true) {
+		// After the click's dispatch: the tab holding the link may go away
+		await null;
+		const source = WV.preferences.linkTarget() === 'same' ? this.fromElement(from) : null;
+		const options = source ? { replace: source.id } : {};
+		return follow ? WV.redirects.open(uri, options) : { tab: this.open(uri, options), redirect: null };
+	},
+
 	/**
 	 * Opens a URI in a tab, or switches to it if it is already open.
+	 * options.replace: id of a tab the new one takes the place of (it is closed);
+	 * ignored for a tab with unsaved changes, which stays open.
 	 * @returns {Object|null} the tab
 	 */
 	open(uri, options = {}) {
-		const activate = options.activate !== false;
+		let activate = options.activate !== false;
 		const existing = this.findByUri(uri);
 		if (existing) {
 			if (!options.restoring) WV.recentTabs.record(uri, existing.view.title);
@@ -142,8 +175,15 @@ WV.tabs = {
 		tab.panelEl = WV.h('div', { class: 'wv2-tab-panel', role: 'tabpanel', hidden: true });
 		tab.toolbarEl = WV.h('div', { class: 'wv2-tab-toolbar-items', style: { display: 'contents' } });
 
-		this.list.push(tab);
-		this.tabbar.appendChild(tab.tabEl);
+		const replaced = options.replace ? this.get(options.replace) : null;
+		const replacing = replaced && !replaced.dirty ? replaced : null;
+		if (replacing) {
+			this.list.splice(this.list.indexOf(replacing), 0, tab);
+			this.tabbar.insertBefore(tab.tabEl, replacing.tabEl);
+		} else {
+			this.list.push(tab);
+			this.tabbar.appendChild(tab.tabEl);
+		}
 		this.panels.appendChild(tab.panelEl);
 		this.renderTab(tab);
 		try {
@@ -153,10 +193,15 @@ WV.tabs = {
 			tab.panelEl.textContent = '이 탭을 표시하지 못했습니다.';
 		}
 
-		if (activate || this.activeId === null) {
+		if (replacing) {
+			if (this.activeId === replacing.id) activate = true;
+			this.remove(replacing);
+		}
+		if (activate || this.activeId === null || !this.get(this.activeId)) {
 			this.activate(tab.id);
 		} else {
 			this.saveToHash();
+			if (replacing) WV.events.emit('tabs');
 		}
 		return tab;
 	},
@@ -218,16 +263,7 @@ WV.tabs = {
 			if (!ok) return false;
 		}
 		const index = this.list.indexOf(tab);
-		this.list.splice(index, 1);
-		try {
-			if (tab.view.dispose) tab.view.dispose();
-		} catch (e) {
-			console.error('WikiVault v2: failed to dispose tab', tab.uri, e);
-		}
-		tab.tabEl.remove();
-		tab.panelEl.remove();
-		// e.g. 특수:임의문서, which replaced itself with the page it picked
-		if (tab.view.persist === false) WV.recentTabs.forget(tab.uri);
+		this.remove(tab);
 
 		if (this.activeId === id) {
 			this.activeId = null;
@@ -245,6 +281,20 @@ WV.tabs = {
 			WV.events.emit('tabs');
 		}
 		return true;
+	},
+
+	/** Takes a tab out of the list and the page, without asking (close() asks) */
+	remove(tab) {
+		this.list.splice(this.list.indexOf(tab), 1);
+		try {
+			if (tab.view.dispose) tab.view.dispose();
+		} catch (e) {
+			console.error('WikiVault v2: failed to dispose tab', tab.uri, e);
+		}
+		tab.tabEl.remove();
+		tab.panelEl.remove();
+		// e.g. 특수:임의문서, which replaced itself with the page it picked
+		if (tab.view.persist === false) WV.recentTabs.forget(tab.uri);
 	},
 
 	// --- Reordering by drag ---

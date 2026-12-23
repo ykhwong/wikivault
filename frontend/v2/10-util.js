@@ -265,12 +265,13 @@ WV.copyText = async (text) => {
 // A link that opens uri as a tab of WikiVault; its href (the page on the wiki) is
 // still there for Ctrl/Shift/middle click and "open in a new tab". A redirect is
 // followed to its target, like any link in a page (WV.redirects, 55-wiki-page.js).
+// Inside a tab it follows 기본 설정 → 링크 열기 (WV.tabs.openLink, 50-tabs.js).
 WV.tabLink = (uri, href, attrs, ...children) => WV.h('a', Object.assign({
 	href,
 	onclick: (e) => {
 		if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 		e.preventDefault();
-		WV.redirects.open(uri);
+		WV.tabs.openLink(uri, e.currentTarget);
 	}
 }, attrs || {}), ...children);
 
