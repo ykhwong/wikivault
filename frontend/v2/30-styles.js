@@ -979,6 +979,63 @@ ${WV.wikiNightCss('os')}
 }
 .wv2-catbar-toggle { flex: none; width: 20px; height: 20px; font-size: 10px; }
 .wv2-catbar-toggle[hidden] { display: none; }
+.wv2-catbar-none { line-height: 20px; color: var(--wv2-fg-muted); }
+.wv2-catbar-expanded .wv2-catbar-hidden ~ .wv2-catbar-none { display: none; }
+.wv2-catbar-edit { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-color: transparent; background: none; color: var(--wv2-fg-muted); }
+.wv2-catbar-edit:not(:disabled):hover { color: var(--wv2-fg); }
+.wv2-catbar-edit[hidden] { display: none; }
+.wv2-catbar-edit .wv2-icon { width: 14px; height: 14px; }
+/* The ✎ of the bar: chips to change, take out, put in (52-category-edit.js) */
+.wv2-catbar-editing > :is(.wv2-catbar-list, .wv2-catbar-edit, .wv2-catbar-toggle) { display: none; }
+.wv2-catbar-editing > .wv2-catbar-label { line-height: 24px; }
+.wv2-catedit { flex: 1; min-width: 0; }
+.wv2-catedit-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wv2-catedit-list .wv2-catbar-break { display: block; flex-basis: 100%; height: 0; }
+.wv2-catedit-chip { display: inline-flex; align-items: center; max-width: 100%; min-height: 24px; border: 1px solid var(--wv2-border); background: var(--wv2-hover-bg); }
+.wv2-catedit-name { min-width: 0; padding: 0 2px 0 7px; border: 0; background: none; line-height: 18px; text-align: left; overflow-wrap: anywhere; }
+button.wv2-catedit-name { cursor: pointer; }
+button.wv2-catedit-name:hover { text-decoration: underline; }
+.wv2-catedit-key { color: var(--wv2-fg-muted); }
+.wv2-catedit-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 22px; padding: 0; border: 0; background: none; color: var(--wv2-fg-muted); cursor: pointer; }
+.wv2-catedit-x:hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+.wv2-catedit-x .wv2-icon { width: 12px; height: 12px; }
+.wv2-catedit-changed { border-color: var(--wv2-accent); background: var(--wv2-current-bg); color: var(--wv2-current-fg); }
+.wv2-catedit-removed { background: none; border-style: dashed; color: var(--wv2-fg-muted); }
+.wv2-catedit-removed .wv2-catedit-name { text-decoration: line-through; }
+.wv2-catedit-missing .wv2-catedit-name { color: var(--wv2-danger); }
+.wv2-catedit-locked { padding: 0 7px; border-style: dashed; background: none; color: var(--wv2-fg-muted); cursor: default; }
+.wv2-catedit-add { font-size: 12px; }
+.wv2-catedit-field { position: relative; display: inline-flex; flex: 0 1 460px; gap: 2px; min-width: 0; }
+.wv2-catedit-input { flex: 1; }
+.wv2-catedit-field .wv2-icon-button { flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.wv2-catedit-field .wv2-icon { width: 14px; height: 14px; }
+.wv2-catedit-dropdown {
+	position: absolute;
+	top: calc(100% + 2px);
+	left: 0;
+	right: 0;
+	max-height: 260px;
+	overflow-y: auto;
+	margin: 0;
+	padding: 4px 0;
+	list-style: none;
+	background: var(--wv2-menu-bg);
+	border: 1px solid var(--wv2-border);
+	box-shadow: var(--wv2-menu-shadow);
+	z-index: 50; /* over the editors under the bar */
+}
+.wv2-catedit-dropdown[hidden] { display: none; }
+.wv2-catedit-dropdown li { margin: 0; padding: 4px 10px; }
+.wv2-catedit-head { color: var(--wv2-fg-muted); }
+.wv2-catedit-option { cursor: pointer; }
+.wv2-catedit-option:hover { background: var(--wv2-hover-bg); }
+.wv2-catedit-option.wv2-selected { background: var(--wv2-selection-bg); color: var(--wv2-selection-fg); }
+.wv2-catedit-from { color: var(--wv2-fg-muted); }
+.wv2-catedit-option.wv2-selected .wv2-catedit-from { color: inherit; opacity: 0.85; }
+.wv2-catedit-foot { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; }
+.wv2-catedit-foot .wv2-button { flex: none; font-size: 12px; }
+.wv2-catedit-note { flex: 1; min-width: 0; color: var(--wv2-fg-muted); overflow-wrap: anywhere; }
+.wv2-catedit-error { color: var(--wv2-danger); }
 .wv2-page-banner[hidden] { display: none; }
 .wv2-source-split { display: flex; }
 .wv2-source-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }

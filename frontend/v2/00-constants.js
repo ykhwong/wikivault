@@ -21,6 +21,7 @@
  * 26-spaces.js      Space interface, wiki space
  * 27-file-spaces.js Local space (a folder of this computer), cloud space (WikiVault server)
  * 29-category-sort.js  Category member groups (first letters) and count lines (pure; tested)
+ * 29-category-text.js  Category links in wikitext: find, take out, change, add; edit summaries (pure; tested)
  * 29-short-desc-text.js  {{Short description}} in wikitext, edit summaries (pure; tested)
  * 30-styles.js      CSS
  * 40-dialogs.js     OOUI dialogs inside the full-screen UI
@@ -30,6 +31,7 @@
  *   47-edit-bar.js    편집 in the menu bar: the same, 실행 취소, 찾기, 바꾸기, 모두 선택…
  * 50-tabs.js        Tabs, URL hash, beforeunload
  * 51-tab-views.js   Tab contents (placeholder for types not built yet)
+ * 52-category-edit.js  Editing the categories of a page in the category bar of its tab, after HotCat
  * 52-category-list.js  Members of category pages (하위 분류 / 문서 / 미디어) under their text
  * 52-file-media.js  File pages (파일:): the file itself above the text, Commons' description for shared files
  * 52-short-desc.js  짧은 설명 under the title of a page tab: Wikidata's (enwiki: the page's), edited in place
@@ -105,11 +107,23 @@ WV.CONST = {
 	//   elsewhere the short description is the Wikidata item's.
 	// visual: namespaces whose pages can be edited in the visual editor too, as on the wiki
 	//   itself (its wgVisualEditorConfig.namespaces); 54-visual-other-wiki.js. kowiki needs none.
+	// categories: the wiki's own HotCat settings (52-category-edit.js), from its
+	//   MediaWiki:Gadget-HotCat.js and /local_defaults; all optional.
+	//   redirect / disambig: the category that marks category redirects / disambiguation categories
+	//   uncat: the template asking for categories; blocked: categories only templates put in
+	//   minor: false = a single change is no minor edit; skip(title, ns): pages left out
 	WIKIS: {
 		kowiki: {
 			host: 'ko.wikipedia.org',
 			lang: 'ko',
 			label: '한국어 위키백과',
+			categories: {
+				redirect: '위키백과 분류 넘겨주기',
+				disambig: '동음이의어 분류',
+				uncat: /\{\{\s*(?:분류[\s_]*(?:필요|없음)|[Uu]ncategorized)\s*(?:\|[^{}]*)?\}\}/,
+				// 초안, and 사랑방: its categories are not to be touched, as its source says
+				skip: (title, ns) => ns === 118 || /^위키백과:사랑방(?: \(기술\))?$/.test(title)
+			},
 			speedy: {
 				tracking: '틀:삭제 신청',
 				// 풀기: lets the template fill in 신청자 (틀:삭제 신청/설명문서)
@@ -124,6 +138,13 @@ WV.CONST = {
 			lang: 'en',
 			label: '영어 위키백과',
 			localShortDesc: true,
+			categories: {
+				redirect: 'Wikipedia soft redirected categories',
+				disambig: 'Disambiguation categories',
+				uncat: /\{\{\s*(?:[Uu]ncat(?:egori[sz]ed)?|[Nn]ocat|[Cc]ategori[sz]e)\s*(?:\|[^{}]*)?\}\}/,
+				blocked: /\b[Ss]tubs?$|^[Ss]tubs?\b|\b[Dd]isambiguation pages$|^[Rr]edirect(?:s|ed)?\b/,
+				minor: false
+			},
 			visual: [0, 2, 6, 12, 14, 100, 118, 1728],
 			speedy: {
 				tracking: 'Template:Db-meta',
@@ -135,7 +156,7 @@ WV.CONST = {
 		},
 		// Other language editions: read, edit, move, delete, protect with the user's own
 		// rights there, and translation into Korean (59-translate.js).
-		zhwiki: { host: 'zh.wikipedia.org', lang: 'zh', label: '중국어 위키백과' },
+		zhwiki: { host: 'zh.wikipedia.org', lang: 'zh', label: '중국어 위키백과', categories: { redirect: '已重定向的分类' } },
 		jawiki: { host: 'ja.wikipedia.org', lang: 'ja', label: '일본어 위키백과' }
 		// Any other Wikipedia is added when first used (21-wiki-list.js)
 	},

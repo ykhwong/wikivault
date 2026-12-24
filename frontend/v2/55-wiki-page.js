@@ -153,6 +153,7 @@ WV.WikiPageView = class {
 		);
 
 		this.categoryBar = new WV.CategoryBar(this.wiki);
+		this.categories = new WV.CategoryEditor(this, this.categoryBar); // ✎ in the bar (52-category-edit.js)
 		// "X에서 넘어옴" when a link (or the terminal's open) followed a redirect here
 		this.redirectNote = WV.h('div', { class: 'wv2-page-banner wv2-redirect-note', hidden: true });
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
@@ -332,7 +333,7 @@ WV.WikiPageView = class {
 		this.lockEl.hidden = !level && this.canEdit();
 		this.lockEl.textContent = '🔒 ' + (level || '읽기 전용');
 		this.lockEl.title = tips.slice(1).join('\n');
-		this.categoryBar.set(doc.categories || []);
+		this.categories.setDoc(doc);
 		this.deleteButton.hidden = !doc.exists;
 		this.protectButton.hidden = !(doc.actions && doc.actions.protect);
 		this.moveLink.hidden = !(doc.exists && doc.actions && doc.actions.move);
@@ -1135,6 +1136,10 @@ WV.WikiPageView = class {
 			this.shortDesc.save();
 			return false;
 		}
+		if (this.categories.isFocused()) {
+			this.categories.save();
+			return false;
+		}
 		if (!this.doc || !this.canEdit()) return false;
 		if (this.mode === 'read' && this.reply.modified) {
 			WV.notify('답변은 답변 상자 안의 버튼으로 게시해 주세요.');
@@ -1287,6 +1292,28 @@ WV.WikiPageView = class {
 	}
 
 	/**
+	 * The category bar saved a new revision (only while nothing here was unsaved): the tab
+	 * goes on from it, in the mode it is in.
+	 * sameBody: only categories differ from the text shown, so read mode need not be drawn again
+	 */
+	async adoptSaved(text, result, sameBody) {
+		if (!this.doc) return; // being loaded again: it gets the new revision anyway
+		if (this.frame) this.frame.checkModified();
+		if (this.dirty) {
+			// Typed while it was being saved
+			this.categories.setDoc(this.doc);
+			WV.notify(this.title + ': 분류는 저장했습니다. 그사이 편집한 내용은 그대로 두었으며, 저장할 때 편집 충돌로 알려 드립니다.', { type: 'warn' });
+			return;
+		}
+		const stale = this.readStale;
+		this.baseText = text;
+		this.setText(text);
+		await this.afterSave(text, result);
+		if (sameBody) this.readStale = stale;
+		if (this.mode === 'read' && this.readStale) await this.setMode('read');
+	}
+
+	/**
 	 * Loads the page again from the wiki (after a speedy deletion tag was added).
 	 * Unsaved changes are never thrown away: then the tab is left as it is.
 	 */
@@ -1407,6 +1434,7 @@ WV.WikiPageView = class {
 	}
 
 	dispose() {
+		this.categories.dispose();
 		this.categoryBar.dispose();
 		this.outline.dispose();
 		this.shortDesc.dispose();
@@ -1429,6 +1457,8 @@ WV.WikiPageView = class {
  * and unfolds everything: the ordinary ones, then on a new line the hidden ones
  * (dashed, muted), which are not shown while folded.
  * A click opens the category page as a tab (Ctrl/Shift+click: on the wiki).
+ * The ✎ (pages whose categories may be edited; the bar is then there without any too)
+ * puts WV.CategoryEditor's panel (52-category-edit.js) in the place of the list.
  */
 WV.CategoryBar = class {
 	constructor(wiki) {
@@ -1443,13 +1473,21 @@ WV.CategoryBar = class {
 			hidden: true,
 			onclick: () => this.setExpanded(!this.expanded)
 		}, '▼');
+		this.editButton = WV.h('button', {
+			type: 'button',
+			class: 'wv2-icon-button wv2-catbar-edit',
+			title: '분류 편집',
+			'aria-label': '분류 편집',
+			hidden: true
+		}, WV.icon('edit'));
 		this.el = WV.h('div', { class: 'wv2-catbar', hidden: true, role: 'navigation', 'aria-label': '분류' },
-			WV.h('span', { class: 'wv2-catbar-label' }, '분류'), this.list, this.toggle);
+			WV.h('span', { class: 'wv2-catbar-label' }, '분류'), this.list, this.editButton, this.toggle);
 		this.observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.measure()) : null;
 		if (this.observer) this.observer.observe(this.list);
 	}
 
-	set(categories) {
+	/** editable: with the ✎ */
+	set(categories, editable) {
 		const host = WV.wiki.host(this.wiki);
 		const item = (c) => WV.h('a', {
 			class: 'wv2-catbar-item' + (c.hidden ? ' wv2-catbar-hidden' : ''),
@@ -1467,10 +1505,24 @@ WV.CategoryBar = class {
 		const hidden = categories.filter((c) => c.hidden).map(item);
 		// Line break before the hidden ones, used only while unfolded (CSS)
 		const brk = shown.length && hidden.length ? [WV.h('span', { class: 'wv2-catbar-break', 'aria-hidden': 'true' })] : [];
-		this.list.replaceChildren(...shown, ...brk, ...hidden);
+		this.list.replaceChildren(...shown, ...brk, ...hidden,
+			...(shown.length ? [] : [WV.h('span', { class: 'wv2-catbar-none' }, '없음')]));
 		this.hiddenCount = hidden.length;
-		this.el.hidden = !categories.length;
+		this.editButton.hidden = !editable;
+		this.el.hidden = !categories.length && !editable;
 		this.updateToggleTitle();
+		this.measure();
+	}
+
+	startEditing(panel) {
+		this.panel = panel;
+		this.el.insertBefore(panel, this.list);
+		this.el.classList.add('wv2-catbar-editing');
+	}
+
+	stopEditing() {
+		this.panel.remove();
+		this.el.classList.remove('wv2-catbar-editing');
 		this.measure();
 	}
 
