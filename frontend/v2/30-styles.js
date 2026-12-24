@@ -857,7 +857,11 @@ ${WV.wikiNightCss('night')}
 @media screen and (prefers-color-scheme: dark) {
 ${WV.wikiNightCss('os')}
 }
-.wv2-wiki-html .wv2-wiki-title { margin: 0 0 12px; font-family: 'Linux Libertine', Georgia, Times, serif; font-size: 1.8em; font-weight: normal; border-bottom: 1px solid var(--wv2-border); }
+/* kowiki's heading font (MediaWiki:Gadget-SectionFont.css, on for everyone). Its rules
+   are mostly for #content, and #wv2-root is outside it: only the spans in displaytitle
+   match there, so the same font is set here, for the placeholder's title too */
+.wv2-wiki-html :is(h1, h2, h3, h4, h5, h6, blockquote, .mw-headline) { font-family: sans-serif !important; }
+.wv2-wiki-html .wv2-wiki-title { margin: 0 0 12px; font-size: 1.8em; font-weight: normal; border-bottom: 1px solid var(--wv2-border); }
 /* Title line of a page: title, copy icon right after it (52-wiki-html.js; the ☰ is in the tab toolbar) */
 .wv2-wiki-titlebar { display: flex; align-items: center; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--wv2-border); }
 .wv2-wiki-titlebar .wv2-wiki-title { flex: 0 1 auto; min-width: 0; margin: 0; border-bottom: 0; overflow-wrap: anywhere; }
@@ -896,7 +900,7 @@ ${WV.wikiNightCss('os')}
 /* Members of a category page (52-category-list.js), laid out like the wiki's CategoryViewer */
 .wv2-category-list { margin-top: 16px; clear: both; }
 .wv2-category-list .wv2-category-status { color: var(--wv2-fg-muted); }
-.wv2-category-section h2 { margin: 1em 0 0.25em; font-family: 'Linux Libertine', Georgia, Times, serif; font-size: 1.5em; font-weight: normal; border-bottom: 1px solid var(--wv2-border); }
+.wv2-category-section h2 { margin: 1em 0 0.25em; font-size: 1.5em; font-weight: normal; border-bottom: 1px solid var(--wv2-border); }
 .wv2-category-section > p { margin: 0.4em 0; }
 .wv2-category-loading { opacity: 0.5; pointer-events: none; }
 .wv2-category-nav { margin: 0.4em 0; }
