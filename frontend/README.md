@@ -1,20 +1,94 @@
 # WikiVault Frontend
 
-## Installation & Execution
+The browser side of WikiVault: a user script for Korean Wikipedia (https://ko.wikipedia.org).
 
-1. Open the `gadget.js` file and make the following changes:
-   - Set the value of the `MAIN_URI` key to your server address.
-   - Set the value of the `IS_DEMO` key to `false`.
+Only `gadget.js`, a small loader, is installed on the wiki. It downloads everything else from the WikiVault server when a page needs it. There is no build step.
 
-2. Log in to Korean Wikipedia (https://ko.wikipedia.org).
+## Features
 
-3. Upload the `gadget.js` file to your user script page.  
-   Example: `Special:MyPage/gadget.js`
+| Screen | Where | What it does |
+| --- | --- | --- |
+| **v2** (default) | `Special:BlankPage/WikiVault` | Full-screen workspace in the style of VS Code |
+| **v1** | A window over the current page | The original interface; translates from English Wikipedia only |
+| **Statistics** | `Special:BlankPage/WikiVault/Statistics` | Translation statistics, for users who were given access |
 
-4. To load the user script, add the following line to your `Special:MyPage/common.js` file:  
+The floating button on every wiki page opens v2. Use "v1으로 전환" in v2 and "v2로 전환" in v1 to change which one it opens; the choice is kept per browser.
+
+Main features of v2:
+
+- **Pages in tabs**: read, edit (source or visual), move, protect and delete pages, with your own wiki account and rights
+- **Translation**: any other Wikipedia into Korean, as a whole page or one section, opened as an unsaved tab to review
+- **Spaces**: wiki pages, a folder on your computer (Chrome or Edge), and private cloud files on the WikiVault server
+- **Explorer, outline, search and terminal**: type `help` in the terminal to list its commands
+
+## Installation
+
+You need a running WikiVault server, reachable over HTTPS. See [`server/README.md`](../server/README.md).
+
+1. Set your server address (no trailing slash) in **both** files:
+   - `gadget.js`: `MAIN_URI` (used by the loader, v2 and the statistics page)
+   - `core.js`: `CONSTANTS.API.MAIN_URI` (used by v1), in the copy on your server
+
+2. In `gadget.js`, set `IS_DEMO` to `false`. While it is `true`, no script is loaded from the server.
+
+3. Log in to Korean Wikipedia and save the contents of `gadget.js` as `Special:MyPage/gadget.js`.
+
+4. Add this line to `Special:MyPage/common.js`:
    ```js
    importScript('User:' + mw.config.get('wgUserName') + '/gadget.js');
    ```
+
+5. Reload any page. The floating button appears at the right edge; drag it to move it.
+
+AI translation, cloud files and statistics also need a WikiVault login, which opens a Wikimedia OAuth popup. Allow popups for `ko.wikipedia.org`. Wiki edits use your normal wiki session instead.
+
+## Project Structure
+
+```
+frontend/
+├── gadget.js      # Loader, the only file installed on the wiki
+├── core.js        # v1
+├── v2/            # v2, one file per feature
+├── stats/         # Statistics page
+├── shared/        # OAuth login, used by all three
+└── tests/v2/      # Tests of the v2 files
+```
+
+For a guide to the code, see the header comments of [`v2/00-constants.js`](./v2/00-constants.js) (list of v2 files) and [`core.js`](./core.js) (list of v1 sections).
+
+## How Scripts Are Served
+
+The server reads these files directly and joins them, so `frontend/` must stay next to `server/`.
+
+| Screen | Endpoint | Files, in order |
+| --- | --- | --- |
+| v1 | `/api/get-js-content` | `shared/auth.js`, `core.js` |
+| v2 | `/api/v2/app.js` | `shared/auth.js`, `v2/*.js` in file name order |
+| Statistics | `/api/stats/app.js` | `shared/auth.js`, `stats/stats.js` |
+
+To deploy a change, replace the file on the server and reload the wiki page; no server restart is needed. The exception is `gadget.js`, which must be saved to your wiki user page again.
+
+## Development
+
+- All v2 files share one scope and put what they define on the `WV` object.
+- The number at the start of a v2 file name sets its load order. A new `.js` file in `v2/` is picked up automatically; `99-bootstrap.js` must stay last.
+- Keep tests out of `v2/`, because every `.js` file there is sent to users.
+- In the browser console, v2 is available as `window.wikiVault2`.
+
+Run the tests from `frontend/` (no `npm install` needed; checked with Node.js 22):
+
+```bash
+node --test
+```
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| The page says `IS_DEMO가 true라서 …` | Set `IS_DEMO` to `false` in the `gadget.js` on your user page |
+| v2 works, but v1 calls the wrong server | Change `MAIN_URI` in `core.js` too |
+| Requests fail with `403 Forbidden` | The server accepts only `ko.wikipedia.org` and `ko.m.wikipedia.org` (`CORS.ALLOWED_ORIGINS` in `server/src/config/index.js`) |
+| The login window does not open | Allow popups for `ko.wikipedia.org` |
 
 ## License
 
