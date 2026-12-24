@@ -110,7 +110,7 @@ WV.SectionIconLayer = class {
 		this.key = key;
 		this.icons = !edit && !translate ? [] : items.map((item, i) => WV.sectionIcons.create({
 			onEdit: edit && !(skip && i === 0) && (() => o.onEdit(i, this.items)),
-			onTranslate: translate && (() => o.onTranslate(i))
+			onTranslate: translate && (() => o.onTranslate(i, this.items))
 		}));
 		this.layer.replaceChildren(...this.icons);
 	}

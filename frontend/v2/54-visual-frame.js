@@ -1,4 +1,5 @@
 // kowiki's visual editor in an iframe (veaction=edit), sharing its text with the source
+// (for pages of other wikis: WV.OtherWikiVisualFrame, 54-visual-other-wiki.js)
 // editor of the same tab (55-wiki-page.js). The wikitext goes in and out the way
 // VisualEditor's own switch between its two modes does it: Parsoid turns the wikitext
 // into the document and back, and leaves alone what was not edited. Nothing is saved
@@ -20,7 +21,7 @@
 // One section: VisualEditor can open a part of a document (the wiki's mobile site does it).
 // It still holds the whole one, so taking the text and saving work as before.
 // options.onWholePage() is called for the editor's own button that leads back to all of it.
-// VisualEditor keeps the changes for a reload only with the whole document open; while a
+// VisualEditor keeps the changes for a reload only with the whole document open (of kowiki's pages); while a
 // section is, options.onSettled() is called a moment after the last change instead, to
 // take the text (takeText({ quiet: true })) and keep it as a draft.
 // options.icons: the icons beside the headings (WV.VisualSectionIcons, 54-section-icons.js).
@@ -133,10 +134,10 @@ WV.VisualFrame = class extends WV.FrameEditor {
 		if (!this.target) {
 			const first = this.wanted;
 			await this.start();
-			recovered = !!this.target.recovered &&
-				(!first.dirty || WV.visualSession.matches(this.options.uri, first.text));
-			this.pageData = this.target.recovered ? null : this.target.originalDataPromise;
-			if (first === this.wanted && (recovered || (!first.dirty && !first.section))) shown = first;
+			const opened = this.takeOver(first);
+			recovered = opened.recovered;
+			this.pageData = opened.pageData;
+			if (first === this.wanted && opened.shown) shown = first;
 		}
 		while (shown !== this.wanted) {
 			shown = this.wanted;
@@ -146,15 +147,45 @@ WV.VisualFrame = class extends WV.FrameEditor {
 		this.loadedText = recovered ? null : shown.text;
 		this.syncedLength = recovered ? -1 : this.historyLength();
 		this.loaded = true;
-		WV.visualSession.remember(this.options.uri, shown.text, this.visible);
+		this.remember();
 		this.setModified(this.hasChanges());
 		try {
 			this.icons = new WV.VisualSectionIcons(this, this.options.icons);
 		} catch (e) {
 			console.warn('WikiVault v2: no section icons in the visual editor', e); // it works without
 		}
-		if (this.syncedSection) this.followChanges();
+		if (this.settleDelay()) this.followChanges();
 		return { revid: this.target.revid || 0, recovered };
+	}
+
+	/**
+	 * What start() has opened
+	 * @returns {{shown: boolean, recovered: boolean, pageData: Promise|null}} shown: it is the wanted
+	 *   text already; recovered: with changes kept from before a reload; pageData: see the constructor
+	 */
+	takeOver(wanted) {
+		const recovered = !!this.target.recovered &&
+			(!wanted.dirty || WV.visualSession.matches(this.options.uri, wanted.text));
+		return {
+			shown: recovered || (!wanted.dirty && !wanted.section),
+			recovered,
+			pageData: this.target.recovered ? null : this.target.originalDataPromise
+		};
+	}
+
+	/** Notes the text the editor's kept changes belong to */
+	remember() {
+		WV.visualSession.remember(this.options.uri, this.syncedText, this.visible);
+	}
+
+	/** Gives up the changes the editor keeps */
+	forget() {
+		WV.visualSession.clear(this.options.title);
+	}
+
+	/** onSettled: how long after the last change (ms); 0: the editor itself keeps them for a reload */
+	settleDelay() {
+		return this.syncedSection ? 3000 : 0;
 	}
 
 	/** Loads the wiki's page with the editor open */
@@ -217,9 +248,9 @@ WV.VisualFrame = class extends WV.FrameEditor {
 		const revision = base.revision;
 		// What is open is not the user's text: not to be seen, or typed into
 		this.iframe.style.visibility = 'hidden';
-		this.setBusy('원본 편집기의 내용을 불러오는 중…');
+		const own = !dirty && this.pageData; // the page as it is: nothing to convert
+		this.setBusy(own ? '문서를 불러오는 중…' : '원본 편집기의 내용을 불러오는 중…');
 		try {
-			const own = !dirty && this.pageData; // the page as it is: nothing to convert
 			const data = await WV.wiki.call(own || win.mw.libs.ve.targetLoader.requestParsoidData(target.getPageName(), {
 				oldId: revision ? revision.id : undefined,
 				targetName: target.constructor.static.trackingName,
@@ -234,6 +265,7 @@ WV.VisualFrame = class extends WV.FrameEditor {
 			if (!own && base.startTimestamp) doc.starttimestamp = base.startTimestamp;
 			if (!own && (revision || base.startTimestamp)) doc.basetimestamp = revision ? revision.timestamp : base.startTimestamp;
 			if (this.target !== target) throw new Error('편집기가 닫혔습니다.');
+			this.beforeOpen(doc);
 			const number = section ? this.findSection(doc.content, section) : null;
 			target.section = number === null ? null : String(number);
 			target.enableVisualSectionEditing = number !== null;
@@ -253,6 +285,9 @@ WV.VisualFrame = class extends WV.FrameEditor {
 		}
 	}
 
+	/** doc: the wiki's answer (action=visualeditor) that is opened next */
+	beforeOpen() {}
+
 	/** The number of a section in the wiki's document (its data-mw-section-id), or null */
 	findSection(html, section) {
 		if (!section.number) return null;
@@ -262,13 +297,13 @@ WV.VisualFrame = class extends WV.FrameEditor {
 		return heading && Number(heading.tagName.slice(1)) === section.level ? section.number : null;
 	}
 
-	/** Calls onSettled a moment after the last change in the open section */
+	/** Calls onSettled a moment after the last change */
 	followChanges() {
 		this.surface().getModel().on('documentUpdate', () => {
 			clearTimeout(this.settleTimer);
 			this.settleTimer = setTimeout(() => {
 				if (this.loaded && this.hasChanges()) this.options.onSettled();
-			}, 3000);
+			}, this.settleDelay());
 		});
 	}
 
@@ -325,7 +360,7 @@ WV.VisualFrame = class extends WV.FrameEditor {
 				}
 				this.syncedText = text;
 				this.syncedLength = length;
-				WV.visualSession.remember(this.options.uri, text, this.visible);
+				this.remember();
 				this.setModified(false);
 				return text;
 			}
@@ -337,7 +372,18 @@ WV.VisualFrame = class extends WV.FrameEditor {
 	/** Did the user go to this editor, or on to the source? (which of the two a reload opens) */
 	setVisible(visible) {
 		this.visible = visible;
-		if (this.loaded) WV.visualSession.remember(this.options.uri, this.syncedText, visible);
+		if (this.loaded) this.remember();
+	}
+
+	/** Looks for changes now, not only at the next turn of the poll */
+	checkModified() {
+		if (this.loaded) this.setModified(this.hasChanges());
+	}
+
+	/** While the text is being saved: nothing can be typed that would then be lost */
+	setSaving(saving) {
+		this.iframe.inert = saving;
+		this.setBusy(saving ? '저장하는 중…' : null);
 	}
 
 	showSaveDialog() {
@@ -351,7 +397,7 @@ WV.VisualFrame = class extends WV.FrameEditor {
 		this.loaded = false;
 		this.dropIcons();
 		super.destroy();
-		WV.visualSession.clear(this.options.title);
+		this.forget();
 		if (this.starting) this.starting.reject(new Error('편집기가 닫혔습니다.'));
 		this.starting = null;
 	}
