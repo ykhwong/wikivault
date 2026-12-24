@@ -33,6 +33,7 @@
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
  * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)
  * 54-frame-editor.js   kowiki's own editors in an iframe (veaction=editsource / edit)
+ * 55-new-topic.js   New topic tab (새 주제 links of kowiki): the wiki's new topic tool in an iframe
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
  * 56-search.js      Search tab (list=search)
  * 56-special-lists.js  Often used special pages drawn from the API (최근바뀜, 기여, 기록, 알림 …)

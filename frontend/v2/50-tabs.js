@@ -456,11 +456,11 @@ WV.tabs = {
 
 // 파일 → 최근 항목 열기: the tabs opened most recently, newest first, kept in
 // localStorage [{ uri, title }] (at most WV.CONST.RECENT_TABS_MAX). Left out: the
-// welcome tab, the explorer's preview tab and untitled tabs (their text lives only
-// in a draft that is gone once they are saved or closed).
+// welcome tab, the explorer's preview tab, new topic tabs and untitled tabs (their text
+// lives only in a draft that is gone once they are saved or closed).
 WV.recentTabs = {
 	skip(uri) {
-		return uri === WV.WELCOME_URI || uri === WV.PREVIEW_URI || /^wv:\/\/untitled\//.test(uri);
+		return uri === WV.WELCOME_URI || uri === WV.PREVIEW_URI || /^wv:\/\/(untitled|newtopic)\//.test(uri);
 	},
 
 	list() {

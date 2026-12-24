@@ -148,7 +148,7 @@ WV.FrameEditor = class {
 						this.mode = mode;
 						if (this.options.onMode) this.options.onMode(mode);
 					}
-					this.setModified(!!surface.getModel().hasBeenModified());
+					this.setModified(this.hasChanges(surface));
 				}
 			} else if (Date.now() - started > 30000) {
 				clearInterval(this.pollTimer);
@@ -232,6 +232,11 @@ WV.FrameEditor = class {
 		src.model.setLinearSelection(new Range(node.getRange().start));
 		if (src.surface.scrollSelectionIntoView) src.surface.scrollSelectionIntoView();
 		this.focus();
+	}
+
+	/** Unsaved changes in the open editor (55-new-topic.js adds the subject line) */
+	hasChanges(surface) {
+		return !!surface.getModel().hasBeenModified();
 	}
 
 	setModified(modified) {

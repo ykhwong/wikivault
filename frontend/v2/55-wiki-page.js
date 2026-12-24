@@ -475,6 +475,18 @@ WV.WikiPageView = class {
 		if (this.readReady) this.scrollToFragment();
 	}
 
+	/**
+	 * A new topic was posted here (55-new-topic.js): read mode shows it, scrolled to its
+	 * heading. reload: the tab was open before, so its text is older. An open editor is
+	 * left alone; only the next read mode is fresh.
+	 */
+	showNewTopic(subject, reload) {
+		this.fragment = subject || null;
+		if (!reload || !this.started) return;
+		if (this.mode === 'read' && !this.dirty) this.reloadRead();
+		else this.readStale = true;
+	}
+
 	clearRedirectedFrom() {
 		this.redirectNote.hidden = true;
 		this.redirectNote.replaceChildren();

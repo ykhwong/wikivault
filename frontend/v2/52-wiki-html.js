@@ -107,7 +107,7 @@ WV.wikiHtml = {
 	 */
 	show(container, wiki, result, options = {}) {
 		const lang = wiki.replace(/wiki$/, '');
-		this.loadStyles(result.moduleStyles);
+		this.loadStyles(result.moduleStyles, result.html);
 		const pending = options.titleActions ? this.pendingWrap(container) : null;
 		const titlebar = pending && pending.querySelector('.wv2-wiki-titlebar');
 		const heading = titlebar ? titlebar.querySelector('.wv2-wiki-title') : WV.h('h1', { class: 'wv2-wiki-title' });
@@ -144,12 +144,25 @@ WV.wikiHtml = {
 	],
 
 	/**
-	 * Loads PAGE_STYLES and the parser output's own module styles (action=parse
-	 * modulestyles) that this page has not loaded yet. Only modules registered here
-	 * (on kowiki) can load; another wiki's are the same software, so the same names.
+	 * Styles the wiki's skin adds to a page view only when the page's HTML has a certain
+	 * class, so action=parse modulestyles does not name them: the buttons drawn with
+	 * mw-ui-button (위키백과:사랑방's 새로운 주제), plain links without it.
 	 */
-	loadStyles(moduleStyles) {
-		const wanted = this.PAGE_STYLES.concat(moduleStyles || [])
+	CLASS_STYLES: {
+		'mw-ui-button': 'mediawiki.ui.button'
+	},
+
+	/**
+	 * Loads PAGE_STYLES, the parser output's own module styles (action=parse
+	 * modulestyles) and the CLASS_STYLES its html needs that this page has not loaded
+	 * yet. Only modules registered here (on kowiki) can load; another wiki's are the
+	 * same software, so the same names.
+	 */
+	loadStyles(moduleStyles, html) {
+		const byClass = Object.keys(this.CLASS_STYLES)
+			.filter((c) => (html || '').includes(c))
+			.map((c) => this.CLASS_STYLES[c]);
+		const wanted = this.PAGE_STYLES.concat(moduleStyles || [], byClass)
 			.filter((m, i, all) => all.indexOf(m) === i && mw.loader.getState(m) === 'registered');
 		if (wanted.length) mw.loader.load(wanted);
 	},
@@ -273,6 +286,7 @@ WV.wikiHtml = {
 	 *   /w/index.php?title=특수:…&…     that special page with its query
 	 *   ?diff=N(&oldid=M), ?oldid=M     특수:차이/M/N, 특수:고유링크/M
 	 *   X?action=history(&offset…)      특수:역사/X (with the rest of the query)
+	 *   X?action=edit&section=new       the new topic tab (kowiki only, 55-new-topic.js)
 	 * Other index.php links (edit, raw…) are left to the browser.
 	 */
 	uriFromUrl(url, wiki) {
@@ -309,6 +323,8 @@ WV.wikiHtml = {
 		}
 		if (!title) return null;
 		title = title.replace(/_/g, ' ');
+		const newTopic = WV.newTopic.fromQuery(wiki, title, q);
+		if (newTopic) return newTopic;
 		if (q.get('action') === 'history' && !WV.isSpecialTitle(title)) {
 			q.delete('action');
 			return WV.special.uri(wiki, 'History', title, q);
