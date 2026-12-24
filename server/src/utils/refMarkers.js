@@ -92,6 +92,26 @@ function findRefTags(text) {
     .map((m) => ({ start: m.index, end: m.index + m[0].length, ref: readRef(m[0]) }));
 }
 
+/**
+ * After templates or files were taken out of text, which left out: named footnotes that were
+ * defined in one of them move to their next use. clean(raw): such a footnote as it goes there.
+ */
+function restoreLostRefs(text, out, clean = (raw) => raw) {
+  const refs = findRefTags(out);
+  const lost = new Map();   // key → the footnote
+  findRefTags(text).forEach(({ ref }) => { if (ref.key && ref.inner !== null) lost.set(ref.key, ref.raw); });
+  refs.forEach(({ ref }) => { if (ref.inner !== null) lost.delete(ref.key); });
+  let result = '';
+  let pos = 0;
+  for (const { start, end, ref } of refs) {
+    if (!lost.has(ref.key)) continue;
+    result += out.slice(pos, start) + clean(lost.get(ref.key));
+    pos = end;
+    lost.delete(ref.key);
+  }
+  return result + out.slice(pos);
+}
+
 // Where footnotes are defined for use elsewhere in the page: <references>…</references> and
 // the refs parameter of {{Reflist}}, whatever a wiki calls them. [{ start, end }]
 function listRanges(text) {
@@ -321,4 +341,4 @@ class RefStream {
   }
 }
 
-module.exports = { extractRefs, convertRef, linkMap, RefRestorer, RefStream };
+module.exports = { readRef, findRefTags, restoreLostRefs, extractRefs, convertRef, linkMap, RefRestorer, RefStream };

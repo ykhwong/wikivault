@@ -30,7 +30,7 @@ async function postWikiApi(apiUrl, params) {
   return res.data;
 }
 
-// Local names and aliases of the File (6) and Category (14) namespaces of a wiki,
+// Local names and aliases of the Media (-2), File (6) and Category (14) namespaces of a wiki,
 // e.g. dewiki: file ['Datei', 'File', 'Bild', 'Image'], category ['Kategorie', 'Category'].
 // Kept a day per wiki; English names only when siteinfo cannot be read.
 const namespaceCache = new Map();
@@ -39,14 +39,14 @@ const NAMESPACE_CACHE_MS = 24 * 60 * 60 * 1000;
 async function fetchNamespaceNames(apiUrl = CONFIG.API.WIKI_URL) {
   const cached = namespaceCache.get(apiUrl);
   if (cached && Date.now() - cached.time < NAMESPACE_CACHE_MS) return cached.names;
-  const names = { file: ['File', 'Image'], category: ['Category'] };
+  const names = { media: ['Media'], file: ['File', 'Image'], category: ['Category'] };
   try {
     const res = await wikiApi.get(apiUrl, {
       params: { action: 'query', meta: 'siteinfo', siprop: 'namespaces|namespacealiases', format: 'json', formatversion: 2 }
     });
     const q = res.data.query || {};
     const add = (id, name) => {
-      const list = id === 6 ? names.file : id === 14 ? names.category : null;
+      const list = id === -2 ? names.media : id === 6 ? names.file : id === 14 ? names.category : null;
       if (list && name && !list.includes(name)) list.push(name);
     };
     Object.values(q.namespaces || {}).forEach(ns => {

@@ -26,6 +26,8 @@ const {
   apiUrlForHost
 } = require('../services/wikiService');
 const { MaintenanceTemplates } = require('../services/maintenanceTemplateService');
+const { MissingTemplates } = require('../services/missingTemplateService');
+const { MissingMedia } = require('../services/missingMediaService');
 const {
   fetchCheckPageJSON,
   fetchUserRights,
@@ -40,6 +42,8 @@ const maintenanceTemplates = new MaintenanceTemplates({
   request: postWikiApi,
   onError: (message, e) => serverLogger.error(message, { message: e.message, code: e.code, status: e.response?.status })
 });
+const missingTemplates = new MissingTemplates({ wiki: maintenanceTemplates });
+const missingMedia = new MissingMedia({ wiki: maintenanceTemplates });
 
 // English name of a Wikipedia's language for the prompt, from its host's first label
 // ('fr' → 'French', 'be-tarask' → 'Belarusian (Taraskievica orthography)'); the code
@@ -59,9 +63,12 @@ function languageName(code) {
 // Translation (stream)
 // source_host: the Wikipedia the page is from, e.g. 'fr.wikipedia.org' (any Wikipedia
 // but the Korean one); English Wikipedia when not given (WikiVault v1 sends none).
+// remove_missing_templates: true to take out the templates the Korean Wikipedia does not
+// have (missingTemplateService); remove_missing_media: true for the files that it cannot show
+// (missingMediaService). v1 sends neither.
 router.post('/translate', async (req, res) => {
   const decoder = new StringDecoder('utf8');
-  let { username, title, korean_title, translation_request, thinking, thinking_amount, temperature, supplement, prompt, source_host } = req.body;
+  let { username, title, korean_title, translation_request, thinking, thinking_amount, temperature, supplement, prompt, source_host, remove_missing_templates, remove_missing_media } = req.body;
   const endpoint = '/api/translate';
 
   try {
@@ -109,6 +116,13 @@ router.post('/translate', async (req, res) => {
     // Wikipedias rely on the interlanguage links of their templates (replaceTemplates below).
     const nsNames = await fetchNamespaceNames(sourceApiUrl);
     prompt = removeTemplates(prompt, await maintenanceTemplates.decide(prompt, sourceApiUrl, sourceLang));
+    // Before the templates, which may get names the source wiki does not know
+    if (remove_missing_media === true) {
+      prompt = await missingMedia.clean(prompt, sourceApiUrl, nsNames);
+    }
+    if (remove_missing_templates === true) {
+      prompt = await missingTemplates.clean(prompt, sourceApiUrl, templateMap([], isEnglish ? CONFIG.TEMPLATES_TO_CLEANUP : []));
+    }
     prompt = removeCategories(prompt, nsNames.category);
     prompt = prompt.replace(/\[\[\s*Image\s*:/ig, '[[File:');
     prompt = normalizeFileNamespace(prompt, nsNames.file);

@@ -46,8 +46,10 @@ function parseTemplates(text) {
 }
 
 /**
- * Name and first unnamed parameter ("1=" counts too) of a template of parseTemplates.
- * first: { start, end } in the text, or null when there is none or it is empty.
+ * Name and parameters of a template of parseTemplates.
+ * first: { start, end } in the text of the first unnamed parameter ("1=" counts too), or
+ * null when there is none or it is empty.
+ * params: Map of name → { start, end } of every parameter; '1', '2'… for unnamed ones.
  */
 function readTemplate(text, node) {
   const bodyEnd = node.end - 2;
@@ -93,16 +95,15 @@ function readTemplate(text, node) {
   // Parser functions, magic words, other namespaces, names made by another template
   if (/[<>[\]{}#:]/.test(name)) name = '';
 
-  let first = null;
+  const params = new Map();
+  let unnamed = 0;
   for (const p of parts.slice(1)) {
-    if (p.eq < 0) {
-      if (!first) first = p;
-      break;
-    }
-    if (text.slice(p.start, p.eq).trim() === '1') first = { start: p.eq + 1, end: p.end };
+    const key = p.eq < 0 ? String(++unnamed) : text.slice(p.start, p.eq).trim();
+    params.set(key, { start: p.eq < 0 ? p.start : p.eq + 1, end: p.end });   // the last one wins, as in MediaWiki
   }
+  let first = params.get('1') || null;
   if (first && !text.slice(first.start, first.end).trim()) first = null;
-  return { name, first };
+  return { name, first, params };
 }
 
 // Templates of the text, nested ones too: [{ name, firstParam }]
@@ -118,10 +119,13 @@ function findTemplates(text) {
 }
 
 /**
- * Removes templates, also those inside other templates. actionOf(name) says what to do:
- * 'remove', 'unwrap' (only the first unnamed parameter stays) or anything else to keep it.
+ * Removes templates, also those inside other templates. actionOf(name, node, params) says
+ * what to do: 'remove', 'unwrap' (only the first unnamed parameter stays), a list of strings
+ * and of parameters ({ start, end }) to put in its place, or anything else to keep it.
+ * node and params are those of parseTemplates and readTemplate.
+ * dropEmptyItems: a list item with nothing left in it goes too.
  */
-function removeTemplates(text, actionOf) {
+function removeTemplates(text, actionOf, { dropEmptyItems = false } = {}) {
   const render = (start, end, nodes) => {
     let out = '';
     let pos = start;
@@ -129,12 +133,24 @@ function removeTemplates(text, actionOf) {
       if (node.start < pos || node.end > end) continue;
       out += text.slice(pos, node.start);
       pos = node.end;
-      const { name, first } = readTemplate(text, node);
-      const action = name ? actionOf(name) : null;
-      if (action === 'unwrap') {
-        if (first) out += render(first.start, first.end, node.children).trim();
-      } else if (action !== 'remove') {
+      const { name, first, params } = readTemplate(text, node);
+      let parts = name ? actionOf(name, node, params) : null;
+      if (parts === 'remove') parts = [];
+      else if (parts === 'unwrap') parts = first ? [first] : [];
+      if (!Array.isArray(parts)) {
         out += render(node.start, node.end, node.children);
+        continue;
+      }
+      const rest = parts.map((p) => (typeof p === 'string' ? p : render(p.start, p.end, node.children).trim())).join('');
+      out += rest;
+      if (!rest && dropEmptyItems) {
+        const lineStart = out.lastIndexOf('\n') + 1;
+        const newline = text.indexOf('\n', pos);
+        const lineEnd = newline < 0 || newline >= end ? end : newline + 1;
+        if (/^[*#:;]+[ \t]*$/.test(out.slice(lineStart)) && !text.slice(pos, lineEnd).trim()) {
+          out = out.slice(0, lineStart);
+          pos = lineEnd;
+        }
       }
     }
     return out + text.slice(pos, end);
@@ -1184,6 +1200,7 @@ module.exports = {
   findTemplates,
   removeTemplates,
   normalizeTemplateName,
+  namespacePattern,
   removeCategories,
   normalizeFileNamespace,
   removeItalicsPreserveBold,

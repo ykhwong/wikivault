@@ -62,6 +62,23 @@ Cleanup boxes, hatnotes and tags such as `{{Citation needed}}` are taken out of 
 
 Tags that wrap a sentence (`{{clarify span|text}}`) leave the sentence in place. Lookups are kept in memory for a day; if the API fails, names are compared with the lists as they are.
 
+## Missing templates
+
+When the request asks for it (`remove_missing_templates`), templates that Korean Wikipedia does not have are taken out too (`src/services/missingTemplateService.js`). A template counts as there under its own name, its name after redirects, or its interlanguage link; in the last two cases it is renamed.
+
+- Each one is rendered on the source Wikipedia first. If it shows a piece of a sentence, that text takes its place: `{{color|red|text}}` → `text`, `{{7e|arrondissement}}` → `7e arrondissement`.
+- Boxes and tables go, except for longer unnamed parameters that they show. Templates with named parameters only, such as infoboxes, go without a look.
+- In footnotes, a template stays if hardly any text would be left without it. Templates that make a footnote themselves stay too.
+- Templates that could not be looked up stay.
+
+## Missing media
+
+With `remove_missing_media`, images, sounds and videos that neither Korean Wikipedia nor Commons has are taken out (`src/services/missingMediaService.js`): `[[File:…]]` links under any name of the namespace, lines of `<gallery>`, `<imagemap>`, and file names in template parameters.
+
+- A parameter only loses its value (`image=`). Templates that are nothing without their files, such as `{{Multiple image}}`, go once all of them are missing. `{{Audio|file|text}}` and `[[Media:file|text]]` leave the text.
+- A bare file name counts in parameters named like `image`, `logo` or `그림` (`MEDIA_KEY_RE`). In others, such as `title=Report.pdf`, only if the source Wikipedia has that file.
+- Files that could not be looked up stay.
+
 ## Footnotes
 
 Footnotes are not sent to the model (`src/utils/refMarkers.js`). Each run of `<ref>` tags and `{{sfn}}` templates becomes a marker such as `<ref name="WV12"/>`, and the server puts the footnotes back into the model's answer while it is streamed.

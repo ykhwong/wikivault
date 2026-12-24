@@ -21,6 +21,12 @@
 // 사용 (whole pages only) translates as v1's fast mode did: the page's extract
 // (prop=extracts) through /api/fast-translate, with 한국어 제목 and 추가 요청 disabled.
 //
+// 한국어 위키백과에 없는 틀 제거 (checked by default): the server takes those templates out
+// before translating, and leaves the text that a template shows within a sentence
+// (missingTemplateService.js). 한국어 위키백과에 없는 미디어 제거 (checked too): the same for
+// files that neither kowiki nor Commons has (missingMediaService.js). Not for 고속 번역, whose
+// extract has neither.
+//
 // WikiVault login: only /api/translate (GEMINI_API_KEY) needs it, so it is asked for when
 // 번역 시작 is chosen without 고속 번역. /api/fast-translate (GOOGLE_API_KEY) never needs it.
 
@@ -115,15 +121,18 @@ WV.translate = {
 	 * Options before translating:
 	 *   한국어 제목 (+ 제목 번역하기: fills it with the legacy machine translation of the title, as v1's menu did)
 	 *   추가 요청
-	 *   고속 번역: 레거시 모델 사용 (whole pages only): v1's fast translation; the two fields above
-	 *   are disabled then, as in v1, because that model reads neither
+	 *   한국어 위키백과에 없는 틀 제거, 한국어 위키백과에 없는 미디어 제거 (checked by default)
+	 *   고속 번역: 레거시 모델 사용 (whole pages only): v1's fast translation; the fields above
+	 *   are disabled then, because that model reads none of them
 	 * @param {Object} [previous] what this returned before, to fill the fields with
-	 * @returns {Promise<{koTitle: string, request: string, fast: boolean}|null>}
+	 * @returns {Promise<{koTitle: string, request: string, removeMissing: boolean, removeMedia: boolean, fast: boolean}|null>}
 	 */
 	async optionsDialog(wiki, title, koTitle, section, previous = null) {
 		const wikiLabel = WV.CONST.WIKIS[wiki].label;
 		const koInput = new OO.ui.TextInputWidget({ value: previous ? previous.koTitle : koTitle || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
 		const requestInput = new OO.ui.MultilineTextInputWidget({ value: previous ? previous.request : '', rows: 3, placeholder: '선택: 번역할 때 추가로 요청할 사항' });
+		const removeMissingInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.removeMissing : true });
+		const removeMediaInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.removeMedia : true });
 		const fastInput = section ? null : new OO.ui.CheckboxInputWidget({ selected: false });
 		const titleStatus = $('<p>').addClass('wv2-dialog-help').hide();
 		let titleBusy = false;
@@ -154,6 +163,8 @@ WV.translate = {
 			fastInput.on('change', (selected) => {
 				koInput.setDisabled(selected);
 				requestInput.setDisabled(selected);
+				removeMissingInput.setDisabled(selected);
+				removeMediaInput.setDisabled(selected);
 				if (!titleBusy) setLinkEnabled(!selected);
 			});
 		}
@@ -165,6 +176,18 @@ WV.translate = {
 			new OO.ui.FieldLayout(koInput, { label: koLabel, align: 'top' }).$element,
 			titleStatus,
 			new OO.ui.FieldLayout(requestInput, { label: '추가 요청', align: 'top' }).$element,
+			new OO.ui.FieldLayout(removeMissingInput, {
+				label: '한국어 위키백과에 없는 틀 제거',
+				align: 'inline',
+				help: '문장 속에 글을 표시하는 틀은 틀만 지우고 글은 남깁니다. 각주의 출처로 쓰인 틀은 지우지 않습니다.',
+				helpInline: true
+			}).$element,
+			new OO.ui.FieldLayout(removeMediaInput, {
+				label: '한국어 위키백과에 없는 미디어 제거',
+				align: 'inline',
+				help: '한국어 위키백과와 위키미디어 공용에 모두 없는 그림·소리·동영상을 지웁니다.',
+				helpInline: true
+			}).$element,
 			fastInput ? new OO.ui.FieldLayout(fastInput, { label: '고속 번역: 레거시 모델 사용 (권장하지 않음)', align: 'inline' }).$element : null,
 			$('<p>').addClass('wv2-dialog-help').text('⚡ 번역 결과는 반드시 직접 확인해 주세요. 하루 사용량 제한이 있습니다.')
 		);
@@ -179,8 +202,14 @@ WV.translate = {
 		});
 		const data = await Promise.resolve(win.closed);
 		if (!data || data.action !== 'accept') return null;
-		if (fastInput && fastInput.isSelected()) return { koTitle: '', request: '', fast: true };
-		return { koTitle: koInput.getValue().trim(), request: requestInput.getValue().trim(), fast: false };
+		if (fastInput && fastInput.isSelected()) return { koTitle: '', request: '', removeMissing: false, removeMedia: false, fast: true };
+		return {
+			koTitle: koInput.getValue().trim(),
+			request: requestInput.getValue().trim(),
+			removeMissing: removeMissingInput.isSelected(),
+			removeMedia: removeMediaInput.isSelected(),
+			fast: false
+		};
 	},
 
 	/**
@@ -308,6 +337,8 @@ WV.translate = {
 			source_host: WV.CONST.WIKIS[job.wiki].host,
 			// AI 설정 of 기본 설정 (shared with v1, 72-preferences.js)
 			...WV.preferences.translationParams(),
+			remove_missing_templates: options.removeMissing,
+			remove_missing_media: options.removeMedia,
 			supplement: { enabled: false }
 		};
 		if (options.koTitle) payload.korean_title = options.koTitle;
