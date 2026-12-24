@@ -8,6 +8,7 @@
 //   WV.editMenu.forTerminal(term)                              (67-terminal.js)
 //   WV.editMenu.forFrame(iframe)    the wiki's editors and pages in frames
 //                                   (54-frame-editor.js, 56-special.js)
+//   WV.editMenu.openEntries(entries, e)   a menu of other actions: the tabs' (50-tabs.js)
 // The menu bar's 편집 works on the same targets: 47-edit-bar.js.
 // On a link in a text to read: open it in a new tab, copy its address.
 //
@@ -220,8 +221,31 @@ WV.editMenu = {
 	// --- The menu ---
 
 	open(target, e) {
-		this.close();
-		const entry = (label, shortcut, enabled, run) => WV.h('button', {
+		const command = (name, label, shortcut) => (target[name] === undefined ? null
+			: this.entry(label, shortcut, target[name], () => this[name](target)));
+		const link = target.link;
+		this.show([link ? [
+			this.entry(link.uri ? '새 탭에서 열기' : '새 브라우저 탭에서 열기', null, true, () => {
+				if (link.uri) WV.redirects.open(link.uri);
+				else WV.openExternal(link.url);
+			}),
+			this.entry('링크 주소 복사', null, true, () => WV.copyText(link.url)),
+			WV.h('div', { class: 'wv2-menu-separator', role: 'separator' })
+		] : null,
+		command('cut', '잘라내기', 'Ctrl+X'), command('copy', '복사', 'Ctrl+C'), command('paste', '붙여넣기', 'Ctrl+V')], target.doc, e);
+	},
+
+	/**
+	 * A menu of actions that have nothing to do with a text, at the pointer
+	 * @param {Object[]} entries [{ label, enabled?: bool (default true), run() }]
+	 * @param {MouseEvent} e the contextmenu event (of this document, not of a frame's)
+	 */
+	openEntries(entries, e) {
+		this.show(entries.map((item) => this.entry(item.label, null, item.enabled !== false, item.run)), document, e);
+	},
+
+	entry(label, shortcut, enabled, run) {
+		return WV.h('button', {
 			type: 'button',
 			class: 'wv2-menu-entry',
 			role: 'menuitem',
@@ -235,32 +259,25 @@ WV.editMenu = {
 		WV.h('span', { class: 'wv2-menu-check' }),
 		WV.h('span', { class: 'wv2-menu-label' }, label),
 		shortcut ? WV.h('span', { class: 'wv2-menu-shortcut' }, shortcut) : null);
-		const command = (name, label, shortcut) => (target[name] === undefined ? null
-			: entry(label, shortcut, target[name], () => this[name](target)));
-		const link = target.link;
+	},
+
+	/** doc: the document e comes from */
+	show(children, doc, e) {
+		this.close();
 		const popup = this.popup = WV.h('div', {
 			class: 'wv2-menu wv2-context-menu',
 			role: 'menu'
-		},
-		link ? [
-			entry(link.uri ? '새 탭에서 열기' : '새 브라우저 탭에서 열기', null, true, () => {
-				if (link.uri) WV.redirects.open(link.uri);
-				else WV.openExternal(link.url);
-			}),
-			entry('링크 주소 복사', null, true, () => WV.copyText(link.url)),
-			WV.h('div', { class: 'wv2-menu-separator', role: 'separator' })
-		] : null,
-		command('cut', '잘라내기', 'Ctrl+X'), command('copy', '복사', 'Ctrl+C'), command('paste', '붙여넣기', 'Ctrl+V'));
+		}, children);
 		WV.app.root.appendChild(popup);
-		this.place(popup, target, e);
-		this.listen(popup, target.doc);
+		this.place(popup, doc, e);
+		this.listen(popup, doc);
 	},
 
-	place(popup, target, e) {
+	place(popup, doc, e) {
 		let x = e.clientX;
 		let y = e.clientY;
-		const frame = target.doc.defaultView.frameElement;
-		if (frame && target.doc !== document) {
+		const frame = doc.defaultView.frameElement;
+		if (frame && doc !== document) {
 			const rect = frame.getBoundingClientRect();
 			x += rect.left;
 			y += rect.top;

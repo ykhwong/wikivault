@@ -176,7 +176,8 @@ WV.tabs = {
 			},
 			onmousedown: (e) => {
 				if (e.button === 1) e.preventDefault(); // no autoscroll on middle click
-			}
+			},
+			oncontextmenu: (e) => this.openMenu(tab, e)
 		}, tab.badgeEl, tab.labelEl, closeButton);
 		tab.panelEl = WV.h('div', { class: 'wv2-tab-panel', role: 'tabpanel', hidden: true });
 		tab.toolbarEl = WV.h('div', { class: 'wv2-tab-toolbar-items', style: { display: 'contents' } });
@@ -288,27 +289,65 @@ WV.tabs = {
 		return true;
 	},
 
+	/** Right click on a tab (a long press on Android); the tab is not switched to */
+	openMenu(tab, e) {
+		const last = this.list[this.list.length - 1];
+		WV.editMenu.openEntries([
+			{ label: '닫기', run: () => this.close(tab.id) },
+			{ label: '기타 항목 닫기', enabled: this.list.length > 1, run: () => this.closeOthers(tab.id) },
+			{ label: '오른쪽에 있는 항목 닫기', enabled: tab !== last, run: () => this.closeToRight(tab.id) },
+			{ label: '모두 닫기', run: () => this.closeAll() }
+		], e);
+	},
+
+	closeAll() {
+		return this.closeMany(this.list, '모든 탭 닫기');
+	},
+
+	closeOthers(id) {
+		return this.closeMany(this.list.filter((t) => t.id !== id), '기타 탭 닫기', id);
+	},
+
+	closeToRight(id) {
+		const index = this.list.findIndex((t) => t.id === id);
+		if (index === -1) return Promise.resolve(false);
+		return this.closeMany(this.list.slice(index + 1), '오른쪽 탭 닫기', id);
+	},
+
 	/**
-	 * Closes every tab; asks once first if any has unsaved changes.
+	 * Closes several tabs; asks once first if any has unsaved changes (all stay open
+	 * when the answer is no).
+	 * @param {Object[]} tabs
+	 * @param {string} title of the question
+	 * @param {number} [nextId] the tab to switch to if the active one is closed
 	 * @returns {Promise<boolean>} whether they were closed
 	 */
-	async closeAll() {
-		if (!this.list.length) return false;
-		const dirty = this.list.filter((t) => t.dirty);
+	async closeMany(tabs, title, nextId) {
+		if (!tabs.length) return false;
+		const closing = [...tabs]; // remove() changes this.list
+		const dirty = closing.filter((t) => t.dirty);
 		if (dirty.length) {
 			const what = dirty.length === 1
 				? '"' + dirty[0].view.title + '"에'
 				: '탭 ' + dirty.length + '개에';
 			const ok = await WV.dialog.confirm(
 				what + ' 저장하지 않은 변경 사항이 있습니다. 저장하지 않고 모두 닫을까요?',
-				{ title: '모든 탭 닫기', okLabel: '저장하지 않고 닫기', destructive: true }
+				{ title, okLabel: '저장하지 않고 닫기', destructive: true }
 			);
 			if (!ok) return false;
 		}
-		[...this.list].forEach((tab) => this.remove(tab));
-		this.activeId = null;
-		this.toolbar.replaceChildren();
-		this.refreshBreadcrumb();
+		// Some may have been closed while the question was open
+		closing.filter((t) => this.list.includes(t)).forEach((t) => this.remove(t));
+		if (!this.active()) {
+			this.activeId = null;
+			const next = this.get(nextId) || this.list[0];
+			if (next) {
+				this.activate(next.id);
+				return true;
+			}
+			this.toolbar.replaceChildren();
+			this.refreshBreadcrumb();
+		}
 		this.saveToHash();
 		WV.events.emit('tabs');
 		return true;
