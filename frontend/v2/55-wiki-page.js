@@ -25,6 +25,9 @@
 // draft's base revision (edit conflict). Changes still only in the visual editor are kept
 // by VisualEditor itself until the browser tab is closed (WV.visualSession); on other wikis
 // they go into the draft a moment after the last one (keepVisual).
+//
+// A draft with an origin holds additions translated from another Wikipedia (59-supplement.js):
+// { summary: goes in front of the edit summary, source: the translated page, notes: [text] }.
 
 WV.PROTECTION_LABELS = {
 	autoconfirmed: '준보호',
@@ -47,6 +50,7 @@ WV.WikiPageView = class {
 		this.mode = null;
 		this.started = false;
 		this.hasVisual = false; // can the visual editor be used?
+		this.origin = null;     // where the draft's additions come from (see above)
 		this.text = '';         // the text while there is no source editor yet (getText)
 		this.editor = null;     // WV.SourceEditor of the whole text
 		this.section = null;    // the section edited alone (openSection), with its own editor
@@ -293,6 +297,7 @@ WV.WikiPageView = class {
 			});
 			this.baseText = draft.baseText !== undefined ? draft.baseText : doc.text;
 			this.text = draft.text;
+			this.origin = draft.origin || null;
 		}
 		// Reloaded while there were changes in the visual editor: it still has them
 		const inVisual = this.hasVisual && WV.visualSession.waiting(this.uri, doc.title, this.text);
@@ -690,6 +695,7 @@ WV.WikiPageView = class {
 				onClosed: () => this.onFrameClosed(created),
 				onSource: () => this.setMode('source'),
 				isLatest: () => this.isLatest(),
+				summary: (text) => this.withOrigin(text),
 				onConflict: () => this.onFrameConflict(),
 				onWholePage: () => this.leaveSection(),
 				onSettled: () => this.keepVisual(),
@@ -1096,17 +1102,21 @@ WV.WikiPageView = class {
 			baseRevId: this.base.revision ? this.base.revision.id : null,
 			baseTimestamp: this.base.revision ? this.base.revision.timestamp : null,
 			startTimestamp: this.base.startTimestamp,
-			baseExists: this.base.exists
+			baseExists: this.base.exists,
+			...(this.origin && { origin: this.origin })
 		});
 	}
 
 	showDraftBanner(draft) {
 		const when = new Date(draft.savedAt).toLocaleString('ko-KR');
 		const changed = this.doc.revision && draft.baseRevId !== this.doc.revision.id;
+		const origin = draft.origin;
 		this.banner.replaceChildren(
 			WV.h('span', null,
-				'저장하지 않은 임시 저장본(' + when + ')을 불러왔습니다.' +
-				(changed ? ' 그 뒤에 문서가 바뀌었으므로, 저장할 때 편집 충돌로 알려 드립니다.' : '')),
+				(origin ? '번역으로 보강한 내용입니다. 아직 저장하지 않았습니다. 확인한 뒤 저장해 주세요.'
+					: '저장하지 않은 임시 저장본(' + when + ')을 불러왔습니다.') +
+				(changed ? ' 그 뒤에 문서가 바뀌었으므로, 저장할 때 편집 충돌로 알려 드립니다.' : ''),
+				origin && origin.notes.length ? WV.supplement.noteList(origin.notes) : null),
 			WV.h('button', { type: 'button', class: 'wv2-button', onclick: () => this.discardDraft() }, '임시 저장본 버리기'),
 			WV.h('button', { type: 'button', class: 'wv2-icon-button', title: '닫기', onclick: () => { this.banner.hidden = true; } }, WV.icon('close'))
 		);
@@ -1119,6 +1129,7 @@ WV.WikiPageView = class {
 		});
 		if (!ok) return;
 		this.banner.hidden = true;
+		this.origin = null;
 		await WV.drafts.remove(this.uri);
 		clearTimeout(this.draftTimer);
 		this.dropFrame();
@@ -1166,6 +1177,7 @@ WV.WikiPageView = class {
 		}
 		const choice = await WV.dialog.saveDialog({
 			pages: [this.title],
+			prefix: this.origin ? this.origin.summary : null,
 			warning: this.saveWarning(),
 			summary: this.section ? '/* ' + this.section.heading + ' */ ' : '' // as the wiki does
 		});
@@ -1193,19 +1205,20 @@ WV.WikiPageView = class {
 	async saveWith(choice) {
 		if (!await this.takeVisual()) return false;
 		const text = this.getText();
+		const summary = this.withOrigin(choice.summary);
 		const frame = this.mode === 'visual' ? this.frame : null;
 		if (frame) frame.setSaving(true);
 		this.saveButton.disabled = true;
 		try {
 			let result;
 			try {
-				result = await this.space.write(this.uri, text, { summary: choice.summary, minor: choice.minor, base: this.base });
+				result = await this.space.write(this.uri, text, { summary, minor: choice.minor, base: this.base });
 			} catch (e) {
 				if (!(e instanceof WV.ApiError) || !['editconflict', 'pagedeleted', 'articleexists', 'missingtitle'].includes(e.code)) throw e;
 				const latest = await this.space.read(this.uri);
 				if (!await this.confirmOverwrite(e.code, latest)) return false;
 				// Save over the latest revision (still checked: a third edit in between is caught)
-				result = await this.space.write(this.uri, text, { summary: choice.summary, minor: choice.minor, base: latest });
+				result = await this.space.write(this.uri, text, { summary, minor: choice.minor, base: latest });
 			}
 			await this.afterSave(text, result);
 			return true;
@@ -1223,6 +1236,18 @@ WV.WikiPageView = class {
 			this.saveButton.disabled = false;
 			if (frame && this.frame === frame) frame.setSaving(false); // not saved: still the same editor
 		}
+	}
+
+	/** An edit summary with the source of the additions in front of it (59-supplement.js) */
+	withOrigin(summary) {
+		return this.origin ? [this.origin.summary, summary].filter(Boolean).join(' ') : summary;
+	}
+
+	/** The additions are in the page now: 토론 문서에 번역된 문서 틀 부착 (72-preferences.js) */
+	originSaved() {
+		const origin = this.origin;
+		this.origin = null;
+		if (origin && origin.source) WV.preferences.attachTemplate(this.uri, origin.source);
 	}
 
 	/** The wiki asks for a CAPTCHA, which only its own save dialog (visual editor) can show */
@@ -1261,6 +1286,7 @@ WV.WikiPageView = class {
 
 	async afterSave(text, result) {
 		await WV.drafts.remove(this.uri);
+		this.originSaved();
 		clearTimeout(this.draftTimer);
 		this.banner.hidden = true;
 		this.baseText = text;
@@ -1376,6 +1402,7 @@ WV.WikiPageView = class {
 	/** After a save in the visual editor: go on from the new revision */
 	async readSaved(revid) {
 		await WV.drafts.remove(this.uri);
+		this.originSaved();
 		this.banner.hidden = true;
 		try {
 			for (let i = 0; i < 4; i++) {

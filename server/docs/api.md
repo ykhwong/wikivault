@@ -32,6 +32,11 @@ OAuth access tokens are not stored.
 
 `remove_missing_templates: true` takes out the templates that Korean Wikipedia does not have (see [Missing templates](../README.md#missing-templates)). `remove_missing_media: true` does the same for files (see [Missing media](../README.md#missing-media)). `match_infobox_params: true` gives the parameters of infoboxes the Korean names of the Korean template, and takes out those it does not have (see [Infobox parameters](../README.md#infobox-parameters)). v2 sends each unless the user unchecks its box; v1 never does.
 
+`supplement` is for a page that Korean Wikipedia already has:
+
+- `{ enabled: true, title }` (v1): the model writes both pages into one.
+- `{ enabled: true, additions: true, title, page }` (v2): the model answers only with what to add. `page` is the Korean text cut into blocks, each below its number (`<<P1>>`). The answer holds `<addition after="P1">…</addition>` and `<conflict at="P1">…</conflict>`, or `<nothing/>`; the frontend puts the additions in (`frontend/v2/29-supplement-text.js`). Named footnotes that lost their content come at the end, in `<footnotes>…</footnotes>`.
+
 The stream is Gemini's own answer with the footnotes put back into its `text` fields (see [Footnotes](../README.md#footnotes)). Text held back until the end comes as an extra `{"text": "…"}`, before `event: end`.
 
 Each user can have three active requests at once. Daily translation limits and the blocklist are read from the wiki page `위키백과:도구/WikiVault/CheckPageJSON` on Korean Wikipedia (`API.CHECKPAGE_JSON_URL` in `src/config/index.js`); days are counted in KST.

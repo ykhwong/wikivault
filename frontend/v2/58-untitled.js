@@ -8,6 +8,9 @@
 // any kowiki title, the local or the cloud space), warns before overwriting, and saves.
 // Saving to a wiki asks for the edit summary; options.attribution(targetWiki) puts the
 // source in front of it (copies and translations: CC BY-SA attribution).
+//
+// A tab with meta.supplement holds an existing Korean page with additions (59-supplement.js):
+// 비교 shows what changed, and 기존 문서에서 열기 takes the text to the tab of that page.
 
 /**
  * Edit summary text naming a wiki source, e.g. '[[:en:Computer]] (판 123) 번역'.
@@ -52,17 +55,29 @@ WV.UntitledView = class {
 		this.started = false;
 		this.streaming = false;
 		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
+		this.comparing = false;    // 비교 is shown instead of the editor
+		this.comparedText = null;  // the text whose changes were shown last
 	}
 
 	render(panel, toolbar) {
 		this.previewButton = WV.h('button', { type: 'button', class: 'wv2-tab-action', title: '원본 옆에 미리 보기 표시', onclick: () => this.togglePreview() }, '미리 보기');
 		this.saveButton = WV.h('button', { type: 'button', class: 'wv2-tab-action wv2-tab-action-primary', title: '저장 위치를 고르고 저장 (Ctrl+S)', onclick: () => this.save() }, '저장…');
-		toolbar.append(this.previewButton, this.saveButton);
+		// Of a supplemented page only (59-supplement.js)
+		this.compareButton = WV.h('button', { type: 'button', class: 'wv2-tab-action', title: '기존 문서와 달라진 내용 보기', hidden: true, onclick: () => this.setComparing(!this.comparing) }, '비교');
+		this.applyButton = WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action wv2-tab-action-primary',
+			title: '보강한 내용을 기존 문서의 편집 탭에서 엽니다 (저장은 그 탭에서 합니다)',
+			hidden: true,
+			onclick: () => this.applySupplement()
+		}, '기존 문서에서 열기');
+		toolbar.append(this.compareButton, this.previewButton, this.applyButton, this.saveButton);
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
 		this.streamEl = WV.h('pre', { class: 'wv2-untitled-stream wv2-page-surface', hidden: true });
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface' });
+		this.compareEl = WV.h('div', { class: 'wv2-compare wv2-page-surface', hidden: true });
 		panel.classList.add('wv2-page-panel');
-		panel.append(this.banner, this.streamEl, this.sourceEl);
+		panel.append(this.banner, this.streamEl, this.sourceEl, this.compareEl);
 	}
 
 	onActivate() {
@@ -88,11 +103,16 @@ WV.UntitledView = class {
 		const t = this.meta.translation;
 		if (t && t.state === 'running') {
 			// The page was reloaded during the translation: the stream is gone
+			if (this.meta.supplement) {
+				await WV.supplement.finish(this, 'stopped', '번역이 끝나기 전에 페이지를 다시 불러와 중단되었습니다.', []);
+				return;
+			}
 			t.state = 'stopped';
 			this.writeDraft();
 			this.showBanner('번역이 끝나기 전에 페이지를 다시 불러와 번역이 중단되었습니다. 받은 부분까지 남아 있습니다.');
 		}
 		await this.showEditor();
+		if (this.meta.supplement) await this.setComparing(true);
 	}
 
 	/** The editor whose cursor the status bar shows (70-statusbar.js), null while a translation streams in */
@@ -105,6 +125,9 @@ WV.UntitledView = class {
 		this.tooltip = this.title + (this.meta.source ? '\n원본: [' + this.meta.source.wiki + '] ' + this.meta.source.title + ' (판 ' + this.meta.source.revid + ')' : '');
 		this.ctx.setTitle(this.title);
 		this.updateDirty();
+		const supplemented = !!(this.meta.supplement && this.meta.supplement.state === 'ready');
+		this.compareButton.hidden = this.applyButton.hidden = !supplemented;
+		this.saveButton.classList.toggle('wv2-tab-action-primary', !supplemented);
 	}
 
 	showBanner(text, ...buttons) {
@@ -165,11 +188,61 @@ WV.UntitledView = class {
 	async endStream(text, message) {
 		this.streaming = false;
 		this.text = text;
+		this.applyMeta();
 		this.saveButton.disabled = false;
 		if (message) this.showBanner(message);
 		else this.banner.hidden = true;
 		await this.writeDraft();
 		await this.showEditor();
+	}
+
+	// --- Supplemented pages (59-supplement.js) ---
+
+	currentText() {
+		return this.editor ? this.editor.getValue() : this.text;
+	}
+
+	/** 비교: the changes to the existing page and what to check, instead of the editor */
+	async setComparing(on) {
+		const s = this.meta.supplement;
+		if (!s || s.state !== 'ready') return;
+		this.comparing = on;
+		this.compareButton.classList.toggle('wv2-selected', on);
+		this.previewButton.disabled = on;
+		this.compareEl.hidden = !on;
+		this.sourceEl.hidden = on;
+		if (!on) {
+			this.editor.focus();
+			return;
+		}
+		const text = this.currentText();
+		const status = WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar('기존 문서와 비교하는 중…'));
+		this.compareEl.replaceChildren(WV.supplement.noteList(s.notes), status);
+		try {
+			const diff = await WV.supplement.diff(s.uri, s.baseText, text);
+			if (!status.isConnected) return; // compared again in the meantime
+			status.replaceWith(diff);
+			this.comparedText = text;
+		} catch (e) {
+			status.replaceChildren('기존 문서와 비교하지 못했습니다. (' + ((e && e.message) || e) + ') 비교를 껐다가 다시 켜 주세요.');
+		}
+	}
+
+	async applySupplement() {
+		this.applyButton.disabled = true;
+		try {
+			await WV.supplement.openInArticle(this);
+		} finally {
+			this.applyButton.disabled = false;
+		}
+	}
+
+	/** Closes the tab without asking: its text is somewhere else now */
+	async discard() {
+		await WV.drafts.remove(this.uri);
+		this.text = '';
+		this.ctx.setDirty(false);
+		await WV.tabs.close(WV.tabs.list.find((t) => t.view === this).id);
 	}
 
 	// --- Preview, dirty state, drafts ---
@@ -217,9 +290,11 @@ WV.UntitledView = class {
 	saveAsSource() {
 		const source = this.meta.source;
 		return {
-			text: this.editor ? this.editor.getValue() : this.text,
+			text: this.currentText(),
 			name: this.meta.name || '',
-			attribution: source
+			noArticleMessage: this.meta.supplement
+				? '보강한 문서는 여기에서 일반 문서에 바로 저장할 수 없습니다. \'기존 문서에서 열기\'로 기존 문서의 편집 탭에서 저장해 주세요.' : null,
+			attribution: this.meta.supplement ? (targetWiki) => WV.supplement.copySummary(this, targetWiki) : source
 				? (targetWiki) => WV.attribution(WV.uri.wiki(source.wiki, source.title), { title: source.title, revision: { id: source.revid } }, targetWiki, ' 번역')
 				: null,
 			// A fresh translation goes somewhere to be reviewed first (WikiVault subpage,
@@ -238,15 +313,13 @@ WV.UntitledView = class {
 		}
 		const uri = await WV.saveAs(source.text, source);
 		if (!uri) return false;
-		await WV.drafts.remove(this.uri);
-		this.text = '';
-		this.ctx.setDirty(false);
-		await WV.tabs.close(WV.tabs.list.find((t) => t.view === this).id);
+		await this.discard();
 		WV.tabs.open(uri);
 		return true;
 	}
 
 	dispose() {
+		this.disposed = true;
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		if (this.onDispose) this.onDispose();
@@ -304,7 +377,8 @@ WV.NO_ARTICLE_MESSAGE = '번역한 문서는 일반 문서에 바로 게시할 �
 
 /**
  * Asks where to save: a place and a name.
- * @param {Object} [options] name, noArticle (a fresh translation: kowiki articles are refused)
+ * @param {Object} [options] name, noArticle (a fresh translation: kowiki articles are refused),
+ *   noArticleMessage (why, if not WV.NO_ARTICLE_MESSAGE)
  * @returns {Promise<string|null>} the target URI
  */
 WV.dialog.saveAsDialog = async function (options = {}) {
@@ -328,7 +402,7 @@ WV.dialog.saveAsDialog = async function (options = {}) {
 			if (current !== token) return;
 			const blocked = !!options.noArticle && WV.isHomeArticle(uri);
 			targetEl.toggleClass('wv2-dialog-error', blocked)
-				.text(blocked ? '⚠ ' + WV.uri.label(uri) + ': ' + WV.NO_ARTICLE_MESSAGE : '저장 위치: ' + WV.uri.label(uri));
+				.text(blocked ? '⚠ ' + WV.uri.label(uri) + ': ' + (options.noArticleMessage || WV.NO_ARTICLE_MESSAGE) : '저장 위치: ' + WV.uri.label(uri));
 		} catch (e) {
 			if (current === token) targetEl.text(e.message);
 		}
@@ -375,14 +449,14 @@ WV.saveAs = async (text, options = {}) => {
 	for (;;) {
 		let uri;
 		try {
-			uri = await WV.dialog.saveAsDialog({ name, noArticle: options.noArticle });
+			uri = await WV.dialog.saveAsDialog({ name, noArticle: options.noArticle, noArticleMessage: options.noArticleMessage });
 		} catch (e) {
 			await WV.dialog.alert(e.message, { title: '다른 이름으로 저장' });
 			continue;
 		}
 		if (!uri) return null;
 		if (options.noArticle && WV.isHomeArticle(uri)) {
-			await WV.dialog.alert(WV.NO_ARTICLE_MESSAGE, { title: '일반 문서에는 저장할 수 없습니다' });
+			await WV.dialog.alert(options.noArticleMessage || WV.NO_ARTICLE_MESSAGE, { title: '일반 문서에는 저장할 수 없습니다' });
 			name = WV.uri.parse(uri).title;
 			continue;
 		}

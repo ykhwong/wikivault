@@ -23,6 +23,7 @@
  * 29-category-sort.js  Category member groups (first letters) and count lines (pure; tested)
  * 29-category-text.js  Category links in wikitext: find, take out, change, add; edit summaries (pure; tested)
  * 29-short-desc-text.js  {{Short description}} in wikitext, edit summaries (pure; tested)
+ * 29-supplement-text.js  Putting translated additions into a Korean page: places, footnotes, categories (pure; tested)
  * 30-styles.js      CSS
  * 40-dialogs.js     OOUI dialogs inside the full-screen UI
  * 41-menu.js        Menu bar
@@ -49,6 +50,7 @@
  * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
+ * 59-supplement.js  기존 한국어 문서 보강: only what a Korean page lacks is translated and added to it
  * 59-translate.js   Translation of other Wikipedias' pages into Korean (server AI, streamed into an untitled tab)
  * 60-welcome.js     Welcome tab
  * 65-explorer.js    Explorer (sidebar)

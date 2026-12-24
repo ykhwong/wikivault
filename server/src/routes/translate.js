@@ -17,6 +17,7 @@ const {
   templateMap
 } = require('../utils/textProcessor');
 const { extractRefs, convertRef, linkMap, RefRestorer, RefStream } = require('../utils/refMarkers');
+const { supplementPrompt } = require('../utils/supplementPrompt');
 const {
   fetchKoLinks,
   fetchKoTemplateLinks,
@@ -99,6 +100,9 @@ function languageName(code) {
 // (missingMediaService); match_infobox_params: true to give the parameters of infoboxes the
 // Korean names of their Korean template, without those it does not have (infoboxParamService).
 // v1 sends none of them.
+// supplement: { enabled, title }: the model merges the page with the Korean one (v1).
+// { enabled, title, additions: true, page }: it answers only with what to add to the Korean
+// page, whose text comes in numbered blocks (v2, supplementPrompt.js).
 router.post('/translate', async (req, res) => {
   const decoder = new StringDecoder('utf8');
   let { username, title, korean_title, translation_request, thinking, thinking_amount, temperature, supplement, prompt, source_host, remove_missing_templates, remove_missing_media, match_infobox_params } = req.body;
@@ -111,6 +115,9 @@ router.post('/translate', async (req, res) => {
     const sourceHost = source_host == null || source_host === '' ? 'en.wikipedia.org' : String(source_host).toLowerCase();
     if (!isWikipediaHost(sourceHost))
       throw new APIError("Invalid source wiki", 400);
+    const additionsOnly = !!supplement?.enabled && supplement.additions === true;
+    if (additionsOnly && (typeof supplement.page !== 'string' || !supplement.page.trim()))
+      throw new APIError("Missing Korean page", 400);
     const sourceApiUrl = apiUrlForHost(sourceHost);
     const sourceLang = sourceHost.split('.')[0];
     const isEnglish = sourceLang === 'en';
@@ -219,7 +226,16 @@ ${isEnglish ? `3. If section names exist, please convert them as follows:
       request_data = '<ADDITIONAL REQUEST>\n' + translation_request + '\n</ADDITIONAL REQUEST>';
     }
 
-    if (supplement?.enabled) {
+    if (additionsOnly) {
+      input_data = supplementPrompt({
+        langName,
+        koreanTitle: korean_title || supplement.title,
+        page: supplement.page,
+        notice: info_data,
+        request: request_data,
+        prompt
+      });
+    } else if (supplement?.enabled) {
       // Fetch Korean wiki
       const kowikiUrl = 'https://ko.wikipedia.org/w/index.php?title=' +
         encodeURIComponent(supplement.title) +
@@ -330,9 +346,9 @@ ${isEnglish ? `3. If section names exist, please convert them as follows:
     response.data.on('end', () => {
       const rem = refStream.push(decoder.end());
       // With a supplement the model merges two articles, and may leave footnotes out on purpose
-      const { output, missing } = refStream.end({ reportMissing: !supplement?.enabled });
+      const { output, missing } = refStream.end({ reportMissing: !supplement?.enabled, listUndefined: additionsOnly });
       if (rem || output) res.write(rem + output);
-      if (missing) serverLogger.warn('Translation left out footnotes', { title, sourceHost, missing });
+      if (missing && !additionsOnly) serverLogger.warn('Translation left out footnotes', { title, sourceHost, missing });
       res.write('\nevent: end\ndata: [DONE]\n');
       res.end();
       endRequest(username);

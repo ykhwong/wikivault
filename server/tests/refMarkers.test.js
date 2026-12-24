@@ -199,3 +199,19 @@ test('the stream: no list when the answer was cut off; what was held back is not
   assert.equal(stream(source, [chunk('가 <re', 'MAX_TOKENS')], 9).text, '가 <re');
   assert.equal(stream(source, [chunk('가 <re')], 9, { complete: false }).text, '가 <re');
 });
+
+test('the stream: contents of footnotes that an answer in parts only names', () => {
+  const source = 'A<ref name="a">{{cite web|url=a}}</ref> B<ref name="a"/> C<ref name="b">b</ref> D<ref name="b"/> E<ref name="c">c</ref>';
+  // Only what stood behind the second use of "a", and both of "b"
+  const pieces = [chunk(`<addition after="P1">나${M(2)} 다${M(3)} 라${M(4)}</addition>`, 'STOP')];
+  const read = (options) => stream(source, pieces, 9, { reportMissing: false, ...options }).text;
+  assert.equal(read({ listUndefined: true }), read());   // restored in place already
+  assert.ok(read().includes('나<ref name="a">{{cite web|url=a}}</ref> 다<ref name="b">b</ref> 라<ref name="b"/>'));
+
+  // Defined behind its use, in a part that is not in the answer
+  const late = 'A<ref name="a"/> B<ref name="a">{{cite web|url=a}}</ref>';
+  const answer = [chunk(`<addition after="P1">가${M(1)}</addition>`, 'STOP')];
+  assert.equal(stream(late, answer, 9, { reportMissing: false, listUndefined: true }).text,
+    '<addition after="P1">가<ref name="a"/></addition>\n<footnotes>\n<ref name="a">{{cite web|url=a}}</ref>\n</footnotes>\n');
+  assert.equal(stream(late, answer, 9, { reportMissing: false }).text, '<addition after="P1">가<ref name="a"/></addition>');
+});

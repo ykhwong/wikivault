@@ -202,6 +202,7 @@ class RefRestorer {
     this.seen = new Set();      // markers met in the answer
     this.defined = new Map();   // key → the footnote (of markers) that was written with its content
     this.definitions = new Map();   // key → { ref, n: number of its marker }
+    this.used = new Set();      // keys of the footnotes that were written
     markers.forEach((refs, i) => refs.forEach((ref) => {
       if (ref.key && ref.inner !== null && !this.definitions.has(ref.key)) {
         this.definitions.set(ref.key, { ref, n: i + 1 });
@@ -223,6 +224,7 @@ class RefRestorer {
 
   renderRef(ref, n) {
     if (!ref.key) return this.convert(ref.raw);
+    this.used.add(ref.key);
     const written = this.defined.get(ref.key);
     if (ref.inner === null) {
       // The model lost or moved the marker with the content: the content goes here instead
@@ -258,6 +260,12 @@ class RefRestorer {
     const text = this.restore(this.pending);
     this.pending = '';
     return text;
+  }
+
+  /** Named footnotes that the answer uses but does not hold the content of, converted */
+  undefinedRefs() {
+    return [...this.used].filter((key) => !this.defined.has(key) && this.definitions.has(key))
+      .map((key) => this.convert(this.definitions.get(key).ref.raw));
   }
 
   /** Footnotes whose marker is not in the answer, converted */
@@ -328,14 +336,20 @@ class RefStream {
    * What is left at the end of the answer. complete: the stream did not break off.
    * reportMissing: add the footnotes the model left out, as a comment. Not for an answer that
    * was cut off (finishReason MAX_TOKENS), where the text of those footnotes is missing too.
+   * listUndefined: add those of undefinedRefs() between <footnotes> tags, for an answer that
+   * holds only parts of the page (supplementPrompt.js).
    * Returns { output, missing: how many footnotes the model left out }.
    */
-  end({ complete = true, reportMissing = true } = {}) {
+  end({ complete = true, reportMissing = true, listUndefined = false } = {}) {
     let output = this.pass(this.buffer);
     this.buffer = '';
     let text = this.restorer.end();
     const missing = complete && this.finishReason === 'STOP' ? this.restorer.missing() : [];
     if (missing.length && reportMissing) text += missingComment(missing);
+    if (listUndefined) {
+      const refs = this.restorer.undefinedRefs();
+      if (refs.length) text += `\n<footnotes>\n${refs.join('\n')}\n</footnotes>\n`;
+    }
     if (text) output += `\n{"text": ${JSON.stringify(text)}}\n`;
     return { output, missing: missing.length };
   }

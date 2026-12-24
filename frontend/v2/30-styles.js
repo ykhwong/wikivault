@@ -1229,6 +1229,11 @@ ${WV.SECTION_ICON_CSS}
 /* Untitled tab while a translation streams in (58-untitled.js) */
 .wv2-untitled-stream { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 12px 16px; white-space: pre-wrap; word-break: break-word; font-family: Consolas, 'D2Coding', 'Courier New', monospace; font-size: 13px; background: var(--wv2-bg); color: var(--wv2-fg); }
 .wv2-untitled-stream[hidden] { display: none; }
+/* 비교 of a supplemented page (59-supplement.js): what to check, then the wiki's own diff */
+.wv2-compare { overflow: auto; padding: 12px 16px; background: var(--wv2-bg); color: var(--wv2-fg); }
+.wv2-supplement-notes { margin: 0 0 12px; padding: 0 0 0 20px; list-style: disc; }
+.wv2-compare table.diff { width: 100%; }
+.wv2-page-banner .wv2-supplement-notes { margin: 4px 0 0; max-height: 9em; overflow: auto; }
 
 /* Shown on the blank page after the UI is closed */
 .wv2-reopen { margin: 1em 0; }

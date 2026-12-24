@@ -29,6 +29,9 @@
 // template has, and go when it has none (infoboxParamService.js). Not for 고속 번역, whose
 // extract has none of these.
 //
+// 기존 한국어 문서 보강 (whole pages with a Korean counterpart): only what the Korean page
+// does not say is translated and added to it (59-supplement.js).
+//
 // WikiVault login: only /api/translate (GEMINI_API_KEY) needs it, so it is asked for when
 // 번역 시작 is chosen without 고속 번역. /api/fast-translate (GOOGLE_API_KEY) never needs it.
 
@@ -70,6 +73,15 @@ WV.translate = {
 			options = await this.optionsDialog(view.wiki, doc.title, koTitle, section, options);
 			if (!options) return;
 		} while (!options.fast && !await this.ensureLogin());
+		let target = null;
+		if (options.supplement) {
+			try {
+				target = await WV.supplement.target(koTitle);
+			} catch (e) {
+				await WV.dialog.alert('기존 한국어 문서를 보강할 수 없습니다: ' + ((e && e.message) || e), { title: '번역' });
+				return;
+			}
+		}
 		const source = {
 			wiki: view.wiki,
 			title: section ? doc.title + '#' + section.heading : doc.title,
@@ -79,6 +91,19 @@ WV.translate = {
 		const job = section
 			? { ...base, text: section.text, label: '"' + doc.title + '"의 "' + section.heading + '" 섹션', section: true }
 			: { ...base, text: doc.text, label: '"' + doc.title + '"', section: false };
+		if (target) {
+			await WV.untitled.open({
+				meta: {
+					label: '보강: ' + target.title,
+					name: target.title,
+					source,
+					translation: { state: 'running' },
+					supplement: WV.supplement.meta(job, target)
+				},
+				job: (tab) => WV.supplement.run(tab, job, options)
+			});
+			return;
+		}
 		await WV.untitled.open({
 			meta: {
 				label: '번역: ' + (section ? doc.title + ' § ' + section.heading : doc.title),
@@ -125,10 +150,11 @@ WV.translate = {
 	 *   추가 요청
 	 *   한국어 위키백과에 없는 틀 제거, 한국어 위키백과에 없는 미디어 제거,
 	 *   정보상자 파라미터를 한국어 위키백과에 맞추기 (checked by default)
+	 *   기존 한국어 문서 보강 (whole pages with a Korean counterpart): 59-supplement.js
 	 *   고속 번역: 레거시 모델 사용 (whole pages only): v1's fast translation; the fields above
 	 *   are disabled then, because that model reads none of them
 	 * @param {Object} [previous] what this returned before, to fill the fields with
-	 * @returns {Promise<{koTitle: string, request: string, removeMissing: boolean, removeMedia: boolean, matchParams: boolean, fast: boolean}|null>}
+	 * @returns {Promise<{koTitle: string, request: string, removeMissing: boolean, removeMedia: boolean, matchParams: boolean, supplement: boolean, fast: boolean}|null>}
 	 */
 	async optionsDialog(wiki, title, koTitle, section, previous = null) {
 		const wikiLabel = WV.CONST.WIKIS[wiki].label;
@@ -138,6 +164,9 @@ WV.translate = {
 		const removeMediaInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.removeMedia : true });
 		const matchParamsInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.matchParams : true });
 		const fastInput = section ? null : new OO.ui.CheckboxInputWidget({ selected: false });
+		const supplementInput = section || !koTitle ? null
+			: new OO.ui.CheckboxInputWidget({ selected: !!(previous && previous.supplement) });
+		const supplementing = () => !!(supplementInput && supplementInput.isSelected());
 		const titleStatus = $('<p>').addClass('wv2-dialog-help').hide();
 		let titleBusy = false;
 		const titleLink = $('<a>').attr({ href: '#', role: 'button' }).addClass('wv2-translate-title-link').text('제목 번역하기');
@@ -159,25 +188,33 @@ WV.translate = {
 			} finally {
 				titleBusy = false;
 				titleLink.text('제목 번역하기');
-				setLinkEnabled(!(fastInput && fastInput.isSelected()));
+				setLinkEnabled(!(fastInput && fastInput.isSelected()) && !supplementing());
 			}
 		});
 		const koLabel = $('<span>').append('한국어 제목', ' ', titleLink);
-		if (fastInput) {
-			fastInput.on('change', (selected) => {
-				koInput.setDisabled(selected);
-				requestInput.setDisabled(selected);
-				removeMissingInput.setDisabled(selected);
-				removeMediaInput.setDisabled(selected);
-				matchParamsInput.setDisabled(selected);
-				if (!titleBusy) setLinkEnabled(!selected);
-			});
-		}
+		// 고속 번역 reads none of the other fields; a supplemented page keeps its title
+		const updateFields = () => {
+			const fast = !!(fastInput && fastInput.isSelected());
+			koInput.setDisabled(fast || supplementing());
+			[requestInput, removeMissingInput, removeMediaInput, matchParamsInput].forEach((input) => input.setDisabled(fast));
+			if (supplementInput) supplementInput.setDisabled(fast);
+			if (fastInput) fastInput.setDisabled(supplementing());
+			if (!titleBusy) setLinkEnabled(!fast && !supplementing());
+		};
+		if (fastInput) fastInput.on('change', updateFields);
+		if (supplementInput) supplementInput.on('change', updateFields);
+		updateFields();
 		const $content = $('<div>').addClass('wv2-save-dialog').append(
 			$('<p>').text(section
 				? wikiLabel + ' "' + title + '" 문서의 "' + section.heading + '" 섹션(하위 섹션 포함)만 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'
 				: wikiLabel + ' "' + title + '" 문서를 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'),
 			koTitle ? $('<p>').addClass('wv2-dialog-help').text('한국어판 문서가 있습니다: ' + koTitle) : null,
+			supplementInput ? new OO.ui.FieldLayout(supplementInput, {
+				label: '기존 한국어 문서 보강',
+				align: 'inline',
+				help: '"' + koTitle + '" 문서는 그대로 두고, 거기에 없는 내용만 번역해 알맞은 위치에 추가합니다. 달라진 내용을 확인한 뒤 기존 문서의 편집 탭에서 저장합니다.',
+				helpInline: true
+			}).$element : null,
 			new OO.ui.FieldLayout(koInput, { label: koLabel, align: 'top' }).$element,
 			titleStatus,
 			new OO.ui.FieldLayout(requestInput, { label: '추가 요청', align: 'top' }).$element,
@@ -213,13 +250,14 @@ WV.translate = {
 		});
 		const data = await Promise.resolve(win.closed);
 		if (!data || data.action !== 'accept') return null;
-		if (fastInput && fastInput.isSelected()) return { koTitle: '', request: '', removeMissing: false, removeMedia: false, matchParams: false, fast: true };
+		if (fastInput && fastInput.isSelected()) return { koTitle: '', request: '', removeMissing: false, removeMedia: false, matchParams: false, supplement: false, fast: true };
 		return {
 			koTitle: koInput.getValue().trim(),
 			request: requestInput.getValue().trim(),
 			removeMissing: removeMissingInput.isSelected(),
 			removeMedia: removeMediaInput.isSelected(),
 			matchParams: matchParamsInput.isSelected(),
+			supplement: supplementing(),
 			fast: false
 		};
 	},
@@ -277,6 +315,10 @@ WV.translate = {
 			.replace(/<p>/mg, '<p>\n');
 	},
 
+	reviewTemplate(wiki, title) {
+		return '{{WikiVault 번역 검토 필요|번역된 원문=:' + this.langOf(wiki) + ':' + title + '}}';
+	},
+
 	/**
 	 * What both kinds of translation do at the end: cleanup, the review template and then
 	 * the Korean categories (whole pages that are not templates), then the editor.
@@ -290,7 +332,7 @@ WV.translate = {
 			if (state === 'done') {
 				text = this.cleanup(text);
 				if (!job.section && !await isTemplate) {
-					text += '\n{{WikiVault 번역 검토 필요|번역된 원문=:' + this.langOf(job.wiki) + ':' + job.title + '}}\n';
+					text += '\n' + this.reviewTemplate(job.wiki, job.title) + '\n';
 					text = this.appendCategories(text, await categories);
 				}
 			}
@@ -334,13 +376,20 @@ WV.translate = {
 	 * @param {Object} job { title, text (wikitext to translate), label (for messages), section: bool }
 	 */
 	async run(view, job, options) {
-		const controller = new AbortController();
-		let stopped = false;
-		view.onDispose = () => controller.abort();
-		view.beginStream(job.label + ' 번역 중… (서버가 답을 보내는 대로 채워집니다)', () => {
-			stopped = true;
-			controller.abort();
-		});
+		const finish = this.finisher(view, job);
+		const { state, message, cut } = await this.stream(view, this.payload(job, options), job.label + ' 번역 중… (서버가 답을 보내는 대로 채워집니다)');
+		if (state !== 'done') {
+			await finish(state, message);
+			return;
+		}
+		await finish('done', cut
+			? '번역이 출력 한도 등으로 중간에 끊겨 뒷부분이 빠졌습니다. 빠진 부분은 섹션별로 번역해 주세요.'
+			: '번역을 마쳤습니다. 내용을 확인한 뒤 저장해 주세요. 저장할 때 원본 문서와 판이 편집 요약에 들어갑니다.');
+		WV.notify(job.label + (cut ? ' 번역이 중간에 끊겼습니다.' : ' 번역을 마쳤습니다.'));
+	},
+
+	/** Body of POST /api/translate */
+	payload(job, options) {
 		const payload = {
 			prompt: job.text,
 			username: mw.config.get('wgUserName'),
@@ -356,8 +405,24 @@ WV.translate = {
 		};
 		if (options.koTitle) payload.korean_title = options.koTitle;
 		if (options.request) payload.translation_request = options.request;
+		return payload;
+	},
 
-		const finish = this.finisher(view, job);
+	/**
+	 * Sends a translation request and streams the text of the answer into an untitled tab.
+	 * The tab stays in its streaming state: the caller ends it (view.endStream).
+	 * @returns {Promise<{state: 'done'|'stopped'|'failed', message: string, cut: boolean}>}
+	 *   stopped: only a part came; cut: the model itself ended before it was finished
+	 */
+	async stream(view, payload, label) {
+		const controller = new AbortController();
+		let stopped = false;
+		view.onDispose = () => controller.abort();
+		view.beginStream(label, () => {
+			stopped = true;
+			controller.abort();
+		});
+		const ended = (state, message) => ({ state, message, cut: false });
 
 		let res;
 		try {
@@ -368,8 +433,7 @@ WV.translate = {
 				signal: controller.signal
 			});
 		} catch (e) {
-			await finish('failed', stopped ? '번역을 중지했습니다.' : 'WikiVault 서버에 연결하지 못했습니다.');
-			return;
+			return ended('failed', stopped ? '번역을 중지했습니다.' : 'WikiVault 서버에 연결하지 못했습니다.');
 		}
 		if (!res.ok) {
 			let info = '';
@@ -382,8 +446,7 @@ WV.translate = {
 			const reason = res.status === 401 ? 'WikiVault 로그인이 필요하거나 만료되었습니다.'
 				: res.status === 429 ? '요청이 너무 많습니다. 진행 중인 번역이 끝난 뒤 다시 해 주세요.'
 					: '서버 오류 (' + res.status + ')';
-			await finish('failed', '번역하지 못했습니다: ' + reason + (info ? ' — ' + info : ''));
-			return;
+			return ended('failed', '번역하지 못했습니다: ' + reason + (info ? ' — ' + info : ''));
 		}
 
 		const reader = res.body.getReader();
@@ -412,17 +475,13 @@ WV.translate = {
 				if (consumed) buffer = buffer.slice(consumed);
 			}
 		} catch (e) {
-			await finish('stopped', stopped ? '번역을 중지했습니다. 받은 부분까지 남겨 두었습니다.' : '번역이 중간에 끊겼습니다. 받은 부분까지 남겨 두었습니다.');
-			return;
+			return ended('stopped', stopped ? '번역을 중지했습니다. 받은 부분까지 남겨 두었습니다.' : '번역이 중간에 끊겼습니다. 받은 부분까지 남겨 두었습니다.');
 		}
-		if (/event: error/.test(raw)) {
-			await finish('stopped', '서버에서 번역이 중간에 실패했습니다. 받은 부분까지 남겨 두었습니다.');
-		} else if (!/event: end/.test(raw)) {
-			await finish('stopped', '번역이 끝나지 않고 끊겼습니다. 받은 부분까지 남겨 두었습니다.');
-		} else {
-			await finish('done', '번역을 마쳤습니다. 내용을 확인한 뒤 저장해 주세요. 저장할 때 원본 문서와 판이 편집 요약에 들어갑니다.');
-			WV.notify(job.label + ' 번역을 마쳤습니다.');
-		}
+		if (/event: error/.test(raw)) return ended('stopped', '서버에서 번역이 중간에 실패했습니다. 받은 부분까지 남겨 두었습니다.');
+		if (!/event: end/.test(raw)) return ended('stopped', '번역이 끝나지 않고 끊겼습니다. 받은 부분까지 남겨 두었습니다.');
+		// Why the model ended: anything but STOP (MAX_TOKENS, SAFETY…) is before its end
+		const reasons = [...raw.matchAll(/"finishReason"\s*:\s*"(\w+)"/g)].map((m) => m[1]);
+		return { state: 'done', message: '', cut: reasons.some((r) => r !== 'STOP') };
 	},
 
 	// v1's cleanupTranslation: leftovers of the prompt, redundant links, and templates
@@ -497,7 +556,7 @@ WV.translate = {
 				if (p.langlinks && p.langlinks[0]) result.push(p.langlinks[0].title);
 			});
 		}
-		return result;
+		return [...new Set(result)]; // several categories can have the same Korean one
 	},
 
 	appendCategories(text, categories) {
