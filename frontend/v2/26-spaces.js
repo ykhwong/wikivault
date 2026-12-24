@@ -280,7 +280,7 @@ WV.WikiSpace = class {
 				action: 'parse',
 				page: title,
 				prop: 'text|displaytitle|revid|modules', // modules: modulestyles comes with it
-				disableeditsection: 1,
+				// (with the section edit links: 54-section-icons.js reads the section numbers in them)
 				disabletoc: 1, // headings are listed in the sidebar's 개요 (63-outline.js)
 				disablelimitreport: 1,
 				formatversion: 2

@@ -63,6 +63,41 @@ WV.NIGHT_VARS = `
 	--wv2-translate-bg: #238636; --wv2-translate-fg: #ffffff;
 `;
 
+/**
+ * The icons beside section headings (54-section-icons.js), also put into the visual
+ * editor's frame: there WikiVault's variables do not exist, the wiki's colors take over.
+ */
+WV.SECTION_ICON_CSS = `
+.wv2-section-icons { display: inline-flex; gap: 2px; vertical-align: middle; user-select: none; }
+.wv2-section-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	padding: 2px;
+	border: 1px solid transparent;
+	background: none;
+	color: var(--wv2-fg-muted, var(--color-subtle, #54595d));
+	opacity: 0.75;
+	cursor: pointer;
+}
+.wv2-section-icon .wv2-icon { display: inline-flex; width: 14px; height: 14px; }
+.wv2-section-icon .wv2-icon svg { width: 100%; height: 100%; }
+.wv2-section-icon:hover, .wv2-section-icon:focus-visible {
+	opacity: 1;
+	border-color: var(--wv2-border, var(--border-color-base, #a2a9b1));
+	background: var(--wv2-bg, var(--background-color-base, #fff));
+	color: var(--wv2-link, var(--color-progressive, #36c));
+}
+/* Over an editor's text: only the icons take clicks */
+.wv2-section-layer { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; }
+.wv2-section-layer-source { overflow: hidden; }
+.wv2-section-layer .wv2-section-icons { position: absolute; transform: translateY(-50%); pointer-events: auto; }
+`;
+
 // Colors that belong together: accent = thin marks (underlines, bars, focus, sashes);
 // current = the selected row of a list; selection = solid fills under white text
 // (primary buttons, menu entries). The title bar is navy in both themes and has its own colors.
@@ -975,6 +1010,13 @@ ${WV.wikiNightCss('os')}
 	line-height: 1.5;
 }
 .wv2-nowrap .wv2-source-textarea { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+/* Icons beside the headings (54-section-icons.js) */
+${WV.SECTION_ICON_CSS}
+.wv2-source-editor { position: relative; }
+.wv2-section-measure { position: absolute; top: 0; left: 0; z-index: -1; box-sizing: border-box; visibility: hidden; pointer-events: none; }
+.wv2-wiki-html .wv2-section-icons { margin-left: 8px; font-size: 13px; line-height: 1; }
+.wv2-wiki-html .wv2-section-icon-translate, .wv2-section-layer .wv2-section-icon-translate { color: var(--wv2-translate-bg); }
+.wv2-source-pane[hidden] { display: none; }
 .wv2-frame-host { position: relative; flex: 1; min-width: 0; }
 .wv2-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--wv2-bg); }
 .wv2-frame-status { position: absolute; top: 16px; left: 24px; color: var(--wv2-fg-muted); }

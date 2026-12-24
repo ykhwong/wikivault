@@ -35,8 +35,9 @@ WV.wikiHtml = {
 	 * pending: a prefetch() of that page already under way (the page tab starts it early)
 	 * subtitle: an element kept under the title line (the page tab's 짧은 설명, 52-short-desc.js)
 	 * onReply(id, title): a comment's [답변] was used (55-reply.js)
+	 * sections: icons beside the section headings (WV.sectionIcons.forHtml); none without it
 	 */
-	async render(container, wiki, title, { pending, subtitle, onReply }) {
+	async render(container, wiki, title, { pending, subtitle, onReply, sections }) {
 		const token = (container.wv2RenderToken || 0) + 1;
 		container.wv2RenderToken = token;
 		// The title line first, grey lines where the text will be (the page tab may
@@ -68,7 +69,7 @@ WV.wikiHtml = {
 			WV.categoryList.attach(wrap, wiki, title, isCurrent, members);
 			return null;
 		}
-		this.show(container, wiki, result, { titleActions: true, fadeIn: true, subtitle });
+		this.show(container, wiki, result, { titleActions: true, fadeIn: true, subtitle, sections });
 		// At once, before the outline (63-outline.js) scans the new text for headings
 		if (file) WV.fileMedia.decorate(container.querySelector('.wv2-wiki-html .mw-body-content'), wiki, file);
 		// 하위 분류 / 문서 / 미디어 of a category page (52-category-list.js): not in action=parse
@@ -105,6 +106,7 @@ WV.wikiHtml = {
 	 * options.titleActions: the copy icon right after the title (pages, not source
 	 * previews), as in v1; the title line of a placeholder() there is reused.
 	 * options.subtitle: an element under the title line, moved here from the placeholder
+	 * options.sections: see render()
 	 * options.fadeIn: the text fades in (after a placeholder, not for live previews)
 	 */
 	show(container, wiki, result, options = {}) {
@@ -117,6 +119,7 @@ WV.wikiHtml = {
 		if (result.title) heading.dataset.page = result.title;
 		const body = WV.h('div', { class: 'mw-body-content' + (options.fadeIn ? ' wv2-fade-in' : ''), lang, dir: 'ltr' });
 		body.innerHTML = result.html;
+		WV.sectionIcons.forHtml(body, options.sections);
 		this.fixLinks(body, wiki);
 		const top = titlebar || (options.titleActions ? this.titleRow(heading) : heading);
 		// A new wrapper (not the placeholder's): the outline watches the container's children

@@ -10,6 +10,8 @@
 //   editor.getValue() / setValue(text) / focus() / setWrap(bool) / destroy()
 //   editor.getCursorLine() / goToLine(n) / onCursor(fn) (for the outline, 63-outline.js)
 //   editor.getCursor() → { line, col, selected, lines } (for the status bar, 70-statusbar.js)
+//   editor.onLayout(fn)  called when the text, the wrapping or the highlighting changed: what
+//                        is drawn over the text must be placed again (54-section-icons.js)
 // onChange(text) is called on every edit made by the user or the toolbar (not by setValue).
 // Read-only editors can still be selected and copied (design: "복사는 가능하다").
 // The cursor starts at the top of the text.
@@ -70,6 +72,19 @@ WV.SourceEditor = class {
 		this.cm = null;          // CodeMirror, once highlighting was turned on (it may be off again)
 		this.toolbar = null;     // { CodeMirrorWikiEditor } when the WikiEditor toolbar is shown
 		this.lastValue = options.text || '';
+		this.layoutListeners = [];
+	}
+
+	/** @returns {Function} stops calling fn */
+	onLayout(fn) {
+		this.layoutListeners.push(fn);
+		return () => {
+			this.layoutListeners = this.layoutListeners.filter((f) => f !== fn);
+		};
+	}
+
+	layoutChanged() {
+		this.layoutListeners.forEach((fn) => fn());
 	}
 
 	async init() {
@@ -108,6 +123,7 @@ WV.SourceEditor = class {
 			WV.settings.syntaxHighlight = active;
 			if (!active) this.checkChanged();
 			WV.events.emit('cursor');
+			this.layoutChanged();
 		};
 		mw.hook('ext.CodeMirror.toggle').add(this.onCmToggle);
 		this.offSettings = WV.events.on('settings', (key, value) => {
@@ -236,6 +252,7 @@ WV.SourceEditor = class {
 		if (value === this.lastValue) return;
 		this.lastValue = value;
 		if (!this.settingValue) this.changed();
+		this.layoutChanged();
 	}
 
 	changed() {
@@ -261,6 +278,7 @@ WV.SourceEditor = class {
 			this.settingValue = false;
 		}
 		WV.events.emit('cursor'); // a programmatic change fires no DOM event for the status bar
+		this.layoutChanged();
 	}
 
 	focus() {
@@ -349,6 +367,7 @@ WV.SourceEditor = class {
 		this.wrapper.classList.toggle('wv2-nowrap', !wrap);
 		const view = this.view();
 		if (view) view.requestMeasure();
+		this.layoutChanged();
 	}
 
 	destroy() {

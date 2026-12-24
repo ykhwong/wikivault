@@ -10,6 +10,11 @@
 // Source and visual are two views of one text (getText): going to visual hands the text
 // over, and going back to source (or saving elsewhere) takes the changes made there.
 //
+// One section alone can be edited too (the ✎ icons beside the headings in every mode,
+// 54-section-icons.js): this.section then holds it and what is around it, both editors show
+// only the section, and the tab's text (getText) is still the whole page. So drafts, edit
+// conflicts and saving are those of the whole page. A bar over the editor leads back to it.
+//
 // What the user may do comes from the target wiki (intestactions, 26-spaces.js read()):
 // without edit rights the source editor is read-only (copying still works).
 // Protected pages show a lock and the protection level on the tab.
@@ -41,7 +46,8 @@ WV.WikiPageView = class {
 		this.started = false;
 		this.hasVisual = false; // can the visual editor be used?
 		this.text = '';         // the text while there is no source editor yet (getText)
-		this.editor = null;     // WV.SourceEditor
+		this.editor = null;     // WV.SourceEditor of the whole text
+		this.section = null;    // the section edited alone (openSection), with its own editor
 		this.frame = null;      // WV.VisualFrame
 		this.modeToken = 0;
 		this.dirty = false;
@@ -148,6 +154,8 @@ WV.WikiPageView = class {
 		// "X에서 넘어옴" when a link (or the terminal's open) followed a redirect here
 		this.redirectNote = WV.h('div', { class: 'wv2-page-banner wv2-redirect-note', hidden: true });
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
+		// "… 섹션만 편집하고 있습니다" over the editors
+		this.sectionNote = WV.h('div', { class: 'wv2-page-banner wv2-section-note', hidden: true });
 		this.readEl = WV.h('div', { class: 'wv2-wiki-page wv2-page-surface', hidden: true });
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
 		this.frameEl = WV.h('div', { class: 'wv2-frame-host wv2-page-surface', hidden: true }); // visual editor
@@ -156,7 +164,7 @@ WV.WikiPageView = class {
 		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' },
 			WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar()));
 		panel.classList.add('wv2-page-panel');
-		panel.append(this.redirectNote, this.categoryBar.el, this.banner, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
+		panel.append(this.redirectNote, this.categoryBar.el, this.banner, this.sectionNote, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
 		this.updateModeButtons();
 	}
 
@@ -219,8 +227,8 @@ WV.WikiPageView = class {
 		if (!this.started) {
 			this.started = true;
 			this.load();
-		} else if (this.mode === 'source' && this.editor) {
-			this.editor.focus();
+		} else if (this.mode === 'source' && this.activeEditor()) {
+			this.activeEditor().focus();
 		}
 	}
 
@@ -290,9 +298,11 @@ WV.WikiPageView = class {
 			await this.setMode(inVisual ? 'visual' : 'source');
 			this.updateDirty();
 			this.outline.textChanged();
-		} else {
+			if (this.requestedSection) await this.editSection(this.requestedSection);
+		} else if (!this.requestedSection || !await this.editSection(this.requestedSection)) {
 			await this.setMode(this.requestedMode || 'read');
 		}
+		this.requestedSection = null;
 	}
 
 	/**
@@ -355,8 +365,8 @@ WV.WikiPageView = class {
 	 * @returns {{heading: string, text: string}|null} null: not found in the wikitext
 	 */
 	sectionSource(index) {
-		const fromEditor = this.mode === 'source' && !!this.editor;
-		const text = fromEditor ? this.editor.getValue() : this.doc.text;
+		const fromEditor = this.mode === 'source' && !!this.activeEditor();
+		const text = fromEditor ? this.activeEditor().getValue() : this.doc.text;
 		const heads = WV.outlineParse.fromWikitext(text);
 		const k = fromEditor ? index : WV.outlineParse.matchHeading(heads, this.outline.items, index);
 		if (k < 0 || !heads[k]) return null;
@@ -378,6 +388,154 @@ WV.WikiPageView = class {
 		WV.translate.start(this, section);
 	}
 
+	// --- One section alone (the icons beside the headings, 54-section-icons.js) ---
+
+	/** What the icons of an editor (source, visual) do here */
+	iconOptions() {
+		return {
+			canEdit: () => this.canEdit(),
+			canTranslate: () => this.canTranslate(),
+			skipFirstEdit: () => !!this.section
+		};
+	}
+
+	/** Icons of read mode (WV.sectionIcons.forHtml) */
+	readIcons() {
+		return {
+			canEdit: this.canEdit() && this.doc.contentModel === 'wikitext',
+			canTranslate: this.canTranslate(),
+			onEdit: (target) => {
+				if (!target.transcluded) {
+					this.editSection(target);
+					return;
+				}
+				// 사랑방's weekly pages: the section is edited where it is
+				const tab = WV.tabs.open(WV.uri.wiki(this.wiki, target.page));
+				if (tab && tab.view.requestSection) tab.view.requestSection(target);
+			},
+			onTranslate: (target) => {
+				const heads = WV.outlineParse.fromWikitext(this.doc.text);
+				const k = WV.outlineParse.findNumbered(heads, target);
+				if (k === -1) this.sectionNotFound(target.text, '번역');
+				else WV.translate.start(this, { heading: heads[k].text, text: WV.outlineParse.sectionText(this.doc.text, heads, k) });
+			}
+		};
+	}
+
+	sectionNotFound(name, title) {
+		return WV.dialog.alert('"' + name + '" 제목을 원본 위키텍스트에서 찾지 못했습니다. 틀이 만든 제목이거나, 그 사이에 바뀌었을 수 있습니다.', { title });
+	}
+
+	/** Asked for from another tab, maybe before this one has loaded (as requestMode) */
+	requestSection(target) {
+		if (this.doc && this.mode) {
+			this.editSection(target);
+			return;
+		}
+		this.requestedSection = target;
+		this.requestedMode = 'source';
+	}
+
+	/**
+	 * Edits only one section: in the visual editor if the tab shows it, else in the source.
+	 * @param {Object} target one of
+	 *   { number, level, text, transcluded }   a heading of the page as saved (read mode)
+	 *   { items, index }                       one of the visual editor's headings
+	 *   { index }                              one of the source editor's headings
+	 * @returns {Promise<boolean>} false: it did not open (the user was told)
+	 */
+	async editSection(target) {
+		if (!this.canEdit()) {
+			WV.notify(this.title + ': 편집 권한이 없습니다.');
+			return false;
+		}
+		if (!await this.takeVisual()) return false;
+		const parse = WV.outlineParse;
+		const text = this.getText();
+		const heads = parse.fromWikitext(text);
+		let k;
+		if (target.items) {
+			k = parse.matchHeading(heads, target.items, target.index);
+		} else if (target.index !== undefined) {
+			k = target.index + (this.section ? parse.fromWikitext(this.section.before).length : 0);
+		} else {
+			// The wiki's number counts the headings of the saved text; this one may have changed
+			const saved = text === this.doc.text ? heads : parse.fromWikitext(this.doc.text);
+			k = parse.findNumbered(saved, target);
+			if (k !== -1 && saved !== heads) k = parse.matchHeading(heads, saved, k);
+		}
+		if (!heads[k]) {
+			await this.sectionNotFound(target.items ? target.items[target.index].text : target.text || '', '섹션 편집');
+			return false;
+		}
+		this.closeSection();
+		this.section = parse.splitSection(text, heads, k);
+		await this.showSection();
+		return true;
+	}
+
+	/** Shows the section, or the whole text again, in the visual editor if the tab shows it, else in the source */
+	async showSection() {
+		if (this.mode === 'visual') {
+			this.updateSectionNote();
+			await this.showVisual();
+		} else {
+			await this.setMode('source');
+			if (this.previewVisible) this.refreshPreview();
+		}
+	}
+
+	/** Back to the whole page, at the place the section has in it */
+	async leaveSection() {
+		if (!this.section || !await this.takeVisual() || !this.section) return;
+		const editor = this.section.editor;
+		const line = this.section.before.split('\n').length + (editor ? editor.getCursorLine() - 1 : 0);
+		this.closeSection();
+		await this.showSection();
+		if (this.mode === 'source' && !this.section && this.editor) this.editor.goToLine(line);
+	}
+
+	/** The section's text goes back into the whole; text: the whole, if it is known already */
+	closeSection(text = this.getText()) {
+		const section = this.section;
+		if (!section) return;
+		this.section = null;
+		if (section.icons) section.icons.destroy();
+		if (section.editor) section.editor.destroy();
+		if (section.host) section.host.remove();
+		this.setText(text);
+		this.updateSectionNote();
+	}
+
+	updateSectionNote() {
+		const shown = !!this.section && (this.mode === 'source' || this.mode === 'visual');
+		this.sectionNote.hidden = !shown;
+		if (!shown) return;
+		this.sectionNote.replaceChildren(
+			WV.h('span', null, '"' + this.section.heading + '" 섹션만 편집하고 있습니다. (하위 섹션 포함)'),
+			WV.h('button', {
+				type: 'button',
+				class: 'wv2-button',
+				title: '바꾼 내용을 그대로 두고 문서 전체를 편집합니다',
+				onclick: () => this.leaveSection()
+			}, '문서 전체 편집')
+		);
+	}
+
+	/** The source editor in use: the section's, else that of the whole text (null: not there yet) */
+	activeEditor() {
+		return (this.section ? this.section.editor : this.editor) || null;
+	}
+
+	/** The icons over a source editor */
+	sourceIcons(editor) {
+		if (this.doc.contentModel !== 'wikitext') return null;
+		return new WV.SourceSectionIcons(editor, Object.assign(this.iconOptions(), {
+			onEdit: (index) => this.editSection({ index }),
+			onTranslate: (index) => this.translateFromOutline(index)
+		}));
+	}
+
 	// --- Modes ---
 
 	async setMode(mode) {
@@ -392,7 +550,10 @@ WV.WikiPageView = class {
 			if (!taken) mode = 'visual'; // the changes are only there
 			else if (this.frame) this.frame.setVisible(false);
 		}
+		// Nothing was changed in the section: the next edit starts with the whole page again
+		if (mode === 'read' && this.section && !this.textDirty() && !(this.frame && this.frame.modified)) this.closeSection();
 		this.mode = mode;
+		this.updateSectionNote();
 		this.readEl.hidden = mode !== 'read';
 		this.sourceEl.hidden = mode !== 'source';
 		this.frameEl.hidden = mode !== 'visual';
@@ -409,7 +570,8 @@ WV.WikiPageView = class {
 					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title, {
 						pending,
 						subtitle: this.shortDesc.el,
-						onReply: (id) => this.reply.open(id)
+						onReply: (id) => this.reply.open(id),
+						sections: this.readIcons()
 					}).then((result) => {
 						if (!result) return;
 						this.readReady = true;
@@ -427,10 +589,12 @@ WV.WikiPageView = class {
 			this.outline.showMessage('시각 편집기에서는 개요를 표시하지 않습니다. 읽기나 원본 편집 모드에서 볼 수 있습니다.');
 			this.showVisual(); // tells the user itself when it fails
 		} else {
-			await this.ensureEditor();
+			await (this.section ? this.ensureSectionEditor() : this.ensureEditor());
 			if (token !== this.modeToken) return;
-			this.outline.showEditor(this.editor);
-			this.editor.focus();
+			if (this.editorHost) this.editorHost.hidden = !!this.section;
+			const editor = this.activeEditor();
+			this.outline.showEditor(editor);
+			editor.focus();
 		}
 		this.updateModeButtons();
 		WV.events.emit('cursor');
@@ -441,11 +605,30 @@ WV.WikiPageView = class {
 
 	/** The tab's wikitext. Changes still in the visual editor are not in it: takeVisual() first */
 	getText() {
+		const section = this.section;
+		if (section) return WV.outlineParse.joinSection(section, section.editor ? section.editor.getValue() : section.text);
 		return this.editor ? this.editor.getValue() : this.text;
 	}
 
+	/** (with a section open, the editor of the whole text gets it when that is closed) */
 	setText(text) {
 		this.text = text;
+		if (this.section) {
+			const next = WV.outlineParse.resplitSection(this.section, text);
+			if (next) {
+				Object.assign(this.section, next);
+				const editor = this.section.editor;
+				if (editor && editor.getValue() !== next.text) editor.setValue(next.text);
+				this.updateSectionNote();
+				return;
+			}
+			const name = this.section.heading;
+			this.closeSection(text);
+			if (this.mode === 'read') return;
+			WV.notify('"' + name + '" 섹션을 더 이상 찾을 수 없어 문서 전체를 표시합니다.');
+			this.showSection();
+			return;
+		}
 		if (this.editor && this.editor.getValue() !== text) this.editor.setValue(text);
 	}
 
@@ -456,13 +639,26 @@ WV.WikiPageView = class {
 
 	/** Shows the tab's text in the visual editor */
 	async showVisual() {
+		if (this.section) {
+			// The section as it is now: its heading may have been edited, or be gone
+			const now = WV.outlineParse.resplitSection(this.section, this.getText());
+			if (now && now.number) Object.assign(this.section, { number: now.number, level: now.level, heading: now.heading });
+			else this.closeSection();
+			this.updateSectionNote();
+		}
+		const number = this.section ? this.section.number : null;
+		if (this.frame && this.frame.syncedSection !== number && this.frame.modified) {
+			// Another part of the page is wanted than the one the changes are in
+			if (!await this.takeVisual() || this.mode !== 'visual') return;
+		}
 		const text = this.getText();
 		const dirty = this.textDirty();
-		if (this.frame && this.frame.syncedText === text) {
+		if (this.frame && this.frame.syncedText === text && this.frame.syncedSection === number) {
 			this.frame.setVisible(true); // as it was left, with its undo history
 			return;
 		}
-		if (!dirty) this.dropFrame(); // the page as it is: the editor loads it itself
+		// The page as it is: the editor loads it itself (or has it already, for another section)
+		if (!dirty && !(this.frame && this.frame.loaded && this.frame.pageData)) this.dropFrame();
 		if (!this.frame) {
 			const created = new WV.VisualFrame(this.frameEl, {
 				uri: this.uri,
@@ -472,15 +668,29 @@ WV.WikiPageView = class {
 				onClosed: () => this.onFrameClosed(created),
 				onSource: () => this.setMode('source'),
 				isLatest: () => this.isLatest(),
-				onConflict: () => this.onFrameConflict()
+				onConflict: () => this.onFrameConflict(),
+				onWholePage: () => this.leaveSection(),
+				onSettled: () => this.keepVisual(),
+				icons: Object.assign(this.iconOptions(), {
+					onEdit: (index, items) => this.editSection({ index, items }),
+					onTranslate: (index) => this.translateFromOutline(index)
+				})
 			});
 			this.frame = created;
 		}
 		const frame = this.frame;
 		frame.setVisible(true);
 		try {
-			const { revid, recovered } = await frame.show({ text, base: this.base, dirty });
-			if (this.frame === frame) await this.matchVisual(frame, revid, recovered);
+			const { revid, recovered } = await frame.show({ text, base: this.base, dirty, section: this.section });
+			if (this.frame !== frame) return;
+			await this.matchVisual(frame, revid, recovered);
+			if (this.frame !== frame || !this.section || this.mode !== 'visual') return;
+			if (frame.syncedSection === null) {
+				this.closeSection();
+				WV.notify('시각 편집기에서 이 섹션만 열 수 없어 문서 전체를 표시합니다.');
+			} else if (frame.syncedSection !== this.section.number) {
+				await this.showVisual(); // the page was edited meanwhile: it is another number now
+			}
 		} catch (e) {
 			if (this.frame !== frame) return; // closed on purpose
 			console.warn('WikiVault v2: the visual editor failed', this.uri, e);
@@ -553,6 +763,24 @@ WV.WikiPageView = class {
 			this.onEditorChange(text);
 		}
 		return true;
+	}
+
+	/**
+	 * While only a section is open in the visual editor, its changes go into the text (and the
+	 * draft) now and then: VisualEditor itself cannot bring them back after a reload.
+	 */
+	async keepVisual() {
+		const frame = this.frame;
+		if (!frame || this.taking || this.mode !== 'visual') return;
+		let text = null;
+		try {
+			text = await frame.takeText({ quiet: true });
+		} catch (e) {
+			console.warn('WikiVault v2: failed to keep the visual editor\'s text', this.uri, e);
+		}
+		if (this.frame !== frame || text === null) return;
+		this.setText(text);
+		this.onEditorChange(text);
 	}
 
 	/** Closes the visual editor; changes that were not taken are gone */
@@ -679,7 +907,7 @@ WV.WikiPageView = class {
 
 	/** The editor whose cursor the status bar shows (70-statusbar.js), null outside source mode */
 	cursorEditor() {
-		return this.mode === 'source' ? this.editor : null;
+		return this.mode === 'source' ? this.activeEditor() : null;
 	}
 
 	/**
@@ -712,6 +940,47 @@ WV.WikiPageView = class {
 
 	// --- Source editor and preview ---
 
+	/** The places in the tab: the editor of the whole text, a section's (before it), the preview */
+	ensurePreviewPane() {
+		if (this.previewEl) return;
+		this.previewEl = WV.h('div', { class: 'wv2-source-preview wv2-wiki-page', hidden: !this.previewVisible });
+		this.sourceEl.append(this.previewEl);
+	}
+
+	createEditor(host, text, onChange) {
+		return WV.SourceEditor.create(host, {
+			text,
+			readOnly: !this.canEdit(),
+			lang: WV.CONST.WIKIS[this.wiki].lang,
+			plain: this.doc.contentModel !== 'wikitext',
+			onChange
+		});
+	}
+
+	async ensureSectionEditor() {
+		const section = this.section;
+		if (!section.opening) {
+			this.ensurePreviewPane();
+			section.host = WV.h('div', { class: 'wv2-source-pane' });
+			this.sourceEl.prepend(section.host);
+			if (this.editorHost) this.editorHost.hidden = true;
+			const text = section.text;
+			section.opening = this.createEditor(section.host, text, () => {
+				if (this.section === section) this.onEditorChange(this.getText());
+			}).then((editor) => {
+				if (this.section !== section) { // closed while the editor was starting
+					editor.destroy();
+					return;
+				}
+				if (section.text !== text && editor.getValue() === text) editor.setValue(section.text);
+				section.editor = editor;
+				section.icons = this.sourceIcons(editor);
+				if (this.previewVisible) this.refreshPreview();
+			});
+		}
+		await section.opening;
+	}
+
 	async ensureEditor() {
 		if (this.editor) return;
 		if (this.editorPromise) {
@@ -720,19 +989,14 @@ WV.WikiPageView = class {
 		}
 		const text = this.text;
 		this.editorHost = WV.h('div', { class: 'wv2-source-pane' });
-		this.previewEl = WV.h('div', { class: 'wv2-source-preview wv2-wiki-page', hidden: !this.previewVisible });
-		this.sourceEl.append(this.editorHost, this.previewEl);
-		this.editorPromise = WV.SourceEditor.create(this.editorHost, {
-			text,
-			readOnly: !this.canEdit(),
-			lang: WV.CONST.WIKIS[this.wiki].lang,
-			plain: this.doc.contentModel !== 'wikitext',
-			onChange: (text) => this.onEditorChange(text)
-		});
+		this.ensurePreviewPane();
+		this.sourceEl.prepend(this.editorHost);
+		this.editorPromise = this.createEditor(this.editorHost, text, (value) => this.onEditorChange(value));
 		const editor = await this.editorPromise;
 		// Set while the editor was starting
 		if (this.text !== text && editor.getValue() === text) editor.setValue(this.text);
 		this.editor = editor;
+		this.icons = this.sourceIcons(editor);
 		if (this.previewVisible) this.refreshPreview();
 	}
 
@@ -766,7 +1030,8 @@ WV.WikiPageView = class {
 	async refreshPreview() {
 		const el = this.previewEl;
 		if (!el || el.hidden) return;
-		const text = this.getText();
+		// Of a section alone only that, as in the wiki's own section editing
+		const text = this.section && this.section.editor ? this.section.editor.getValue() : this.getText();
 		const token = (this.previewToken || 0) + 1;
 		this.previewToken = token;
 		if (!el.firstChild || el.querySelector(':scope > .wv2-wiki-status')) {
@@ -858,12 +1123,16 @@ WV.WikiPageView = class {
 			if (!this.frame || !this.frame.showSaveDialog()) WV.notify('편집기를 아직 불러오는 중입니다.');
 			return false;
 		}
-		if (!this.editor && !this.dirty) return false;
+		if (!this.activeEditor() && !this.dirty) return false;
 		if (!this.dirty && this.doc.exists) {
 			WV.notify('저장할 변경 사항이 없습니다.');
 			return false;
 		}
-		const choice = await WV.dialog.saveDialog({ pages: [this.title], warning: this.saveWarning() });
+		const choice = await WV.dialog.saveDialog({
+			pages: [this.title],
+			warning: this.saveWarning(),
+			summary: this.section ? '/* ' + this.section.heading + ' */ ' : '' // as the wiki does
+		});
 		if (!choice) return false;
 		return this.saveWith(choice);
 	}
@@ -992,10 +1261,15 @@ WV.WikiPageView = class {
 			WV.notify(this.title + ': 문서가 바뀌었지만 저장하지 않은 편집이 있어 새로 고치지 않았습니다.');
 			return;
 		}
-		if (this.editor) this.editor.destroy();
 		this.dropFrame();
+		this.closeSection();
+		if (this.icons) this.icons.destroy();
+		if (this.editor) this.editor.destroy();
+		this.icons = null;
 		this.editor = null;
 		this.editorPromise = null;
+		this.editorHost = null;
+		this.previewEl = null;
 		this.modeToken++;
 		this.reply.close();
 		this.sourceEl.replaceChildren();
@@ -1106,7 +1380,9 @@ WV.WikiPageView = class {
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		// The tab was closed: unsaved changes were given up (tabs.close asked first)
-		if ((this.editor || this.frame) && this.canEdit()) WV.drafts.remove(this.uri);
+		if ((this.editor || this.section || this.frame) && this.canEdit()) WV.drafts.remove(this.uri);
+		this.closeSection();
+		if (this.icons) this.icons.destroy();
 		if (this.editor) this.editor.destroy();
 		this.dropFrame();
 	}

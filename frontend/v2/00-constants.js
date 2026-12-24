@@ -36,6 +36,7 @@
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
  * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)
  * 54-frame-editor.js   kowiki's own editors in an iframe
+ * 54-section-icons.js  ✎ / 번역 icons beside the section headings, also over the text of the editors
  * 54-visual-frame.js   The visual editor (veaction=edit), sharing its text with the source editor
  * 55-new-topic.js   New topic tab (새 주제 links of kowiki): the wiki's new topic tool in an iframe
  * 55-reply.js       [답변] after the comments of discussion pages: the wiki's reply tool in an iframe under the comment

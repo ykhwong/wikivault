@@ -6,6 +6,11 @@
 //   WV.outlineParse.siblings(items, index) -> indexes sharing index's parent
 //   WV.outlineParse.matchHeading(wikiItems, shownItems, index) -> wikitext heading of a rendered one
 //   WV.outlineParse.sectionText(text, items, k) -> wikitext of a section (for partial translation)
+//   WV.outlineParse.findNumbered(items, target) -> index of the wiki's section number (edit links)
+// Editing one section of a text (55-wiki-page.js):
+//   splitSection(text, items, k)    -> { number, level, heading, before, text, after }
+//   joinSection(section, text)      -> the whole text, with this text as the section's
+//   resplitSection(section, text)   -> the same section of a newer whole text, or null
 
 WV.outlineParse = {
 	/**
@@ -142,5 +147,77 @@ WV.outlineParse = {
 			}
 		}
 		return lines.slice(start, end).join('\n').replace(/\s+$/, '') + '\n';
+	},
+
+	/**
+	 * The heading the wiki's section number (section=N of its edit links, counted from 1)
+	 * stands for. The number decides, the level has to agree (the rendered text can differ:
+	 * templates in the heading). transcluded: the wiki counted only what other pages get
+	 * of this one (<noinclude>), so the name goes first.
+	 * @param {{number: number, level: number, text: string, transcluded: boolean}} target
+	 * @returns {number} index into items, -1 if not found
+	 */
+	findNumbered(items, target) {
+		const k = target.number - 1;
+		const agrees = !!items[k] && items[k].level === target.level;
+		if (agrees && (!target.transcluded || items[k].text === target.text)) return k;
+		const named = this.matchHeading(items, [target], 0);
+		return named === -1 && agrees ? k : named;
+	},
+
+	/**
+	 * Cuts a text into the k-th heading's section (subsections included, as in the wiki's
+	 * section editing) and what is around it. Blank lines after the section belong to after.
+	 * before + text + after is the text again; number: the wiki's section number.
+	 */
+	splitSection(text, items, k) {
+		const lines = text.split('\n');
+		const start = lines.slice(0, items[k].line - 1).reduce((sum, line) => sum + line.length + 1, 0);
+		let end = text.length;
+		const next = items.slice(k + 1).find((item) => item.level <= items[k].level);
+		if (next) end = start + lines.slice(items[k].line - 1, next.line - 1).join('\n').length;
+		const inner = text.slice(start, end).replace(/\s+$/, '');
+		return {
+			number: k + 1,
+			level: items[k].level,
+			heading: items[k].text,
+			before: text.slice(0, start),
+			text: inner,
+			after: text.slice(start + inner.length)
+		};
+	},
+
+	/** The whole text with the section replaced; an emptied section leaves no blank lines behind */
+	joinSection(section, text) {
+		const inner = text.replace(/\s+$/, '');
+		return section.before + (inner ? inner + section.after : section.after.replace(/^\s*\n/, ''));
+	},
+
+	/**
+	 * The same section in a text that was changed elsewhere (in the visual editor, by saving):
+	 * what is between the unchanged surroundings, else the heading of that name.
+	 * @returns {Object|null} as splitSection(); number: null when it does not start with a
+	 *   heading any more. null: not found
+	 */
+	resplitSection(section, text) {
+		const items = this.fromWikitext(text);
+		const { before, after } = section;
+		if (text.length >= before.length + after.length && text.startsWith(before) && text.endsWith(after)) {
+			const inner = text.slice(before.length, text.length - after.length).replace(/\s+$/, '');
+			const k = items.findIndex((item) => item.line === before.split('\n').length);
+			return {
+				number: k === -1 ? null : k + 1,
+				level: k === -1 ? section.level : items[k].level,
+				heading: k === -1 ? section.heading : items[k].text,
+				before,
+				text: inner,
+				after: text.slice(before.length + inner.length)
+			};
+		}
+		const same = (item) => item && item.level === section.level && item.text === section.heading;
+		const found = items.filter(same);
+		const k = same(items[section.number - 1]) ? section.number - 1
+			: found.length === 1 ? items.indexOf(found[0]) : -1;
+		return k === -1 ? null : this.splitSection(text, items, k);
 	}
 };
