@@ -102,9 +102,11 @@ WV.app = {
 			tab.view.saveAs();
 			return;
 		}
+		// Changes made in the visual editor come along
+		if (tab.view.takeVisual) await tab.view.takeVisual();
 		const source = tab.view.saveAsSource();
 		if (source.unsavedFrame) {
-			const ok = await WV.dialog.confirm('위키 편집기(iframe)에서 저장하지 않은 변경 사항은 들어가지 않습니다. 현재 판의 내용으로 다른 이름으로 저장할까요?', {
+			const ok = await WV.dialog.confirm('시각 편집기의 변경 사항을 가져오지 못해 그 내용은 들어가지 않습니다. 원본 편집기의 내용으로 다른 이름으로 저장할까요?', {
 				title: '다른 이름으로 저장', okLabel: '계속'
 			});
 			if (!ok) return;

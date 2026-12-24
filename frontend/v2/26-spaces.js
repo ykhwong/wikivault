@@ -111,6 +111,25 @@ WV.WikiSpace = class {
 	}
 
 	/**
+	 * Text of one revision
+	 * @returns {Promise<{id: number, timestamp: string, text: string}>}
+	 */
+	async readRevision(revid) {
+		const res = await WV.wiki.call(WV.wiki.api(this.wiki).get({
+			action: 'query',
+			revids: revid,
+			prop: 'revisions',
+			rvprop: 'ids|timestamp|content',
+			rvslots: 'main',
+			formatversion: 2
+		}));
+		const page = (res.query && res.query.pages && res.query.pages[0]) || {};
+		const rev = page.revisions && page.revisions[0];
+		if (!rev) throw new Error('No such revision: ' + revid);
+		return { id: rev.revid, timestamp: rev.timestamp, text: rev.slots.main.content || '' };
+	}
+
+	/**
 	 * Saves a page (design §7.2). base is the Document the text was edited from:
 	 * its revision timestamp and start timestamp let MediaWiki detect an edit made
 	 * in between (editconflict) or a deletion (pagedeleted), and its exists flag

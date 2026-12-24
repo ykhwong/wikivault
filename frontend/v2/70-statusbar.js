@@ -12,8 +12,7 @@
 // 모든 알림 opens 특수:알림 as a tab (meta=notifications list, 56-special-lists.js).
 //
 // Cursor position of the active tab's source editor, like VS Code's "Ln 12, Col 5
-// (3 selected)": CodeMirror (WV.SourceEditor) and kowiki's 2017 wikitext editor in
-// its iframe (WV.FrameEditor). Views offer the editor with cursorEditor(); hidden in
+// (3 selected)": WV.SourceEditor. Views offer the editor with cursorEditor(); hidden in
 // read mode, the visual editor and tabs without an editor. A click asks for a line
 // to go to (VS Code: Go to Line).
 
@@ -152,7 +151,6 @@ WV.statusbar = {
 	startCursor() {
 		const schedule = () => this.scheduleCursor();
 		// CodeMirror and textareas: the page's own selection, keys and clicks.
-		// The iframe editor reports its moves itself (WV.FrameEditor → 'cursor').
 		document.addEventListener('selectionchange', schedule);
 		['keyup', 'mouseup', 'input'].forEach((name) => document.addEventListener(name, schedule, true));
 		['cursor', 'tabs', 'outline'].forEach((name) => WV.events.on(name, schedule));

@@ -35,7 +35,8 @@
  * 52-short-desc.js  짧은 설명 under the title of a page tab: Wikidata's (enwiki: the page's), edited in place
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
  * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)
- * 54-frame-editor.js   kowiki's own editors in an iframe (veaction=editsource / edit)
+ * 54-frame-editor.js   kowiki's own editors in an iframe
+ * 54-visual-frame.js   The visual editor (veaction=edit), sharing its text with the source editor
  * 55-new-topic.js   New topic tab (새 주제 links of kowiki): the wiki's new topic tool in an iframe
  * 55-reply.js       [답변] after the comments of discussion pages: the wiki's reply tool in an iframe under the comment
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장

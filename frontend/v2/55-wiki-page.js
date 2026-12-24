@@ -2,19 +2,22 @@
 //
 // Modes (buttons on the bar under the tabs):
 //   read     rendered HTML (action=parse); every page opens in this mode
-//            (except a CodeMirror draft waiting to be restored)
-//   source   wikitext. kowiki: the 2017 wikitext editor in an iframe (54-frame-editor.js);
-//            other wikis, non-wikitext pages and pages the user cannot edit:
-//            CodeMirror (53-source-editor.js) + preview, saved through mw.Api/ForeignApi
-//   visual   kowiki only: the visual editor in an iframe
+//            (except a draft waiting to be restored)
+//   source   wikitext on every wiki: WikiEditor / CodeMirror (53-source-editor.js) +
+//            preview, saved through mw.Api/ForeignApi
+//   visual   kowiki only: the visual editor in an iframe (54-visual-frame.js), saved
+//            through its own dialog
+// Source and visual are two views of one text (getText): going to visual hands the text
+// over, and going back to source (or saving elsewhere) takes the changes made there.
 //
 // What the user may do comes from the target wiki (intestactions, 26-spaces.js read()):
 // without edit rights the source editor is read-only (copying still works).
 // Protected pages show a lock and the protection level on the tab.
 //
-// The CodeMirror editor keeps a draft in IndexedDB (23-drafts.js) while it has
-// unsaved changes; reopening the page restores it, and saving it still checks for
-// edits made since the draft's base revision (edit conflict).
+// The text is kept as a draft in IndexedDB (23-drafts.js) while it has unsaved changes;
+// reopening the page restores it, and saving it still checks for edits made since the
+// draft's base revision (edit conflict). Changes still only in the visual editor are kept
+// by VisualEditor itself until the browser tab is closed (WV.visualSession).
 
 WV.PROTECTION_LABELS = {
 	autoconfirmed: '준보호',
@@ -36,9 +39,11 @@ WV.WikiPageView = class {
 		this.baseText = '';     // text of base: the editor is dirty when it differs
 		this.mode = null;
 		this.started = false;
-		this.useFrame = false;
+		this.hasVisual = false; // can the visual editor be used?
+		this.text = '';         // the text while there is no source editor yet (getText)
 		this.editor = null;     // WV.SourceEditor
-		this.frame = null;      // WV.FrameEditor
+		this.frame = null;      // WV.VisualFrame
+		this.modeToken = 0;
 		this.dirty = false;
 		this.readStale = true;
 		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
@@ -145,8 +150,7 @@ WV.WikiPageView = class {
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
 		this.readEl = WV.h('div', { class: 'wv2-wiki-page wv2-page-surface', hidden: true });
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
-		// kowiki iframe editor | side preview (filled when the editor is first opened)
-		this.frameEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
+		this.frameEl = WV.h('div', { class: 'wv2-frame-host wv2-page-surface', hidden: true }); // visual editor
 		// Until read() answers: the progress line (read mode shows the title line and
 		// grey lines in readEl instead, see load())
 		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' },
@@ -263,11 +267,11 @@ WV.WikiPageView = class {
 		this.baseText = doc.text;
 		this.showLangs(doc);
 
+		this.text = doc.text;
+
 		const draft = this.canEdit() ? await WV.drafts.get(this.uri) : null;
 		const hasDraft = !!(draft && draft.text !== doc.text);
-		// kowiki wikitext pages use kowiki's own editors, unless a draft of the
-		// CodeMirror editor is waiting (it is restored there, not lost)
-		this.useFrame = WV.wiki.isHome(this.wiki) && this.canEdit() && doc.contentModel === 'wikitext' && !hasDraft;
+		this.hasVisual = WV.wiki.isHome(this.wiki) && this.canEdit() && doc.contentModel === 'wikitext';
 		this.statusEl.hidden = true;
 
 		if (hasDraft) {
@@ -277,10 +281,15 @@ WV.WikiPageView = class {
 				exists: draft.baseExists
 			});
 			this.baseText = draft.baseText !== undefined ? draft.baseText : doc.text;
-			await this.setMode('source');
-			this.editor.setValue(draft.text);
-			this.onEditorChange(draft.text, { skipDraft: true });
-			this.showDraftBanner(draft);
+			this.text = draft.text;
+		}
+		// Reloaded while there were changes in the visual editor: it still has them
+		const inVisual = this.hasVisual && WV.visualSession.waiting(this.uri, doc.title, this.text);
+		if (hasDraft || inVisual) {
+			if (hasDraft) this.showDraftBanner(draft);
+			await this.setMode(inVisual ? 'visual' : 'source');
+			this.updateDirty();
+			this.outline.textChanged();
 		} else {
 			await this.setMode(this.requestedMode || 'read');
 		}
@@ -373,11 +382,20 @@ WV.WikiPageView = class {
 
 	async setMode(mode) {
 		if (!this.doc) return;
-		if (mode === 'visual' && !this.useFrame) return;
+		if (mode === 'visual' && !this.hasVisual) return;
+		const token = ++this.modeToken;
+		if (mode === 'source' && this.frame) {
+			// The source shows what was changed in the visual editor
+			await this.savedPromise;
+			const taken = await this.takeVisual();
+			if (token !== this.modeToken || !this.doc) return;
+			if (!taken) mode = 'visual'; // the changes are only there
+			else if (this.frame) this.frame.setVisible(false);
+		}
 		this.mode = mode;
 		this.readEl.hidden = mode !== 'read';
-		this.sourceEl.hidden = !(mode === 'source' && !this.useFrame);
-		this.frameEl.hidden = !(mode !== 'read' && this.useFrame);
+		this.sourceEl.hidden = mode !== 'source';
+		this.frameEl.hidden = mode !== 'visual';
 		if (mode === 'read') {
 			if (this.readStale) {
 				this.readStale = false;
@@ -405,38 +423,153 @@ WV.WikiPageView = class {
 			}
 			if (this.doc.exists || this.doc.ns === WV.fileMedia.FILE_NS) this.outline.showHtml(this.readEl);
 			else this.outline.showMessage('이 문서는 아직 없습니다.');
-		} else if (this.useFrame) {
-			this.outline.showMessage('위키 편집기(iframe)에서는 개요를 표시하지 않습니다. 읽기 모드에서 볼 수 있습니다.');
-			if (!this.frame) {
-				const host = WV.h('div', { class: 'wv2-frame-host' });
-				this.framePreviewEl = WV.h('div', { class: 'wv2-source-preview wv2-wiki-page', hidden: true });
-				this.frameEl.append(host, this.framePreviewEl);
-				this.frame = new WV.FrameEditor(host, {
-					title: this.doc.title,
-					onChange: () => this.schedulePreview(),
-					onDirty: () => this.updateDirty(),
-					onSaved: () => this.onFrameSaved(),
-					onClosed: () => this.onFrameClosed(),
-					onMode: (frameMode) => {
-						// switched with the editor's own button
-						if (this.mode !== 'read' && this.mode !== frameMode) {
-							this.mode = frameMode;
-							this.updateModeButtons();
-							this.updatePreviewPane();
-						}
-					}
-				});
-			}
-			this.frame.open(mode);
+		} else if (mode === 'visual') {
+			this.outline.showMessage('시각 편집기에서는 개요를 표시하지 않습니다. 읽기나 원본 편집 모드에서 볼 수 있습니다.');
+			this.showVisual(); // tells the user itself when it fails
 		} else {
 			await this.ensureEditor();
+			if (token !== this.modeToken) return;
 			this.outline.showEditor(this.editor);
 			this.editor.focus();
 		}
 		this.updateModeButtons();
-		this.updatePreviewPane();
+		WV.events.emit('cursor');
 		this.openPendingReply();
-		if (this.useFrame && mode === 'source' && this.previewVisible) this.refreshPreview();
+	}
+
+	// --- One text for the source and the visual editor ---
+
+	/** The tab's wikitext. Changes still in the visual editor are not in it: takeVisual() first */
+	getText() {
+		return this.editor ? this.editor.getValue() : this.text;
+	}
+
+	setText(text) {
+		this.text = text;
+		if (this.editor && this.editor.getValue() !== text) this.editor.setValue(text);
+	}
+
+	/** Is the text itself (visual changes aside) different from the page's? */
+	textDirty() {
+		return this.getText() !== this.baseText;
+	}
+
+	/** Shows the tab's text in the visual editor */
+	async showVisual() {
+		const text = this.getText();
+		const dirty = this.textDirty();
+		if (this.frame && this.frame.syncedText === text) {
+			this.frame.setVisible(true); // as it was left, with its undo history
+			return;
+		}
+		if (!dirty) this.dropFrame(); // the page as it is: the editor loads it itself
+		if (!this.frame) {
+			const created = new WV.VisualFrame(this.frameEl, {
+				uri: this.uri,
+				title: this.doc.title,
+				onDirty: () => this.updateDirty(),
+				onSaved: (data) => this.onFrameSaved(data),
+				onClosed: () => this.onFrameClosed(created),
+				onSource: () => this.setMode('source'),
+				isLatest: () => this.isLatest(),
+				onConflict: () => this.onFrameConflict()
+			});
+			this.frame = created;
+		}
+		const frame = this.frame;
+		frame.setVisible(true);
+		try {
+			const { revid, recovered } = await frame.show({ text, base: this.base, dirty });
+			if (this.frame === frame) await this.matchVisual(frame, revid, recovered);
+		} catch (e) {
+			if (this.frame !== frame) return; // closed on purpose
+			console.warn('WikiVault v2: the visual editor failed', this.uri, e);
+			this.dropFrame();
+			WV.notify('시각 편집기를 열지 못했습니다. (' + ((e && e.message) || e) + ')', { type: 'error' });
+			if (this.mode === 'visual') await this.setMode('source');
+		}
+	}
+
+	/** The visual editor is there: is it on the same revision as the tab? */
+	async matchVisual(frame, revid, recovered) {
+		const baseId = (this.base.revision && this.base.revision.id) || 0;
+		if (!this.textDirty() && revid !== baseId) {
+			if (recovered) {
+				// Changes kept from before a reload, made on an older revision: conflicts
+				// are checked against that one
+				const old = revid ? await this.space.readRevision(revid) : null;
+				if (this.frame !== frame) return;
+				this.base = Object.assign({}, this.doc, {
+					exists: !!old,
+					revision: old ? { id: old.id, timestamp: old.timestamp } : null
+				});
+				this.baseText = old ? old.text : '';
+				this.setText(this.baseText);
+			} else {
+				// The page was edited since this tab read it
+				const doc = await this.space.read(this.uri);
+				if (this.frame !== frame || this.textDirty()) return;
+				this.setBase(doc);
+				frame.loadedText = this.baseText;
+			}
+			frame.syncedText = this.baseText;
+		}
+		// Gone back to the source before the changes kept from a reload were there
+		if (this.mode === 'source' && frame.modified) {
+			if (this.getText() === frame.syncedText) await this.takeVisual();
+			else this.dropFrame();
+		}
+		this.updateDirty();
+	}
+
+	/**
+	 * Takes the changes made in the visual editor into the text.
+	 * @returns {Promise<boolean>} false: they could not be converted (the user was told)
+	 */
+	takeVisual() {
+		if (!this.frame) return Promise.resolve(true);
+		if (!this.taking) {
+			this.taking = this.pullVisual().finally(() => {
+				this.taking = null;
+			});
+		}
+		return this.taking;
+	}
+
+	async pullVisual() {
+		const frame = this.frame;
+		let text;
+		try {
+			text = await frame.takeText();
+		} catch (e) {
+			if (this.frame !== frame) return true; // closed: the changes were given up
+			console.warn('WikiVault v2: failed to take the visual editor\'s text', this.uri, e);
+			WV.notify('시각 편집기의 내용을 가져오지 못했습니다. 변경 사항은 시각 편집기에 그대로 있습니다. (' +
+				((e && e.message) || e) + ')', { type: 'error' });
+			return false;
+		}
+		if (this.frame === frame && text !== null) {
+			this.setText(text);
+			this.onEditorChange(text);
+		}
+		return true;
+	}
+
+	/** Closes the visual editor; changes that were not taken are gone */
+	dropFrame() {
+		if (!this.frame) return;
+		const frame = this.frame;
+		this.frame = null;
+		frame.destroy();
+	}
+
+	/** The page's current revision becomes the text being edited */
+	setBase(doc) {
+		this.setDoc(doc);
+		this.base = doc;
+		this.baseText = doc.text;
+		this.setText(doc.text);
+		this.outline.textChanged();
 	}
 
 	// --- Arrived through a redirect (WV.redirects.open) ---
@@ -544,10 +677,9 @@ WV.WikiPageView = class {
 		block.classList.add('wv2-new-comment');
 	}
 
-	/** The editor whose cursor the status bar shows (70-statusbar.js), null in read mode */
+	/** The editor whose cursor the status bar shows (70-statusbar.js), null outside source mode */
 	cursorEditor() {
-		if (!this.doc || this.mode === 'read') return null;
-		return (this.useFrame ? this.frame : this.editor) || null;
+		return this.mode === 'source' ? this.editor : null;
 	}
 
 	/**
@@ -568,40 +700,47 @@ WV.WikiPageView = class {
 			button.disabled = !this.doc;
 		});
 		this.modeButtons.source.textContent = this.canEdit() || !this.doc ? '원본 편집' : '원본 보기';
-		if (this.doc && !this.useFrame) {
+		if (this.doc && !this.hasVisual) {
 			this.modeButtons.visual.disabled = true;
 			this.modeButtons.visual.title = !this.canEdit() ? '편집 권한이 없습니다'
-				: this.doc.contentModel !== 'wikitext' ? '위키텍스트 문서가 아니어서 시각 편집기를 쓸 수 없습니다'
-					: '이 탭은 임시 저장본을 이어서 쓰도록 원본 편집기로 열었습니다. 저장하거나 버린 뒤 탭을 다시 열면 시각 편집기를 쓸 수 있습니다.';
+				: '위키텍스트 문서가 아니어서 시각 편집기를 쓸 수 없습니다';
 		}
-		// Side preview: in source mode, with WikiVault's editor or kowiki's 2017 wikitext editor
 		this.previewButton.hidden = this.mode !== 'source' || this.doc.contentModel !== 'wikitext';
 		this.previewButton.classList.toggle('wv2-selected', this.previewVisible);
 		this.saveButton.hidden = !(this.canEdit() && this.mode !== 'read');
 	}
 
-	// --- CodeMirror editor and preview ---
+	// --- Source editor and preview ---
 
 	async ensureEditor() {
 		if (this.editor) return;
+		if (this.editorPromise) {
+			await this.editorPromise;
+			return;
+		}
+		const text = this.text;
 		this.editorHost = WV.h('div', { class: 'wv2-source-pane' });
 		this.previewEl = WV.h('div', { class: 'wv2-source-preview wv2-wiki-page', hidden: !this.previewVisible });
 		this.sourceEl.append(this.editorHost, this.previewEl);
-		this.editorPromise = this.editorPromise || WV.SourceEditor.create(this.editorHost, {
-			text: this.baseText,
+		this.editorPromise = WV.SourceEditor.create(this.editorHost, {
+			text,
 			readOnly: !this.canEdit(),
 			lang: WV.CONST.WIKIS[this.wiki].lang,
 			plain: this.doc.contentModel !== 'wikitext',
 			onChange: (text) => this.onEditorChange(text)
 		});
-		this.editor = await this.editorPromise;
+		const editor = await this.editorPromise;
+		// Set while the editor was starting
+		if (this.text !== text && editor.getValue() === text) editor.setValue(this.text);
+		this.editor = editor;
 		if (this.previewVisible) this.refreshPreview();
 	}
 
-	onEditorChange(text, options = {}) {
+	onEditorChange(text) {
+		this.text = text;
 		this.updateDirty();
 		this.outline.textChanged();
-		if (!options.skipDraft) this.scheduleDraft();
+		this.scheduleDraft();
 		this.schedulePreview();
 	}
 
@@ -620,23 +759,16 @@ WV.WikiPageView = class {
 		this.updateModeButtons();
 	}
 
-	// The iframe's preview pane only in source mode (the visual editor shows the result itself)
 	updatePreviewPane() {
 		if (this.previewEl) this.previewEl.hidden = !this.previewVisible;
-		if (this.framePreviewEl) this.framePreviewEl.hidden = !(this.previewVisible && this.mode === 'source');
 	}
 
 	async refreshPreview() {
-		const el = this.useFrame ? this.framePreviewEl : this.previewEl;
-		const text = this.useFrame ? (this.frame && this.frame.getText()) : (this.editor && this.editor.getValue());
+		const el = this.previewEl;
 		if (!el || el.hidden) return;
+		const text = this.getText();
 		const token = (this.previewToken || 0) + 1;
 		this.previewToken = token;
-		if (typeof text !== 'string') {
-			// The iframe editor is still loading: its onChange refreshes once it is ready
-			el.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar('편집기를 불러오는 중…')));
-			return;
-		}
 		if (!el.firstChild || el.querySelector(':scope > .wv2-wiki-status')) {
 			el.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar('미리 보기를 만드는 중…')));
 		}
@@ -653,9 +785,8 @@ WV.WikiPageView = class {
 	// --- Dirty state and drafts ---
 
 	updateDirty() {
-		const editorDirty = !!(this.editor && this.editor.getValue() !== this.baseText);
 		const frameDirty = !!(this.frame && this.frame.modified);
-		this.dirty = editorDirty || frameDirty || this.reply.modified;
+		this.dirty = this.textDirty() || frameDirty || this.reply.modified;
 		this.ctx.setDirty(this.dirty);
 	}
 
@@ -666,8 +797,8 @@ WV.WikiPageView = class {
 
 	writeDraft() {
 		clearTimeout(this.draftTimer);
-		if (!this.editor || !this.canEdit()) return Promise.resolve();
-		const text = this.editor.getValue();
+		if (!this.doc || !this.canEdit()) return Promise.resolve();
+		const text = this.getText();
 		if (text === this.baseText) return WV.drafts.remove(this.uri);
 		return WV.drafts.put({
 			uri: this.uri,
@@ -700,11 +831,11 @@ WV.WikiPageView = class {
 		if (!ok) return;
 		this.banner.hidden = true;
 		await WV.drafts.remove(this.uri);
-		this.base = this.doc;
-		this.baseText = this.doc.text;
-		this.editor.setValue(this.doc.text);
+		clearTimeout(this.draftTimer);
+		this.dropFrame();
+		this.setBase(this.doc);
+		if (this.mode === 'visual') this.showVisual();
 		this.updateDirty();
-		this.outline.textChanged();
 		if (this.previewVisible) this.refreshPreview();
 	}
 
@@ -721,12 +852,13 @@ WV.WikiPageView = class {
 			WV.notify('답변은 답변 상자 안의 버튼으로 게시해 주세요.');
 			return false;
 		}
-		if (this.useFrame) {
-			if (this.mode === 'read') await this.setMode((this.frame && this.frame.mode) || 'source');
-			if (!this.frame.showSaveDialog()) WV.notify('편집기를 아직 불러오는 중입니다.');
+		// Changes still in the visual editor, or the user is in it: its own save dialog
+		if (this.mode === 'read' && this.frame && this.frame.modified) await this.setMode('visual');
+		if (this.mode === 'visual') {
+			if (!this.frame || !this.frame.showSaveDialog()) WV.notify('편집기를 아직 불러오는 중입니다.');
 			return false;
 		}
-		if (!this.editor) return false;
+		if (!this.editor && !this.dirty) return false;
 		if (!this.dirty && this.doc.exists) {
 			WV.notify('저장할 변경 사항이 없습니다.');
 			return false;
@@ -736,9 +868,9 @@ WV.WikiPageView = class {
 		return this.saveWith(choice);
 	}
 
-	/** Can 모두 저장 save this tab with one shared summary? (iframe editors save themselves) */
+	/** Can 모두 저장 save this tab with one shared summary? (also with changes made in the visual editor) */
 	canBatchSave() {
-		return !!(this.dirty && this.editor && !this.useFrame && this.canEdit());
+		return !!(this.doc && this.canEdit() && (this.textDirty() || (this.frame && this.frame.modified)));
 	}
 
 	saveWarning() {
@@ -749,12 +881,13 @@ WV.WikiPageView = class {
 	}
 
 	/**
-	 * Saves the editor's text with a summary. Edit conflicts ask whether to
+	 * Saves the tab's text with a summary. Edit conflicts ask whether to
 	 * overwrite; the editor keeps its text whatever happens.
 	 * @returns {Promise<boolean>} saved
 	 */
 	async saveWith(choice) {
-		const text = this.editor.getValue();
+		if (!await this.takeVisual()) return false;
+		const text = this.getText();
 		this.saveButton.disabled = true;
 		try {
 			let result;
@@ -771,12 +904,27 @@ WV.WikiPageView = class {
 			return true;
 		} catch (e) {
 			console.warn('WikiVault v2: save failed', this.uri, e);
+			const active = WV.tabs.active();
+			if (e && e.code === 'captcha' && this.hasVisual && active && active.view === this) {
+				await this.saveWithCaptcha();
+				return false;
+			}
 			await WV.dialog.alert(this.title + ' 문서를 저장하지 못했습니다: ' + ((e && e.message) || e) +
 				(e && e.code ? ' (' + e.code + ')' : ''), { title: '저장 실패' });
 			return false;
 		} finally {
 			this.saveButton.disabled = false;
 		}
+	}
+
+	/** The wiki asks for a CAPTCHA, which only its own save dialog (visual editor) can show */
+	async saveWithCaptcha() {
+		const ok = await WV.dialog.confirm('이 편집은 보안 문자(CAPTCHA)를 입력해야 저장할 수 있습니다. 보안 문자는 시각 편집기의 저장 창에서 입력할 수 있습니다. ' +
+			'내용을 시각 편집기로 옮겨 저장 창을 열까요?', { title: '저장', okLabel: '시각 편집기로 옮기기' });
+		if (!ok) return;
+		await this.setMode('visual');
+		if (this.frame && this.frame.running) await this.frame.running.catch(() => {});
+		if (this.mode === 'visual') this.save();
 	}
 
 	async confirmOverwrite(code, latest) {
@@ -809,6 +957,7 @@ WV.WikiPageView = class {
 		this.banner.hidden = true;
 		this.baseText = text;
 		this.readStale = true;
+		this.dropFrame(); // it works on the revision before
 		try {
 			const doc = await this.space.read(this.uri);
 			this.setDoc(doc);
@@ -816,9 +965,9 @@ WV.WikiPageView = class {
 			// Pre-save transform (~~~~, subst:) changes the saved text: edit that from now on
 			// (only when that read is the new revision: a lagging replica must not revert the editor)
 			const isNew = doc.revision && result.revid && doc.revision.id === result.revid;
-			if (isNew && doc.text !== text && this.editor.getValue() === text) {
+			if (isNew && doc.text !== text && this.getText() === text) {
 				this.baseText = doc.text;
-				this.editor.setValue(doc.text);
+				this.setText(doc.text);
 				this.outline.textChanged();
 			}
 		} catch (e) {
@@ -830,6 +979,7 @@ WV.WikiPageView = class {
 			});
 		}
 		this.updateDirty();
+		if (this.mode === 'visual') this.showVisual(); // saved by 모두 저장
 		WV.notify(result.nochange ? this.title + ': 바뀐 내용이 없어 새 판을 만들지 않았습니다.' : this.title + ' 문서를 저장했습니다.');
 	}
 
@@ -843,11 +993,10 @@ WV.WikiPageView = class {
 			return;
 		}
 		if (this.editor) this.editor.destroy();
-		if (this.frame) this.frame.destroy();
+		this.dropFrame();
 		this.editor = null;
 		this.editorPromise = null;
-		this.frame = null;
-		this.framePreviewEl = null;
+		this.modeToken++;
 		this.reply.close();
 		this.sourceEl.replaceChildren();
 		this.frameEl.replaceChildren();
@@ -869,36 +1018,84 @@ WV.WikiPageView = class {
 		this.refresh();
 	}
 
-	/** 파일 → 다른 이름으로 저장: the editor's text (or the current revision's) */
+	/** 파일 → 다른 이름으로 저장: the tab's text (after takeVisual) */
 	saveAsSource() {
 		return {
-			text: this.editor ? this.editor.getValue() : (this.doc ? this.doc.text : ''),
+			text: this.getText(),
 			name: this.doc ? this.doc.title : this.pageTitle,
 			unsavedFrame: !!(this.frame && this.frame.modified),
 			attribution: (targetWiki) => WV.attribution(this.uri, this.doc, targetWiki, '에서 복사')
 		};
 	}
 
-	// kowiki iframe editor
-	onFrameSaved() {
+	// --- The visual editor saves by itself ---
+
+	onFrameSaved(data) {
 		this.justSaved = true;
 		this.readStale = true;
+		clearTimeout(this.draftTimer);
 		WV.notify(this.title + ' 문서를 저장했습니다.');
-		this.space.read(this.uri).then((doc) => this.setDoc(doc), () => {});
+		this.savedPromise = this.readSaved((data && data.newrevid) || 0);
 	}
 
-	onFrameClosed() {
+	/** After a save in the visual editor: go on from the new revision */
+	async readSaved(revid) {
+		await WV.drafts.remove(this.uri);
+		this.banner.hidden = true;
+		try {
+			for (let i = 0; i < 4; i++) {
+				if (i) await new Promise((resolve) => setTimeout(resolve, 1000));
+				const doc = await this.space.read(this.uri);
+				// (a lagging replica still answers with the old one)
+				if (!revid || (doc.revision && doc.revision.id >= revid)) {
+					this.setBase(doc);
+					break;
+				}
+			}
+		} catch (e) {
+			// The old base stays: saving the source then reports an edit conflict
+			console.warn('WikiVault v2: failed to read the saved page', this.uri, e);
+		}
 		this.updateDirty();
+	}
+
+	onFrameClosed(frame) {
 		if (this.justSaved) {
 			// Keep editing in the same editor, on the new revision
 			this.justSaved = false;
-			const mode = this.mode === 'read' ? 'source' : this.mode;
-			setTimeout(() => {
-				if (this.mode !== 'read' && this.frame) this.frame.open(mode);
+			setTimeout(async () => {
+				await this.savedPromise;
+				if (this.frame !== frame) return;
+				this.dropFrame();
+				if (this.mode === 'visual') this.setMode('visual');
 			}, 300);
-		} else if (this.mode !== 'read') {
-			this.setMode('read');
+			return;
 		}
+		if (this.frame !== frame) return;
+		this.dropFrame();
+		this.updateDirty();
+		if (this.mode === 'visual') this.setMode('read');
+		if (this.textDirty()) WV.notify('시각 편집기를 닫았습니다. 원본 편집기의 저장하지 않은 내용은 그대로 있습니다.');
+	}
+
+	/** Is the page still at the revision the text was edited from? */
+	async isLatest() {
+		try {
+			await this.space.checkLatest(this.doc.title, this.base);
+			return true;
+		} catch (e) {
+			// Anything else (deleted, no connection) is for the editor's own save to report
+			return !['editconflict', 'articleexists'].includes(e && e.code);
+		}
+	}
+
+	/** The page was edited in between: the source editor's save can overwrite it, or not */
+	async onFrameConflict() {
+		await this.setMode('source');
+		if (this.mode !== 'source') return;
+		this.dropFrame();
+		await WV.dialog.alert('편집하는 동안 이 문서에 새 판이 저장되어 저장하지 못했습니다. 내 내용은 원본 편집기로 옮겼습니다. ' +
+			'문서 역사를 확인한 뒤 저장하면 덮어쓸지 다시 묻습니다.', { title: '편집 충돌' });
 	}
 
 	dispose() {
@@ -909,9 +1106,9 @@ WV.WikiPageView = class {
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		// The tab was closed: unsaved changes were given up (tabs.close asked first)
-		if (this.editor && this.canEdit()) WV.drafts.remove(this.uri);
+		if ((this.editor || this.frame) && this.canEdit()) WV.drafts.remove(this.uri);
 		if (this.editor) this.editor.destroy();
-		if (this.frame) this.frame.destroy();
+		this.dropFrame();
 	}
 };
 
@@ -1009,8 +1206,8 @@ WV.wikiPageTabType = {
 
 /**
  * 모두 저장 (design §7.2): wiki pages are public, so they are saved only after one
- * shared confirmation with the list of pages. Tabs in kowiki's own editor (iframe)
- * save through that editor's dialog, so they are left out and named. Local and
+ * shared confirmation with the list of pages. New topics and replies are posted with
+ * the wiki's own tools (iframe), so they are left out and named. Local and
  * cloud files (needsSummary: false) are private: they are saved with the others,
  * or at once when no wiki page is among them.
  */
