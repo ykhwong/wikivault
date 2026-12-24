@@ -1174,20 +1174,24 @@ ${WV.SECTION_ICON_CSS}
 	border: 1px solid var(--wv2-border);
 	border-radius: var(--wv2-radius);
 }
+.wv2-suggest-row { display: flex; align-items: center; padding-right: 10px; border-bottom: 1px solid var(--wv2-border); }
 .wv2-suggest-item {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	width: 100%;
-	padding: 6px 10px;
+	flex: 1;
+	min-width: 0;
+	padding: 6px 6px 6px 10px;
 	border: 0;
-	border-bottom: 1px solid var(--wv2-border);
 	background: none;
 	text-align: left;
 	cursor: pointer;
 }
-.wv2-suggest-list li:last-child .wv2-suggest-item { border-bottom: 0; }
-.wv2-suggest-item:hover, .wv2-suggest-item:focus { background: var(--wv2-hover-bg); outline: none; }
+.wv2-suggest-row:last-child { border-bottom: 0; }
+.wv2-suggest-row:hover, .wv2-suggest-row:focus-within { background: var(--wv2-hover-bg); }
+.wv2-suggest-item:focus { outline: none; }
+/* The 🌐 count (65-explorer.js langCount); its room is kept while it loads, so the badges line up */
+.wv2-suggest-langs, .wv2-suggest-langs:empty { display: inline-flex; justify-content: flex-end; min-width: 42px; }
 .wv2-suggest-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv2-badge { flex: none; padding: 1px 6px; border-radius: 10px; font-size: 11px; }
 .wv2-badge-high { background: var(--wv2-badge-high-bg); color: var(--wv2-badge-high-fg); }

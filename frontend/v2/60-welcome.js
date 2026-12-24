@@ -70,15 +70,45 @@ WV.WelcomeView = class {
 			this.showStatus('지금은 번역 제안이 없습니다.');
 			return;
 		}
-		this.listEl.replaceChildren(...items.map((item) => WV.h('li', null,
+		// The 🌐 count is a button of its own, so it goes beside the row's button
+		items.forEach((item) => { item.langsEl = WV.h('span', { class: 'wv2-explorer-meta wv2-suggest-langs' }); });
+		this.listEl.replaceChildren(...items.map((item) => WV.h('li', { class: 'wv2-suggest-row' },
 			WV.h('button', {
 				type: 'button',
 				class: 'wv2-suggest-item',
 				onclick: (e) => WV.tabs.openLink(WV.uri.wiki('enwiki', item.title), e.currentTarget, false)
 			},
 			WV.h('span', { class: 'wv2-suggest-title' }, item.title),
-			WV.h('span', { class: 'wv2-badge ' + item.category.className }, item.category.label))
+			WV.h('span', { class: 'wv2-badge ' + item.category.className }, item.category.label)),
+			item.langsEl
 		)));
+		this.loadLangCounts(items);
+	}
+
+	/**
+	 * Puts the 🌐 count (as in the explorer, 65-explorer.js, sharing its cache) on the
+	 * suggestions, once known. 50 titles per request; without it the rows stay as they are.
+	 */
+	async loadLangCounts(items) {
+		const signal = this.abort.signal;
+		const cache = WV.explorer.langCache;
+		const show = (list) => list.forEach((item) => {
+			const info = cache.get('enwiki|' + item.title);
+			if (info) item.langsEl.replaceChildren(WV.explorer.langCount(info, 'enwiki', item.title));
+		});
+		show(items);
+		const missing = items.filter((item) => !cache.has('enwiki|' + item.title));
+		for (let i = 0; i < missing.length && !signal.aborted; i += 50) {
+			const batch = missing.slice(i, i + 50);
+			try {
+				const infos = await WV.explorer.fetchLangs('enwiki', batch.map((item) => item.title));
+				infos.forEach((info, title) => cache.set('enwiki|' + title, info));
+			} catch (e) {
+				console.warn('WikiVault v2: language counts failed', e);
+				return;
+			}
+			if (!signal.aborted) show(batch);
+		}
 	}
 
 	showStatus(text) {

@@ -812,10 +812,8 @@ WV.explorer = {
 	},
 
 	/**
-	 * The translation priority and the ko mark (outside kowiki) and the globe count,
-	 * as elements. With a title, a non-zero count is a button listing the other
-	 * languages (WV.langLinks). options.link (page tabs, 55-wiki-page.js): a zero
-	 * count is a button that calls it with itself (the 인터위키 연결 popup, 69-interwiki.js).
+	 * The translation priority and the ko mark (outside kowiki) and the globe count
+	 * (langCount, with the same title and options), as elements.
 	 */
 	langParts(info, wiki, title, options = {}) {
 		const parts = [];
@@ -834,6 +832,17 @@ WV.explorer = {
 				}, 'ko')
 				: WV.h('span', { class: 'wv2-explorer-ko wv2-missing', title: '한국어 위키백과에 없음', 'aria-label': '한국어 위키백과에 없음' }, 'ko'));
 		}
+		parts.push(this.langCount(info, wiki, title, options));
+		return parts;
+	},
+
+	/**
+	 * The globe count alone (also the 번역 제안 of the welcome tab, 60-welcome.js).
+	 * With a title, a non-zero count is a button listing the other languages
+	 * (WV.langLinks). options.link (page tabs, 55-wiki-page.js): a zero count is a
+	 * button that calls it with itself (the 인터위키 연결 popup, 69-interwiki.js).
+	 */
+	langCount(info, wiki, title, options = {}) {
 		const linkable = !info.count && typeof options.link === 'function';
 		const clickable = !!(title && info.count) || linkable;
 		const count = WV.h(clickable ? 'button' : 'span', {
@@ -849,8 +858,7 @@ WV.explorer = {
 				else WV.langLinks.toggle(count, wiki, title);
 			} : null
 		}, WV.icon('globe'), String(info.count));
-		parts.push(count);
-		return parts;
+		return count;
 	},
 
 	setStatus(text) {
