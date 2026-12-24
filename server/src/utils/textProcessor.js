@@ -1,5 +1,3 @@
-const CONFIG = require('../config');
-
 function cleanupTemplates(text, templatenames) {
   // For each template, create a regular expression to replace
   for (const template of templatenames) {
@@ -19,62 +17,129 @@ function cleanupTemplates(text, templatenames) {
   return text;
 }
 
-function removeTemplates(text, templateNames) {
-  const normalized = templateNames.map(n => normalizeTemplateName(n));
-  let result = '';
-  let i = 0, MAX_ITER = 10000;
+// Text in which braces and pipes mean nothing: comments, nowiki, pre, math…
+const OPAQUE_RE = /<!--[\s\S]*?(?:-->|$)|<(nowiki|pre|math|chem|syntaxhighlight|source|score|timeline)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1\s*>)/gi;
 
-  while (i < text.length) {
-    // Find the start of a template
-    if (text.slice(i, i + 2) === '{{') {
-      let start = i;
-      let braceCount = 2;
-      let end = i + 2;
-      let iter = 0;
-
-      // Determine the length of the entire template (considering nesting)
-      while (end < text.length && braceCount > 0 && iter++ < MAX_ITER) {
-        if (text.slice(end, end + 2) === '{{') {
-          braceCount += 2;
-          end += 2;
-        } else if (text.slice(end, end + 2) === '}}') {
-          braceCount -= 2;
-          end += 2;
-        } else {
-          end++;
-        }
-      }
-
-      if (iter >= MAX_ITER || braceCount > 0) {
-        // Prevent infinite loop or unbalanced parentheses → safely add characters one by one
-        result += text[i++];
-        continue;
-      }
-
-      // Extract the entire template
-      const templateRaw = text.slice(start, end);
-
-      // Extract the template name ({{name|...) → name
-      // This regular expression only works on the beginning of slice templateRaw,
-      // so it's fine to use ^ as it is in multi-line body.
-      const match = templateRaw.match(/^{{\s*([^|{}\n]+?)([\|}])/);
-      const name = match ? normalizeTemplateName(match[1]) : null;
-
-      if (name && normalized.includes(name)) {
-        // Skip if it's a removal target
-        i = end;
-      } else {
-        // Otherwise, add it as it is
-        result += templateRaw;
-        i = end;
-      }
-    } else {
-      // If it's not a template, copy it as it is
-      result += text[i++];
+/**
+ * Every {{…}} in the text, as a tree: [{ start, end, children }] in order of appearance.
+ * Unbalanced braces are not templates, but those inside them still are.
+ */
+function parseTemplates(text) {
+  const root = { children: [] };
+  const stack = [root];
+  const token = new RegExp(OPAQUE_RE.source + '|\\{\\{|\\}\\}', 'gi');
+  let m;
+  while ((m = token.exec(text))) {
+    if (m[0] === '{{') {
+      stack.push({ start: m.index, end: -1, children: [] });
+    } else if (m[0] === '}}' && stack.length > 1) {
+      const node = stack.pop();
+      node.end = token.lastIndex;
+      stack[stack.length - 1].children.push(node);
     }
   }
+  while (stack.length > 1) {
+    const open = stack.pop();
+    stack[stack.length - 1].children.push(...open.children);
+  }
+  return root.children;
+}
 
-  return result;
+/**
+ * Name and first unnamed parameter ("1=" counts too) of a template of parseTemplates.
+ * first: { start, end } in the text, or null when there is none or it is empty.
+ */
+function readTemplate(text, node) {
+  const bodyEnd = node.end - 2;
+  const parts = [];        // { start, end, eq }: the name, then the parameters
+  let part = { start: node.start + 2, end: bodyEnd, eq: -1 };
+  let links = 0;
+  let child = 0;
+  // Skipped whole: comments and the like, <ref>…</ref>
+  const skip = new RegExp(OPAQUE_RE.source + '|<ref\\b[^>]*?(?:\\/>|>[\\s\\S]*?<\\/ref\\s*>)', 'giy');
+  for (let i = part.start; i < bodyEnd;) {
+    while (child < node.children.length && node.children[child].end <= i) child++;
+    if (child < node.children.length && node.children[child].start === i) {
+      i = node.children[child].end;
+      continue;
+    }
+    const c = text[i];
+    if (c === '<') {
+      skip.lastIndex = i;
+      const m = skip.exec(text);
+      if (m && i + m[0].length <= bodyEnd) {
+        i += m[0].length;
+        continue;
+      }
+    }
+    if (c === '[' && text[i + 1] === '[') { links++; i += 2; continue; }
+    if (c === ']' && text[i + 1] === ']' && links) { links--; i += 2; continue; }
+    if (!links) {
+      if (c === '|') {
+        part.end = i;
+        parts.push(part);
+        part = { start: i + 1, end: bodyEnd, eq: -1 };
+      } else if (c === '=' && part.eq < 0) {
+        part.eq = i;
+      }
+    }
+    i++;
+  }
+  parts.push(part);
+
+  let name = text.slice(parts[0].start, parts[0].end).replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/[\s_]+/g, ' ').trim()
+    .replace(/^template ?: ?/i, '');
+  // Parser functions, magic words, other namespaces, names made by another template
+  if (/[<>[\]{}#:]/.test(name)) name = '';
+
+  let first = null;
+  for (const p of parts.slice(1)) {
+    if (p.eq < 0) {
+      if (!first) first = p;
+      break;
+    }
+    if (text.slice(p.start, p.eq).trim() === '1') first = { start: p.eq + 1, end: p.end };
+  }
+  if (first && !text.slice(first.start, first.end).trim()) first = null;
+  return { name, first };
+}
+
+// Templates of the text, nested ones too: [{ name, firstParam }]
+function findTemplates(text) {
+  const out = [];
+  const visit = (nodes) => nodes.forEach((node) => {
+    const { name, first } = readTemplate(text, node);
+    if (name) out.push({ name, firstParam: first ? text.slice(first.start, first.end).trim() : '' });
+    visit(node.children);
+  });
+  visit(parseTemplates(text));
+  return out;
+}
+
+/**
+ * Removes templates, also those inside other templates. actionOf(name) says what to do:
+ * 'remove', 'unwrap' (only the first unnamed parameter stays) or anything else to keep it.
+ */
+function removeTemplates(text, actionOf) {
+  const render = (start, end, nodes) => {
+    let out = '';
+    let pos = start;
+    for (const node of nodes) {
+      if (node.start < pos || node.end > end) continue;
+      out += text.slice(pos, node.start);
+      pos = node.end;
+      const { name, first } = readTemplate(text, node);
+      const action = name ? actionOf(name) : null;
+      if (action === 'unwrap') {
+        if (first) out += render(first.start, first.end, node.children).trim();
+      } else if (action !== 'remove') {
+        out += render(node.start, node.end, node.children);
+      }
+    }
+    return out + text.slice(pos, end);
+  };
+  return render(0, text.length, parseTemplates(text));
 }
 
 // Regular expression source matching any of the given namespace names
@@ -1083,7 +1148,9 @@ const replaceStrForTranslation = function(txt) {
 
 module.exports = {
   cleanupTemplates,
+  findTemplates,
   removeTemplates,
+  normalizeTemplateName,
   removeCategories,
   normalizeFileNamespace,
   removeItalicsPreserveBold,

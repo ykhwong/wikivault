@@ -19,9 +19,11 @@ const {
   fetchKoLinks,
   fetchKoTemplateLinks,
   fetchNamespaceNames,
+  postWikiApi,
   isWikipediaHost,
   apiUrlForHost
 } = require('../services/wikiService');
+const { MaintenanceTemplates } = require('../services/maintenanceTemplateService');
 const {
   fetchCheckPageJSON,
   fetchUserRights,
@@ -31,6 +33,11 @@ const {
 } = require('../services/translateLimitService');
 
 const router = express.Router();
+
+const maintenanceTemplates = new MaintenanceTemplates({
+  request: postWikiApi,
+  onError: (message, e) => serverLogger.error(message, { message: e.message, code: e.code, status: e.response?.status })
+});
 
 // English name of a Wikipedia's language for the prompt, from its host's first label
 // ('fr' → 'French', 'be-tarask' → 'Belarusian (Taraskievica orthography)'); the code
@@ -95,17 +102,16 @@ router.post('/translate', async (req, res) => {
     // Titles from other Wikipedias carry their language, e.g. 'fr:Paris'
     recordTranslateEvent({ username, title: isEnglish ? title : sourceLang + ':' + title });
 
-    // Preprocessing. The template lists (TEMPLATES_TO_REMOVE, TEMPLATES_TO_CLEANUP) and
-    // the "-stub" convention are English Wikipedia's; other Wikipedias rely on the
-    // interlanguage links of their templates (replaceTemplates below).
+    // Preprocessing. Maintenance templates are recognized on every Wikipedia
+    // (maintenanceTemplateService). TEMPLATES_TO_CLEANUP is English Wikipedia's; other
+    // Wikipedias rely on the interlanguage links of their templates (replaceTemplates below).
     const nsNames = await fetchNamespaceNames(sourceApiUrl);
-    if (isEnglish) prompt = removeTemplates(prompt, CONFIG.TEMPLATES_TO_REMOVE);
+    prompt = removeTemplates(prompt, await maintenanceTemplates.decide(prompt, sourceApiUrl, sourceLang));
     prompt = removeCategories(prompt, nsNames.category);
     prompt = removeItalicsPreserveBold(prompt);
     prompt = prompt.replace(/\[\[\s*Image\s*:/ig, '[[File:');
     prompt = normalizeFileNamespace(prompt, nsNames.file);
     if (isEnglish) {
-      prompt = prompt.replace(/\{\{\s*[ \S]*?-stub\s*\}\}/g, '');
       prompt = cleanupTemplates(prompt, CONFIG.TEMPLATES_TO_CLEANUP);
     }
     let templates = await fetchKoTemplateLinks(title, sourceApiUrl);

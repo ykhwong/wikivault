@@ -53,6 +53,15 @@ server/
 └── docs/
 ```
 
+## Maintenance templates
+
+Cleanup boxes, hatnotes and tags such as `{{Citation needed}}` are taken out of a page before it is translated. Edit `src/config/maintenanceTemplates.js` to change which:
+
+- `REMOVE`, `INLINE`: one English Wikipedia name per template. Redirects and other languages' templates are found through the API.
+- `WIKIS`: templates of another Wikipedia that have no interlanguage link to one of those.
+
+Tags that wrap a sentence (`{{clarify span|text}}`) leave the sentence in place. Lookups are kept in memory for a day; if the API fails, names are compared with the lists as they are.
+
 ## Tests
 
 No `npm install` needed; checked with Node.js 22:

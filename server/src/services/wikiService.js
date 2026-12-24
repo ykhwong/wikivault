@@ -23,6 +23,13 @@ function apiUrlForHost(host) {
   return 'https://' + host + '/w/api.php';
 }
 
+// One API request sent as POST, for parameters too long for a URL (50 titles in Cyrillic or Japanese)
+async function postWikiApi(apiUrl, params) {
+  const body = new URLSearchParams({ format: 'json', formatversion: 2, ...params });
+  const res = await wikiApi.post(apiUrl, body, { timeout: 10000 });
+  return res.data;
+}
+
 // Local names and aliases of the File (6) and Category (14) namespaces of a wiki,
 // e.g. dewiki: file ['Datei', 'File', 'Bild', 'Image'], category ['Kategorie', 'Category'].
 // Kept a day per wiki; English names only when siteinfo cannot be read.
@@ -269,8 +276,8 @@ async function fetchKoLinks(pageTitle, apiUrl = CONFIG.API.WIKI_URL) {
     const all = Array.from(unique);
     for (let i = 0; i < all.length; i += CONFIG.REQUEST.MAX_BATCH_SIZE) {
       const batch = all.slice(i, i + CONFIG.REQUEST.MAX_BATCH_SIZE);
-      // Changed fetchLangLinksForBatch2 call (default: redirects=false, lllang=undefined)
-      const langData = await fetchLangLinksForBatch2(batch, false, undefined, apiUrl);
+      // Korean links only (lllang="ko"): all languages would take many more requests
+      const langData = await fetchLangLinksForBatch2(batch, false, "ko", apiUrl);
       for (const title in langData) {
         const langs = langData[title];
         if (langs.ko) {
@@ -327,6 +334,7 @@ module.exports = {
   fetchKoTemplateLinks,
   getCachedSuggestedPages,
   fetchNamespaceNames,
+  postWikiApi,
   isWikipediaHost,
   apiUrlForHost
 };
