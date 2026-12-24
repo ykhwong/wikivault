@@ -1125,6 +1125,10 @@ ${WV.SECTION_ICON_CSS}
 .wv2-sp-body { margin: 0 0 2px 44px; font-size: 12px; }
 .wv2-sp-unread { font-weight: 600; }
 
+/* Dialogs (40-dialogs.js) over everything in the tabs and the popups, under the context menu (200).
+   OOUI gives them only 4 outside <body>, less than the WikiEditor toolbar's 7. */
+#wv2-root > .oo-ui-windowManager > .oo-ui-dialog { z-index: 100; }
+
 /* Save dialog */
 .wv2-save-dialog p { margin: 0 0 8px; }
 .wv2-save-dialog-pages { max-height: 160px; overflow-y: auto; margin: 0 0 12px; text-align: left; }
