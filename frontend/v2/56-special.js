@@ -474,10 +474,12 @@ WV.SpecialFrame = class {
 			const page = config.get('wgPageName');
 			if (page) {
 				WV.tabs.open(WV.uri.wiki(this.wiki, page));
-				win.history.back();
+				// Back to the special page (not history.back(): WV.backGuard is on top)
+				if (this.lastUrl) WV.backGuard.loadFrame(this.iframe, this.lastUrl);
 				return;
 			}
 		}
+		this.lastUrl = win.location.href;
 
 		// Forms (search box, filters) keep the hidden skin
 		doc.querySelectorAll('form').forEach((form) => {
@@ -520,7 +522,7 @@ WV.SpecialFrame = class {
 		const same = WV.special.samePage(uri, this.wiki, this.parts);
 		if (same) {
 			this.statusEl.hidden = false;
-			this.iframe.src = this.frameUrl(same);
+			WV.backGuard.loadFrame(this.iframe, this.frameUrl(same));
 			return;
 		}
 		WV.tabs.openLink(uri, this.iframe, false);

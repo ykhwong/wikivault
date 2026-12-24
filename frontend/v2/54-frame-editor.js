@@ -59,7 +59,7 @@ WV.FrameEditor = class {
 		this.setModified(false);
 		this.status.hidden = false;
 		this.status.replaceChildren(WV.loading.bar('편집기를 불러오는 중…'));
-		this.iframe.src = this.url(mode);
+		WV.backGuard.loadFrame(this.iframe, this.url(mode));
 	}
 
 	// The open editor's surface; null while the frame shows the page (not editing)

@@ -53,7 +53,13 @@ WV.tabs = {
 			e.preventDefault();
 			e.returnValue = '';
 		});
-		window.addEventListener('hashchange', () => this.restoreFromHash());
+		// Changed by hand only: going back and returning (WV.backGuard) passes older
+		// hashes, whose tabs may have been closed since
+		window.addEventListener('hashchange', () => {
+			if (WV.backGuard.current() >= 0) return;
+			this.restoreFromHash();
+			if (!WV.app.root.hidden) WV.backGuard.arm();
+		});
 	},
 
 	get(id) {

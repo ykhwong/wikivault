@@ -67,6 +67,7 @@ WV.app = {
 		this.menubar.root = this.root;
 		document.body.appendChild(this.root);
 
+		WV.browserGuards.init(this.root);
 		WV.dialog.init(this.root);
 		WV.tabs.init(tabbar, breadcrumb, actions, panels);
 		this.applySidebar();
@@ -167,6 +168,7 @@ WV.app = {
 		this.setDocumentTitle();
 		this.root.hidden = false;
 		document.documentElement.classList.add('wv2-open');
+		WV.backGuard.arm();
 		const reopen = document.getElementById('wv2-reopen');
 		if (reopen) reopen.remove();
 	},

@@ -25,6 +25,7 @@
  * 30-styles.js      CSS
  * 40-dialogs.js     OOUI dialogs inside the full-screen UI
  * 41-menu.js        Menu bar
+ * 45-browser-guards.js  No leaving by the browser's back button, no browser context menu
  * 50-tabs.js        Tabs, URL hash, beforeunload
  * 51-tab-views.js   Tab contents (placeholder for types not built yet)
  * 52-category-list.js  Members of category pages (하위 분류 / 문서 / 미디어) under their text
