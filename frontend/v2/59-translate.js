@@ -7,8 +7,8 @@
 //
 // The server streams the model's answer (server-sent events of JSON chunks); the
 // "text" fields are the translation. When it ends, the text is cleaned up as in v1,
-// the Korean names of the page's categories are added, and the review template
-// {{WikiVault 번역 검토 필요}} is appended (not on templates).
+// the review template {{WikiVault 번역 검토 필요}} is appended, and the Korean names of
+// the page's categories are added after it (neither on templates).
 //
 // Partial translation (the 번역 button of a heading in the sidebar's 개요, 63-outline.js):
 // only that section's wikitext (subsections included) is sent, from the editor's text
@@ -237,8 +237,8 @@ WV.translate = {
 	},
 
 	/**
-	 * What both kinds of translation do at the end: cleanup, Korean categories and the
-	 * review template (whole pages that are not templates), then the editor.
+	 * What both kinds of translation do at the end: cleanup, the review template and then
+	 * the Korean categories (whole pages that are not templates), then the editor.
 	 */
 	finisher(view, job) {
 		const categories = job.section ? Promise.resolve([]) : this.koreanCategories(job.wiki, job.text).catch(() => []);
@@ -249,8 +249,8 @@ WV.translate = {
 			if (state === 'done') {
 				text = this.cleanup(text);
 				if (!job.section && !await isTemplate) {
-					text = this.appendCategories(text, await categories);
 					text += '\n{{WikiVault 번역 검토 필요|번역된 원문=:' + this.langOf(job.wiki) + ':' + job.title + '}}\n';
+					text = this.appendCategories(text, await categories);
 				}
 			}
 			await view.endStream(text, message);
