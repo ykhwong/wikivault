@@ -375,7 +375,7 @@ WV.WikiPageView = class {
 	 * Wikitext of the section of an outline heading: from the editor's text while
 	 * editing the source (the outline lists its headings), else from the current
 	 * revision, matched to the rendered heading.
-	 * @returns {{heading: string, text: string}|null} null: not found in the wikitext
+	 * @returns {Object|null} for WV.translate.start(); null: not found in the wikitext
 	 */
 	sectionSource(index) {
 		const fromEditor = this.mode === 'source' && !!this.activeEditor();
@@ -383,13 +383,30 @@ WV.WikiPageView = class {
 		const heads = WV.outlineParse.fromWikitext(text);
 		const k = fromEditor ? index : WV.outlineParse.matchHeading(heads, this.outline.items, index);
 		if (k < 0 || !heads[k]) return null;
-		return { heading: heads[k].text, text: WV.outlineParse.sectionText(text, heads, k) };
+		return this.sectionPart(text, heads, k, fromEditor ? this.getText() : text);
 	}
 
-	/** 개요's 번역 button: index -1 (처음 위치) = the whole page, else that section */
+	/** The k-th heading's section of text, for WV.translate.start(); page: the whole page's text (its footnotes) */
+	sectionPart(text, heads, k, page = text) {
+		return { heading: heads[k].text, text: WV.outlineParse.sectionText(text, heads, k), page };
+	}
+
+	/** Translates what is before the first heading: of the edited text while editing the source */
+	async translateLead() {
+		// (with a section open, the editor has only that: getText() is the whole page)
+		const page = this.mode === 'source' && this.activeEditor() ? this.getText() : this.doc.text;
+		const text = WV.outlineParse.leadText(page);
+		if (!text) {
+			await WV.dialog.alert('이 문서에는 첫 섹션 제목 앞에 번역할 내용이 없습니다.', { title: '번역' });
+			return;
+		}
+		await WV.translate.start(this, { lead: true, heading: '도입부', text, page });
+	}
+
+	/** 개요's 번역 button: index -1 (처음 위치) = the lead, else that section */
 	async translateFromOutline(index) {
 		if (index < 0) {
-			WV.translate.start(this);
+			this.translateLead();
 			return;
 		}
 		const section = this.sectionSource(index);
@@ -414,7 +431,11 @@ WV.WikiPageView = class {
 
 	/** Icons of read mode (WV.sectionIcons.forHtml) */
 	readIcons() {
+		// Without headings the lead is the whole page: the toolbar's 번역
+		const hasLead = this.canTranslate() && WV.outlineParse.fromWikitext(this.doc.text).length > 0
+			&& !!WV.outlineParse.leadText(this.doc.text);
 		return {
+			onTranslateLead: hasLead ? () => this.translateLead() : null,
 			canEdit: this.canEdit() && this.doc.contentModel === 'wikitext',
 			canTranslate: this.canTranslate(),
 			onEdit: (target) => {
@@ -430,7 +451,7 @@ WV.WikiPageView = class {
 				const heads = WV.outlineParse.fromWikitext(this.doc.text);
 				const k = WV.outlineParse.findNumbered(heads, target);
 				if (k === -1) this.sectionNotFound(target.text, '번역');
-				else WV.translate.start(this, { heading: heads[k].text, text: WV.outlineParse.sectionText(this.doc.text, heads, k) });
+				else WV.translate.start(this, this.sectionPart(this.doc.text, heads, k));
 			}
 		};
 	}
@@ -442,7 +463,7 @@ WV.WikiPageView = class {
 		const heads = WV.outlineParse.fromWikitext(text);
 		const k = WV.outlineParse.matchHeading(heads, items, index);
 		if (!heads[k]) await this.sectionNotFound(items[index].text, '번역');
-		else await WV.translate.start(this, { heading: heads[k].text, text: WV.outlineParse.sectionText(text, heads, k) });
+		else await WV.translate.start(this, this.sectionPart(text, heads, k));
 	}
 
 	sectionNotFound(name, title) {

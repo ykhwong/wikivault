@@ -5,7 +5,7 @@
 //     the current one is highlighted; a click goes there. 처음 위치 above them goes
 //     back to the top (current while before the first heading). Foldable, resizable.
 //     On pages of other Wikipedias (not kowiki) each line shows a 번역 button on hover: that section only
-//     (view.translateFromOutline, 55-wiki-page.js); on 처음 위치, the whole page.
+//     (view.translateFromOutline, 55-wiki-page.js); on 처음 위치, what is before the first heading.
 //   - the breadcrumb under the tabs: the page, then the path of headings down to
 //     the current one; each one opens the list of its siblings (VS Code's symbol
 //     breadcrumbs). At the lead (before the first heading) a › opens the top level.
@@ -352,7 +352,7 @@ WV.outlinePanel = {
 
 	/**
 	 * One line of the list: the heading (click: go there) and, when translatable,
-	 * a 번역 button shown while the line is hovered (index -1: 처음 위치, the whole page).
+	 * a 번역 button shown while the line is hovered (index -1: 처음 위치, the lead).
 	 */
 	row(index, indent, title, translatable, ...label) {
 		const go = WV.h('button', {
@@ -370,7 +370,7 @@ WV.outlinePanel = {
 		const translate = translatable ? WV.h('button', {
 			type: 'button',
 			class: 'wv2-outline-translate',
-			title: index < 0 ? '문서 전체를 한국어로 번역' : '이 섹션(하위 섹션 포함)만 한국어로 번역',
+			title: index < 0 ? '도입부(첫 섹션 제목 앞)만 한국어로 번역' : '이 섹션(하위 섹션 포함)만 한국어로 번역',
 			onclick: () => {
 				const tab = WV.tabs.active();
 				if (tab && tab.view.translateFromOutline) tab.view.translateFromOutline(index);
@@ -407,7 +407,7 @@ WV.outlinePanel = {
 					WV.h('span', { class: 'wv2-outline-number' }, numbers[i]), WV.h('span', { class: 'wv2-outline-text' }, item.text));
 			});
 			// 처음 위치: back to the top of the page; current while before the first heading.
-			// Its 번역 translates the whole page.
+			// Its 번역 translates the lead (the whole page: the tab's toolbar).
 			this.topEntry = this.row(-1, 12, '문서 맨 위로', translatable, WV.h('span', { class: 'wv2-outline-text' }, '처음 위치'));
 			this.topEntry.classList.add('wv2-outline-top');
 			this.body.replaceChildren(this.topEntry, ...this.entries);

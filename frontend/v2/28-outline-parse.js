@@ -6,6 +6,7 @@
 //   WV.outlineParse.siblings(items, index) -> indexes sharing index's parent
 //   WV.outlineParse.matchHeading(wikiItems, shownItems, index) -> wikitext heading of a rendered one
 //   WV.outlineParse.sectionText(text, items, k) -> wikitext of a section (for partial translation)
+//   WV.outlineParse.leadText(text)      -> wikitext before the first heading (the same)
 //   WV.outlineParse.findNumbered(items, target) -> index of the wiki's section number (edit links)
 // Editing one section of a text (55-wiki-page.js):
 //   splitSection(text, items, k)    -> { number, level, heading, before, text, after }
@@ -147,6 +148,16 @@ WV.outlineParse = {
 			}
 		}
 		return lines.slice(start, end).join('\n').replace(/\s+$/, '') + '\n';
+	},
+
+	/**
+	 * Wikitext before the first heading: the lead, with its infobox and hatnotes (the
+	 * wiki's section 0). '' if there is none; the whole text if it has no headings.
+	 */
+	leadText(text) {
+		const first = this.fromWikitext(text)[0];
+		const lead = first ? String(text).split('\n').slice(0, first.line - 1).join('\n') : String(text || '');
+		return lead.trim() ? lead.replace(/\s+$/, '') + '\n' : '';
 	},
 
 	/**

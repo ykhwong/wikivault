@@ -138,3 +138,11 @@ test('findNumbered: the number decides, the name for sections shown in other pag
 	assert.equal(op.findNumbered(items, { number: 3, level: 2, text: '나' }), 3); // level differs
 	assert.equal(op.findNumbered(items, { number: 9, level: 2, text: '없음' }), -1);
 });
+
+test('leadText: what is before the first heading', () => {
+	assert.equal(op.leadText('{{정보상자}}\n도입부\n\n== 역사 ==\n본문'), '{{정보상자}}\n도입부\n');
+	assert.equal(op.leadText('<!--\n== 주석 ==\n-->\n도입부\n=== 가 ==='), '<!--\n== 주석 ==\n-->\n도입부\n');
+	assert.equal(op.leadText('\n== 역사 ==\n본문'), '');
+	assert.equal(op.leadText('제목 없는 문서'), '제목 없는 문서\n');
+	assert.equal(op.leadText(''), '');
+});

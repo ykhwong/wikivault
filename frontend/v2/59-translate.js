@@ -14,7 +14,13 @@
 // only that section's wikitext (subsections included) is sent, from the editor's text
 // while editing the source, else from the current revision. Its result is a piece to
 // paste into a page, so no categories or review template are added; the edit summary
-// names the section ([[:en:Page#Section]]). 처음 위치's button translates the whole page.
+// names the section ([[:en:Page#Section]]). 처음 위치's button there and 도입부 번역 beside the
+// title (52-wiki-html.js) do the same with the lead, the text before the first heading.
+//
+// 빠진 각주 채우기 (partial translation only): footnotes that the part only names
+// (<ref name="x"/>) get their content from the rest of the page (29-ref-text.js). Off by
+// default: parts that are put together into one page would each bring the same footnote.
+// The dialog has many checkboxes, so this one is there only when such footnotes are.
 //
 // From v1's translation options (번역 dialog): 제목 번역하기 beside 한국어 제목 fills it with
 // the title through the legacy model (POST /api/fast-translate), and 고속 번역: 레거시 모델
@@ -49,7 +55,8 @@ WV.translate = {
 
 	/**
 	 * Starts translating the page shown by a wiki page tab (any Wikipedia but kowiki).
-	 * @param {Object} [section] only this section: { heading, text } (view.sectionSource())
+	 * @param {Object} [section] only this part of the page: { heading, text, page: the whole
+	 *   page's text, lead: true for what is before the first heading } (view.sectionSource(), view.translateLead())
 	 */
 	async start(view, section = null) {
 		if (!this.supports(view.wiki)) { // the button is only on such tabs; the target is always Korean
@@ -61,6 +68,8 @@ WV.translate = {
 			await WV.dialog.alert('번역할 문서를 아직 불러오지 못했거나, 없는 문서입니다.', { title: '번역' });
 			return;
 		}
+		const filled = section ? WV.refText.fill(section.text, section.page) : null;
+		if (section) section = { ...section, missingRefs: filled.count };
 		let koTitle = null;
 		try {
 			koTitle = await this.koreanTitle(view.wiki, doc.title);
@@ -84,12 +93,17 @@ WV.translate = {
 		}
 		const source = {
 			wiki: view.wiki,
-			title: section ? doc.title + '#' + section.heading : doc.title,
+			title: section && !section.lead ? doc.title + '#' + section.heading : doc.title,
 			revid: doc.revision ? doc.revision.id : null
 		};
 		const base = { wiki: view.wiki, title: doc.title, categories: doc.categories || [] };
 		const job = section
-			? { ...base, text: section.text, label: '"' + doc.title + '"의 "' + section.heading + '" 섹션', section: true }
+			? {
+				...base,
+				text: options.fillRefs ? filled.text : section.text,
+				label: '"' + doc.title + '"의 ' + (section.lead ? '도입부' : '"' + section.heading + '" 섹션'),
+				section: true
+			}
 			: { ...base, text: doc.text, label: '"' + doc.title + '"', section: false };
 		if (target) {
 			await WV.untitled.open({
@@ -150,11 +164,12 @@ WV.translate = {
 	 *   추가 요청
 	 *   한국어 위키백과에 없는 틀 제거, 한국어 위키백과에 없는 미디어 제거,
 	 *   정보상자 파라미터를 한국어 위키백과에 맞추기 (checked by default)
+	 *   빠진 각주 채우기 (parts of a page that name footnotes defined elsewhere; off by default)
 	 *   기존 한국어 문서 보강 (whole pages with a Korean counterpart): 59-supplement.js
 	 *   고속 번역: 레거시 모델 사용 (whole pages only): v1's fast translation; the fields above
 	 *   are disabled then, because that model reads none of them
 	 * @param {Object} [previous] what this returned before, to fill the fields with
-	 * @returns {Promise<{koTitle: string, request: string, removeMissing: boolean, removeMedia: boolean, matchParams: boolean, supplement: boolean, fast: boolean}|null>}
+	 * @returns {Promise<{koTitle: string, request: string, removeMissing: boolean, removeMedia: boolean, matchParams: boolean, fillRefs: boolean, supplement: boolean, fast: boolean}|null>}
 	 */
 	async optionsDialog(wiki, title, koTitle, section, previous = null) {
 		const wikiLabel = WV.CONST.WIKIS[wiki].label;
@@ -163,6 +178,8 @@ WV.translate = {
 		const removeMissingInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.removeMissing : true });
 		const removeMediaInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.removeMedia : true });
 		const matchParamsInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.matchParams : true });
+		const fillRefsInput = section && section.missingRefs
+			? new OO.ui.CheckboxInputWidget({ selected: !!(previous && previous.fillRefs) }) : null;
 		const fastInput = section ? null : new OO.ui.CheckboxInputWidget({ selected: false });
 		const supplementInput = section || !koTitle ? null
 			: new OO.ui.CheckboxInputWidget({ selected: !!(previous && previous.supplement) });
@@ -206,7 +223,7 @@ WV.translate = {
 		updateFields();
 		const $content = $('<div>').addClass('wv2-save-dialog').append(
 			$('<p>').text(section
-				? wikiLabel + ' "' + title + '" 문서의 "' + section.heading + '" 섹션(하위 섹션 포함)만 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'
+				? wikiLabel + ' "' + title + '" 문서의 ' + (section.lead ? '도입부(첫 섹션 제목 앞)' : '"' + section.heading + '" 섹션(하위 섹션 포함)') + '만 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'
 				: wikiLabel + ' "' + title + '" 문서를 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'),
 			koTitle ? $('<p>').addClass('wv2-dialog-help').text('한국어판 문서가 있습니다: ' + koTitle) : null,
 			supplementInput ? new OO.ui.FieldLayout(supplementInput, {
@@ -236,6 +253,12 @@ WV.translate = {
 				help: '한국어 틀에 없는 파라미터는 AI가 찾은 같은 뜻의 이름으로 바꾸고, 알맞은 이름이 없으면 값과 함께 지웁니다.',
 				helpInline: true
 			}).$element,
+			fillRefsInput ? new OO.ui.FieldLayout(fillRefsInput, {
+				label: '빠진 각주 채우기 (' + section.missingRefs + '개)',
+				align: 'inline',
+				help: '다른 섹션에 정의된 각주를 가져옵니다. 섹션들을 합칠 때는 끄세요.',
+				helpInline: true
+			}).$element : null,
 			fastInput ? new OO.ui.FieldLayout(fastInput, { label: '고속 번역: 레거시 모델 사용 (권장하지 않음)', align: 'inline' }).$element : null,
 			$('<p>').addClass('wv2-dialog-help').text('⚡ 번역 결과는 반드시 직접 확인해 주세요. 하루 사용량 제한이 있습니다.')
 		);
@@ -250,13 +273,14 @@ WV.translate = {
 		});
 		const data = await Promise.resolve(win.closed);
 		if (!data || data.action !== 'accept') return null;
-		if (fastInput && fastInput.isSelected()) return { koTitle: '', request: '', removeMissing: false, removeMedia: false, matchParams: false, supplement: false, fast: true };
+		if (fastInput && fastInput.isSelected()) return { koTitle: '', request: '', removeMissing: false, removeMedia: false, matchParams: false, fillRefs: false, supplement: false, fast: true };
 		return {
 			koTitle: koInput.getValue().trim(),
 			request: requestInput.getValue().trim(),
 			removeMissing: removeMissingInput.isSelected(),
 			removeMedia: removeMediaInput.isSelected(),
 			matchParams: matchParamsInput.isSelected(),
+			fillRefs: !!(fillRefsInput && fillRefsInput.isSelected()),
 			supplement: supplementing(),
 			fast: false
 		};

@@ -867,6 +867,27 @@ ${WV.wikiNightCss('os')}
 .wv2-wiki-titlebar .wv2-wiki-title { flex: 0 1 auto; min-width: 0; margin: 0; border-bottom: 0; overflow-wrap: anywhere; }
 .wv2-wiki-titlebar .wv2-icon-button { flex: none; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--wv2-fg-muted); }
 .wv2-wiki-titlebar .wv2-icon-button:not(:disabled):hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+/* 도입부 번역 beside the title (other Wikipedias' pages) */
+.wv2-lead-translate {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 22px;
+	margin-left: 4px;
+	padding: 0 8px 0 6px;
+	border: 1px solid var(--wv2-border);
+	border-radius: var(--wv2-radius);
+	background: var(--wv2-input-bg);
+	color: var(--wv2-fg);
+	font: inherit;
+	font-size: 12px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.wv2-lead-translate .wv2-icon { display: inline-flex; width: 14px; height: 14px; color: var(--wv2-translate-bg); }
+.wv2-lead-translate .wv2-icon svg { width: 100%; height: 100%; }
+.wv2-lead-translate:hover { background: var(--wv2-hover-bg); }
 /* 짧은 설명 under the title line (52-short-desc.js) */
 .wv2-shortdesc { min-height: 24px; margin: -6px 0 12px; font-size: 13px; line-height: 1.5; color: var(--wv2-fg-muted); }
 .wv2-shortdesc[hidden] { display: none; }

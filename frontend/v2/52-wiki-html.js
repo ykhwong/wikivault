@@ -35,7 +35,8 @@ WV.wikiHtml = {
 	 * pending: a prefetch() of that page already under way (the page tab starts it early)
 	 * subtitle: an element kept under the title line (the page tab's 짧은 설명, 52-short-desc.js)
 	 * onReply(id, title): a comment's [답변] was used (55-reply.js)
-	 * sections: icons beside the section headings (WV.sectionIcons.forHtml); none without it
+	 * sections: icons beside the section headings (WV.sectionIcons.forHtml); none without it.
+	 *   sections.onTranslateLead(): the 도입부 번역 button beside the title; none without it
 	 */
 	async render(container, wiki, title, { pending, subtitle, onReply, sections }) {
 		const token = (container.wv2RenderToken || 0) + 1;
@@ -122,6 +123,9 @@ WV.wikiHtml = {
 		WV.sectionIcons.forHtml(body, options.sections);
 		this.fixLinks(body, wiki);
 		const top = titlebar || (options.titleActions ? this.titleRow(heading) : heading);
+		if (options.titleActions && options.sections && options.sections.onTranslateLead) {
+			top.append(this.leadButton(options.sections.onTranslateLead));
+		}
 		// A new wrapper (not the placeholder's): the outline watches the container's children
 		// Moving an element drops the focus: give it back if the subtitle is being edited
 		const subtitle = options.subtitle || null;
@@ -223,6 +227,16 @@ WV.wikiHtml = {
 			onclick: () => WV.copyText(heading.textContent.replace(/\s+/g, ' ').trim())
 		}, WV.icon('copy'));
 		return WV.h('div', { class: 'wv2-wiki-titlebar' }, heading, copy);
+	},
+
+	/** 도입부 번역 beside the title. With its name: an icon alone there would look like the whole page's */
+	leadButton(run) {
+		return WV.h('button', {
+			type: 'button',
+			class: 'wv2-lead-translate',
+			title: '첫 섹션 제목 앞의 내용(정보상자 포함)만 한국어로 번역',
+			onclick: run
+		}, WV.icon('translate'), '도입부 번역');
 	},
 
 	/**
