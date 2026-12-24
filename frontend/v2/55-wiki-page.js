@@ -44,6 +44,7 @@ WV.WikiPageView = class {
 		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
 		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)
 		this.shortDesc = new WV.ShortDesc(this); // under the title in read mode (52-short-desc.js)
+		this.reply = new WV.ReplyBox(this); // [답변] of a comment in read mode (55-reply.js)
 	}
 
 	// --- Building ---
@@ -387,10 +388,16 @@ WV.WikiPageView = class {
 				// a file kept on Commons still shows itself and Commons' description (52-file-media.js)
 				if (this.doc.exists || this.doc.ns === WV.categoryList.CATEGORY_NS || this.doc.ns === WV.fileMedia.FILE_NS) {
 					if (!pending) this.shortDesc.load(); // load() asked already
-					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title, pending, this.shortDesc.el).then((result) => {
+					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title, {
+						pending,
+						subtitle: this.shortDesc.el,
+						onReply: (id) => this.reply.open(id)
+					}).then((result) => {
 						if (!result) return;
 						this.readReady = true;
+						this.reply.restore();
 						this.scrollToFragment();
+						this.openPendingReply();
 					});
 				} else {
 					this.readEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
@@ -428,6 +435,7 @@ WV.WikiPageView = class {
 		}
 		this.updateModeButtons();
 		this.updatePreviewPane();
+		this.openPendingReply();
 		if (this.useFrame && mode === 'source' && this.previewVisible) this.refreshPreview();
 	}
 
@@ -487,19 +495,53 @@ WV.WikiPageView = class {
 		else this.readStale = true;
 	}
 
+	/** A reply was posted here (55-reply.js): read mode shows it. id: the new comment */
+	showReply(id) {
+		if (this.mode === 'read' && this.dirty) {
+			// Unsaved changes in an editor of this tab stay; only the text is drawn again
+			this.fragment = id;
+			this.readStale = true;
+			this.setMode('read');
+		} else {
+			this.showNewTopic(id, true);
+		}
+	}
+
+	/** Answers a comment (its [답변] in the preview tab), once read mode shows the page */
+	startReply(id) {
+		this.pendingReply = id;
+		if (this.mode && this.mode !== 'read') this.setMode('read');
+		else this.openPendingReply();
+	}
+
+	openPendingReply() {
+		if (!this.pendingReply || this.mode !== 'read' || !this.readReady) return;
+		const id = this.pendingReply;
+		this.pendingReply = null;
+		this.reply.open(id);
+	}
+
 	clearRedirectedFrom() {
 		this.redirectNote.hidden = true;
 		this.redirectNote.replaceChildren();
 	}
 
-	/** Scrolls read mode to the section a redirect pointed to (once) */
+	/** Scrolls read mode to the section a redirect pointed to, or to a new comment (once) */
 	scrollToFragment() {
 		const fragment = this.fragment;
 		if (!fragment || this.mode !== 'read' || !this.readReady) return;
 		this.fragment = null;
 		const id = fragment.replace(/ /g, '_');
 		const target = this.readEl.querySelector('[id="' + CSS.escape(id) + '"]');
-		if (target) target.scrollIntoView({ block: 'start' });
+		if (!target) return;
+		if (!target.hasAttribute('data-mw-comment-start') || !id.startsWith('c-')) {
+			target.scrollIntoView({ block: 'start' });
+			return;
+		}
+		// A comment (its start is marked by an empty element): shown in its context
+		const block = target.closest('li, dd, p') || target;
+		block.scrollIntoView({ block: 'center' });
+		block.classList.add('wv2-new-comment');
 	}
 
 	/** The editor whose cursor the status bar shows (70-statusbar.js), null in read mode */
@@ -613,7 +655,7 @@ WV.WikiPageView = class {
 	updateDirty() {
 		const editorDirty = !!(this.editor && this.editor.getValue() !== this.baseText);
 		const frameDirty = !!(this.frame && this.frame.modified);
-		this.dirty = editorDirty || frameDirty;
+		this.dirty = editorDirty || frameDirty || this.reply.modified;
 		this.ctx.setDirty(this.dirty);
 	}
 
@@ -675,6 +717,10 @@ WV.WikiPageView = class {
 			return false;
 		}
 		if (!this.doc || !this.canEdit()) return false;
+		if (this.mode === 'read' && this.reply.modified) {
+			WV.notify('답변은 답변 상자 안의 버튼으로 게시해 주세요.');
+			return false;
+		}
 		if (this.useFrame) {
 			if (this.mode === 'read') await this.setMode((this.frame && this.frame.mode) || 'source');
 			if (!this.frame.showSaveDialog()) WV.notify('편집기를 아직 불러오는 중입니다.');
@@ -802,6 +848,7 @@ WV.WikiPageView = class {
 		this.editorPromise = null;
 		this.frame = null;
 		this.framePreviewEl = null;
+		this.reply.close();
 		this.sourceEl.replaceChildren();
 		this.frameEl.replaceChildren();
 		this.readEl.replaceChildren();
@@ -858,6 +905,7 @@ WV.WikiPageView = class {
 		this.categoryBar.dispose();
 		this.outline.dispose();
 		this.shortDesc.dispose();
+		this.reply.dispose();
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		// The tab was closed: unsaved changes were given up (tabs.close asked first)

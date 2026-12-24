@@ -975,6 +975,19 @@ ${WV.wikiNightCss('os')}
 /* While loading: the progress line across the top of the frame */
 .wv2-frame-status:has(> .wv2-loadbar) { top: 0; left: 0; right: 0; }
 
+/* [답변] of comments and the reply box under them (55-reply.js) */
+.wv2-wiki-html .ext-discussiontools-init-replylink-reply { color: var(--color-progressive, var(--wv2-link)); }
+.wv2-wiki-html .ext-discussiontools-init-replylink-reply:hover { text-decoration: underline; }
+.wv2-reply { position: relative; min-height: 48px; margin: 8px 0 12px; }
+.wv2-reply-nested { margin-left: 1.6em; }
+/* opacity: the tool puts the cursor in its text box before the frame is shown */
+.wv2-reply .wv2-frame { height: 48px; opacity: 0; }
+.wv2-reply-ready { min-height: 0; }
+.wv2-reply-ready .wv2-frame { opacity: 1; }
+.wv2-reply-message { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--wv2-border); }
+.wv2-new-comment { animation: wv2-new-comment 4s ease-out; }
+@keyframes wv2-new-comment { from { background-color: var(--background-color-progressive-subtle, #eaf3ff); } to { background-color: transparent; } }
+
 /* Special page tabs (56-special.js, 56-special-lists.js) */
 .wv2-special-body { flex: 1; min-height: 0; overflow: auto; }
 .wv2-special-notice a { font-weight: 600; white-space: nowrap; }

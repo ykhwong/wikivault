@@ -34,8 +34,9 @@ WV.wikiHtml = {
 	 * Later calls on the same container win over slower earlier ones.
 	 * pending: a prefetch() of that page already under way (the page tab starts it early)
 	 * subtitle: an element kept under the title line (the page tab's 짧은 설명, 52-short-desc.js)
+	 * onReply(id, title): a comment's [답변] was used (55-reply.js)
 	 */
-	async render(container, wiki, title, pending, subtitle) {
+	async render(container, wiki, title, { pending, subtitle, onReply }) {
 		const token = (container.wv2RenderToken || 0) + 1;
 		container.wv2RenderToken = token;
 		// The title line first, grey lines where the text will be (the page tab may
@@ -72,6 +73,7 @@ WV.wikiHtml = {
 		if (file) WV.fileMedia.decorate(container.querySelector('.wv2-wiki-html .mw-body-content'), wiki, file);
 		// 하위 분류 / 문서 / 미디어 of a category page (52-category-list.js): not in action=parse
 		WV.categoryList.attach(container.querySelector('.wv2-wiki-html'), wiki, result.title, isCurrent, members);
+		WV.replies.attach(container.querySelector('.wv2-wiki-html'), wiki, result.title, (id) => onReply(id, result.title));
 		return result;
 	},
 
@@ -367,7 +369,13 @@ WV.PreviewView = class {
 		this.ctx.setTitle('미리 보기: ' + title);
 		this.breadcrumb = WV.uri.label(WV.uri.wiki(wiki, title));
 		WV.tabs.refreshBreadcrumb();
-		WV.wikiHtml.render(this.content, wiki, title);
+		WV.wikiHtml.render(this.content, wiki, title, {
+			// Not here: the next selection would replace the text being written
+			onReply: (id, page) => {
+				const tab = WV.tabs.open(WV.uri.wiki(wiki, page));
+				if (tab && tab.view.startReply) tab.view.startReply(id);
+			}
+		});
 	}
 
 	/** A local or cloud page file, rendered with kowiki's parser */
