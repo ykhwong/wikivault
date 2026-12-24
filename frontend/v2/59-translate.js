@@ -20,6 +20,9 @@
 // the title through the legacy model (POST /api/fast-translate), and 고속 번역: 레거시 모델
 // 사용 (whole pages only) translates as v1's fast mode did: the page's extract
 // (prop=extracts) through /api/fast-translate, with 한국어 제목 and 추가 요청 disabled.
+//
+// WikiVault login: only /api/translate (GEMINI_API_KEY) needs it, so it is asked for when
+// 번역 시작 is chosen without 고속 번역. /api/fast-translate (GOOGLE_API_KEY) never needs it.
 
 WV.translate = {
 	/** Can pages of this wiki be translated? Every known Wikipedia but the Korean one. */
@@ -47,15 +50,18 @@ WV.translate = {
 			await WV.dialog.alert('번역할 문서를 아직 불러오지 못했거나, 없는 문서입니다.', { title: '번역' });
 			return;
 		}
-		if (!await this.ensureLogin()) return;
 		let koTitle = null;
 		try {
 			koTitle = await this.koreanTitle(view.wiki, doc.title);
 		} catch (e) {
 			koTitle = null;
 		}
-		const options = await this.optionsDialog(view.wiki, doc.title, koTitle, section);
-		if (!options) return;
+		let options = null;
+		do {
+			// Again with the same input when the login was declined or failed: 고속 번역 works without it
+			options = await this.optionsDialog(view.wiki, doc.title, koTitle, section, options);
+			if (!options) return;
+		} while (!options.fast && !await this.ensureLogin());
 		const source = {
 			wiki: view.wiki,
 			title: section ? doc.title + '#' + section.heading : doc.title,
@@ -76,10 +82,11 @@ WV.translate = {
 		});
 	},
 
+	/** The WikiVault login, for the AI translation (/api/translate) only */
 	async ensureLogin() {
 		if (await WV.auth.whenVerified()) return true;
 		if (!mw.config.get('wgUserName')) {
-			await WV.dialog.alert('번역을 쓰려면 먼저 위키백과에 로그인해야 합니다.', { title: '번역' });
+			await WV.dialog.alert('AI 번역을 쓰려면 먼저 위키백과에 로그인해야 합니다.', { title: '번역' });
 			return false;
 		}
 		const ok = await WV.dialog.confirm('번역은 WikiVault 서버의 AI를 씁니다. 위키백과 계정으로 WikiVault에 로그인할까요?', {
@@ -110,12 +117,13 @@ WV.translate = {
 	 *   추가 요청
 	 *   고속 번역: 레거시 모델 사용 (whole pages only): v1's fast translation; the two fields above
 	 *   are disabled then, as in v1, because that model reads neither
+	 * @param {Object} [previous] what this returned before, to fill the fields with
 	 * @returns {Promise<{koTitle: string, request: string, fast: boolean}|null>}
 	 */
-	async optionsDialog(wiki, title, koTitle, section) {
+	async optionsDialog(wiki, title, koTitle, section, previous = null) {
 		const wikiLabel = WV.CONST.WIKIS[wiki].label;
-		const koInput = new OO.ui.TextInputWidget({ value: koTitle || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
-		const requestInput = new OO.ui.MultilineTextInputWidget({ rows: 3, placeholder: '선택: 번역할 때 추가로 요청할 사항' });
+		const koInput = new OO.ui.TextInputWidget({ value: previous ? previous.koTitle : koTitle || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
+		const requestInput = new OO.ui.MultilineTextInputWidget({ value: previous ? previous.request : '', rows: 3, placeholder: '선택: 번역할 때 추가로 요청할 사항' });
 		const fastInput = section ? null : new OO.ui.CheckboxInputWidget({ selected: false });
 		const titleStatus = $('<p>').addClass('wv2-dialog-help').hide();
 		let titleBusy = false;
@@ -178,13 +186,15 @@ WV.translate = {
 	/**
 	 * v1's legacy machine translation (POST /api/fast-translate, Google on the server):
 	 * plain text or HTML in, Korean text out. source: its language code (guessed if left out).
+	 * No WikiVault login: the session token is left out, because the server answers 401 to
+	 * an expired one even here.
 	 */
 	async fastTranslate(prompt, signal, source) {
 		let res;
 		try {
 			res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.FAST_TRANSLATE, {
 				method: 'POST',
-				headers: WV.auth.headers({ 'Content-Type': 'application/json' }),
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ username: mw.config.get('wgUserName'), prompt, source }),
 				signal
 			});
@@ -197,10 +207,6 @@ WV.translate = {
 			data = await res.json();
 		} catch (e) {
 			data = {};
-		}
-		if (res.status === 401) {
-			WV.auth.handleUnauthorized();
-			throw new Error('WikiVault 로그인이 필요하거나 만료되었습니다.');
 		}
 		if (!res.ok || data.error) throw new Error(data.error || '서버 오류 (' + res.status + ')');
 		return String(data.translatedText || '');

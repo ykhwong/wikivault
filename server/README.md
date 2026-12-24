@@ -152,7 +152,9 @@ Endpoints:
 - `GET /oauth/login?origin=<wiki origin>&state=<random>` - Opened by the gadget in a popup; redirects to `Special:OAuth/authorize`
 - `GET /oauth/callback` - OAuth callback; verifies the user with `Special:OAuth/identify` and passes a signed session token back to the gadget via `postMessage`
 
-`/api/translate`, `/api/fast-translate`, `/api/create` and `/api/get-source-info` require `Authorization: Bearer <session token>`. The username is taken from the token, not from the request body. OAuth access tokens are not stored.
+`/api/translate`, `/api/create` and `/api/get-source-info` require `Authorization: Bearer <session token>`. The username is taken from the token, not from the request body. OAuth access tokens are not stored.
+
+`/api/fast-translate` uses `GOOGLE_API_KEY`, not `GEMINI_API_KEY`, and does not require a login. A request that does send a token still gets 401 if the token is invalid or expired.
 
 3. Start the server:
 ```bash

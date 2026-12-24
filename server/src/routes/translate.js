@@ -325,12 +325,14 @@ ${isEnglish ? `3. If section names exist, please convert them as follows:
   }
 });
 
-// Fast translation
+// Fast translation (GOOGLE_API_KEY): no WikiVault login needed
 router.post('/fast-translate', async (req, res) => {
-  let { username, prompt, source = 'auto', dest = 'ko' } = req.body;
+  let { prompt, source = 'auto', dest = 'ko' } = req.body;
+  // For the error log only; not verified when the request has no session token
+  const username = req.wikiUser ? req.wikiUser.username : req.body.username;
 
   try {
-    if (!username || !prompt)
+    if (!prompt)
       throw new APIError("Missing required field", 400);
 
     if (!process.env.GOOGLE_API_KEY)

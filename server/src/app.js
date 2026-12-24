@@ -32,7 +32,9 @@ app.use(originCheckMiddleware);
 app.use(securityHeadersMiddleware);
 app.use(express.json({ limit: CONFIG.REQUEST.FILE_SIZE_LIMIT }));
 app.use('/api', authenticate);
-app.use(['/api/translate', '/api/fast-translate', '/api/create', '/api/get-source-info'], requireUser);
+// WikiVault login required: what uses GEMINI_API_KEY (translate, create), and
+// get-source-info, which fetches any URL. /api/fast-translate (GOOGLE_API_KEY) is open.
+app.use(['/api/translate', '/api/create', '/api/get-source-info'], requireUser);
 
 // Route setup
 app.use('/api', initRoutes);
