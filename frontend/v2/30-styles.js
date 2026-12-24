@@ -286,19 +286,26 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-menu-entry .wv2-menu-check { width: 20px; display: inline-flex; justify-content: center; }
 .wv2-menu-entry .wv2-menu-label { flex: 1; }
 .wv2-menu-entry .wv2-menu-shortcut { color: var(--wv2-fg-muted); margin-left: 24px; }
-.wv2-menu-entry:not(:disabled):hover, .wv2-menu-entry:not(:disabled):focus-visible {
+.wv2-menu-entry:not(:disabled):hover, .wv2-menu-entry:not(:disabled):focus-visible, .wv2-menu-entry.wv2-current {
 	background: var(--wv2-selection-bg);
 	color: var(--wv2-selection-fg);
 	outline: none;
 }
 .wv2-menu-entry:not(:disabled):hover .wv2-menu-shortcut,
-.wv2-menu-entry:not(:disabled):focus-visible .wv2-menu-shortcut { color: inherit; }
+.wv2-menu-entry:not(:disabled):focus-visible .wv2-menu-shortcut, .wv2-menu-entry.wv2-current .wv2-menu-shortcut { color: inherit; }
 .wv2-menu-entry:disabled { opacity: 0.45; }
 .wv2-menu-parent.wv2-open:not(:hover):not(:focus-visible) { background: var(--wv2-hover-bg); }
 .wv2-menu-arrow { display: inline-flex; }
 .wv2-submenu { min-width: 260px; max-width: 480px; }
 .wv2-submenu .wv2-menu-shortcut { white-space: nowrap; }
 .wv2-submenu .wv2-menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 잘라내기 / 복사 / 붙여넣기 (46-context-menu.js), above popups and dialogs; taller entries for a finger, which has no Ctrl key */
+.wv2-context-menu { z-index: 200; min-width: 180px; user-select: none; }
+@media (pointer: coarse) {
+	.wv2-context-menu { min-width: 140px; }
+	.wv2-context-menu .wv2-menu-entry { height: 42px; }
+	.wv2-context-menu .wv2-menu-shortcut { display: none; }
+}
 .wv2-menu-separator { height: 1px; margin: 4px 0; background: var(--wv2-border); }
 
 /* Main area: sidebar + editor group */

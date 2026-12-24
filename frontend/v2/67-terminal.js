@@ -35,6 +35,7 @@ WV.Terminal = class {
 			}
 		}, this.output, this.line);
 		this.input.addEventListener('keydown', (e) => this.onKey(e));
+		WV.editMenu.forTerminal(this);
 	}
 
 	get title() {

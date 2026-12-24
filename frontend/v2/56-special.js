@@ -461,6 +461,7 @@ WV.SpecialFrame = class {
 		if (!doc || !win || win.location.href === 'about:blank') return;
 		this.statusEl.hidden = true;
 		WV.special.hideFrameSkin(doc);
+		WV.editMenu.forFrame(this.iframe);
 
 		// Where the frame is now: the "open" link follows it
 		const shown = new URL(win.location.href);
@@ -579,6 +580,7 @@ WV.StatsFrame = class {
 		if (!doc || !win || win.location.href === 'about:blank' || this.started) return;
 		this.started = true;
 		WV.special.hideFrameSkin(doc);
+		WV.editMenu.forFrame(this.iframe);
 		// The theme of the full-screen UI (the frame's own may lag behind a switch)
 		const classes = doc.documentElement.classList;
 		WV.theme.CLASSES.forEach((c) => classes.toggle(c, document.documentElement.classList.contains(c)));

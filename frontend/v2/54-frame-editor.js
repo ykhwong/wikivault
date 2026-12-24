@@ -92,6 +92,7 @@ WV.FrameEditor = class {
 			}
 		}, true);
 		doc.addEventListener('click', (e) => this.onFrameClick(e, doc), true);
+		WV.editMenu.forFrame(this.iframe);
 		this.waitForTarget(win);
 	}
 

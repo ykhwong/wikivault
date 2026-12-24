@@ -103,8 +103,8 @@ WV.backGuard = {
 
 /**
  * No browser context menu on a right click anywhere in the UI, frames included.
- * WikiVault's own menus are to come: the event itself still reaches the elements,
- * so they can listen to 'contextmenu'.
+ * The event itself still reaches the elements: WikiVault's own menu
+ * (46-context-menu.js) opens on it.
  */
 WV.contextMenu = {
 	block(doc) {

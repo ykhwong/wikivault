@@ -21,9 +21,16 @@ WV.SourceEditor = class {
 				.then((req) => {
 					const CodeMirror = req('ext.CodeMirror');
 					const modeModule = req('ext.CodeMirror.mode.mediawiki');
+					// The commands for the menu bar's 편집 (undo, search…); the editor works without them
+					let commands = {};
+					try {
+						commands = req('ext.CodeMirror.lib');
+					} catch (e) {
+						console.warn('WikiVault v2: CodeMirror commands are unavailable', e);
+					}
 					const mediawiki = typeof modeModule === 'function' ? modeModule : modeModule.mediawiki;
 					if (typeof CodeMirror !== 'function' || typeof mediawiki !== 'function') throw new Error('Unexpected CodeMirror modules');
-					return { CodeMirror, mediawiki };
+					return { CodeMirror, mediawiki, commands };
 				})
 				.catch((e) => {
 					console.warn('WikiVault v2: CodeMirror is unavailable, using a plain textarea', e);
@@ -78,6 +85,7 @@ WV.SourceEditor = class {
 		this.textarea.readOnly = !!o.readOnly;
 		this.wrapper.appendChild(this.textarea);
 		this.container.appendChild(this.wrapper);
+		WV.editMenu.forSource(this);
 		// Setting the value leaves the textarea's cursor at the end, and CodeMirror
 		// starts from the textarea's selection: put it at the top
 		this.textarea.setSelectionRange(0, 0);
@@ -177,6 +185,7 @@ WV.SourceEditor = class {
 			// The choice is WikiVault's (WV.settings.syntaxHighlight), not the wiki's preference
 			cm.setCodeMirrorPreference = () => {};
 			this.cm = cm;
+			this.commands = lib.commands;
 			cm.initialize(); // fires ext.CodeMirror.toggle → onCmToggle saves the setting
 		} catch (e) {
 			console.warn('WikiVault v2: CodeMirror failed, using a plain textarea', e);
@@ -187,6 +196,39 @@ WV.SourceEditor = class {
 	// The open CodeMirror view, null while highlighting is off
 	view() {
 		return this.cm && this.cm.isActive && this.cm.view ? this.cm.view : null;
+	}
+
+	// --- For the menu bar's 편집 (47-edit-bar.js): functions, false where one cannot be used now ---
+
+	/** With highlighting off: WikiEditor's 찾아 바꾸기 dialog, which comes with its toolbar */
+	searchActions() {
+		const open = () => $(this.textarea).wikiEditor('openDialog', 'search-and-replace');
+		const boxes = '#wikieditor-toolbar-replace-search, #wikieditor-toolbar-replace-replace';
+		return {
+			find: !!this.toolbar && open,
+			replace: !!this.toolbar && (() => {
+				open();
+				WV.editMenu.focusReplace(document, boxes);
+			})
+		};
+	}
+
+	/** With highlighting on: CodeMirror's commands */
+	commandActions() {
+		const view = this.view();
+		const c = this.commands;
+		const writable = !this.options.readOnly;
+		const search = !!c.openSearchPanel && (() => c.openSearchPanel(view));
+		return {
+			undo: writable && !!c.undo && c.undoDepth(view.state) > 0 && (() => c.undo(view)),
+			redo: writable && !!c.redo && c.redoDepth(view.state) > 0 && (() => c.redo(view)),
+			find: search,
+			replace: writable && search && (() => {
+				search();
+				WV.editMenu.focusReplace(document, '.cm-panels input[name="cm-search"], .cm-panels input[name="replace"]');
+			}),
+			selectAll: !!c.selectAll && (() => c.selectAll(view))
+		};
 	}
 
 	checkChanged() {

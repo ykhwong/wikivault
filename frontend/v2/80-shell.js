@@ -68,6 +68,8 @@ WV.app = {
 		document.body.appendChild(this.root);
 
 		WV.browserGuards.init(this.root);
+		WV.editMenu.init(this.root);
+		WV.editMenu.forMenuBar(this.menubar);
 		WV.dialog.init(this.root);
 		WV.tabs.init(tabbar, breadcrumb, actions, panels);
 		this.applySidebar();
@@ -310,18 +312,18 @@ WV.app = {
 			{
 				label: '편집',
 				items: [
-					{ label: '실행 취소', shortcut: 'Ctrl+Z' },
-					{ label: '다시 실행', shortcut: 'Ctrl+Y' },
+					WV.editMenu.menuBarAction('undo', '실행 취소', 'Ctrl+Z'),
+					WV.editMenu.menuBarAction('redo', '다시 실행', 'Ctrl+Y'),
 					'-',
-					{ label: '잘라내기', shortcut: 'Ctrl+X' },
-					{ label: '복사', shortcut: 'Ctrl+C' },
-					{ label: '붙여넣기', shortcut: 'Ctrl+V' },
-					{ label: '지우기', shortcut: 'Delete' },
+					WV.editMenu.menuBarEntry('cut', '잘라내기', 'Ctrl+X'),
+					WV.editMenu.menuBarEntry('copy', '복사', 'Ctrl+C'),
+					WV.editMenu.menuBarEntry('paste', '붙여넣기', 'Ctrl+V'),
+					WV.editMenu.menuBarAction('clear', '지우기', 'Delete'),
 					'-',
-					{ label: '찾기', shortcut: 'Ctrl+F' },
-					{ label: '바꾸기', shortcut: 'Ctrl+H' },
+					WV.editMenu.menuBarAction('find', '찾기', 'Ctrl+F'),
+					WV.editMenu.menuBarAction('replace', '바꾸기', 'Ctrl+H'),
 					'-',
-					{ label: '모두 선택', shortcut: 'Ctrl+A' }
+					WV.editMenu.menuBarAction('selectAll', '모두 선택', 'Ctrl+A')
 				]
 			},
 			{
