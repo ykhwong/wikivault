@@ -127,7 +127,8 @@ WV.notifPopup = {
 		}
 		if (token !== this.token) return;
 		const n = (res.query && res.query.notifications) || {};
-		this.items = n.list || [];
+		// Echo picks the latest ones but lists them oldest first: newest on top here
+		this.items = (n.list || []).sort((a, b) => this.timeOf(b) - this.timeOf(a));
 		this.render();
 		this.markSeen(section);
 	},

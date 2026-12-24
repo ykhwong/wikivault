@@ -652,7 +652,12 @@ WV.specialLists.defs.Notifications = {
 		notfilter: L.state.unreadOnly ? '!read' : 'read|!read',
 		notlimit: 50
 	}),
-	items: (res) => res.query && res.query.notifications && res.query.notifications.list,
+	// Echo gives the latest ones first page by page, but each page oldest first: turned round here
+	items: (res) => {
+		const list = (res.query && res.query.notifications && res.query.notifications.list) || [];
+		const time = (n) => Date.parse(WV.specialLists.defs.Notifications.rowTime(n)) || 0;
+		return list.sort((a, b) => time(b) - time(a));
+	},
 	next: (res) => {
 		const n = res.query && res.query.notifications;
 		return n && n.continue ? { notcontinue: n.continue } : null;
