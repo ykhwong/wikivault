@@ -30,6 +30,8 @@ OAuth access tokens are not stored.
 
 `source_host` in the body of `/api/translate` names the source Wikipedia, such as `fr.wikipedia.org`. Any Wikipedia except the Korean one works; the default is `en.wikipedia.org`.
 
+The stream is Gemini's own answer with the footnotes put back into its `text` fields (see [Footnotes](../README.md#footnotes)). Text held back until the end comes as an extra `{"text": "…"}`, before `event: end`.
+
 Each user can have three active requests at once. Daily translation limits and the blocklist are read from the wiki page `위키백과:도구/WikiVault/CheckPageJSON` on Korean Wikipedia (`API.CHECKPAGE_JSON_URL` in `src/config/index.js`); days are counted in KST.
 
 ## Frontend Scripts

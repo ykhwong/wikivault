@@ -211,6 +211,34 @@ function normalizeTemplateName(name) {
   return name.replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
+/**
+ * Korean names of templates for renameTemplates: Map of normalized name → Korean name.
+ * templatesArray: lines of fetchKoTemplateLinks ("Cite web\t웹 인용")
+ * cleanupList: CONFIG.TEMPLATES_TO_CLEANUP, which wins over those
+ */
+function templateMap(templatesArray, cleanupList = []) {
+  const map = new Map();
+  templatesArray.forEach(line => {
+    const [from, to] = line.split('\t');
+    if (from && to) map.set(normalizeTemplateName(from), to.trim());
+  });
+  cleanupList.forEach(({ from, to }) => from.forEach(name => map.set(normalizeTemplateName(name), to)));
+  return map;
+}
+
+// Renames every template of the text that is in the map (templateMap), nested ones too
+function renameTemplates(text, map) {
+  const names = [];   // { start, end, to }, in order of appearance
+  const visit = (nodes) => nodes.forEach((node) => {
+    const m = /^(\{\{\s*)([^|{}<\n]*[^|{}<\s])/.exec(text.slice(node.start, node.end));
+    const to = m && map.get(normalizeTemplateName(m[2].replace(/^template\s*:/i, '')));
+    if (to) names.push({ start: node.start + m[1].length, end: node.start + m[0].length, to });
+    visit(node.children);
+  });
+  visit(parseTemplates(text));
+  return names.reduceRight((out, n) => out.slice(0, n.start) + n.to + out.slice(n.end), text);
+}
+
 function replaceTemplates(prompt, templatesArray) {
   // Create a template replacement map (case-insensitive, '_' == ' ')
   const templateMap = {};
@@ -1147,7 +1175,12 @@ const replaceStrForTranslation = function(txt) {
 	};
 
 module.exports = {
+  OPAQUE_RE,
+  parseTemplates,
+  templateMap,
+  renameTemplates,
   cleanupTemplates,
+  readTemplate,
   findTemplates,
   removeTemplates,
   normalizeTemplateName,

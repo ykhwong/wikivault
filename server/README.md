@@ -62,6 +62,15 @@ Cleanup boxes, hatnotes and tags such as `{{Citation needed}}` are taken out of 
 
 Tags that wrap a sentence (`{{clarify span|text}}`) leave the sentence in place. Lookups are kept in memory for a day; if the API fails, names are compared with the lists as they are.
 
+## Footnotes
+
+Footnotes are not sent to the model (`src/utils/refMarkers.js`). Each run of `<ref>` tags and `{{sfn}}` templates becomes a marker such as `<ref name="WV12"/>`, and the server puts the footnotes back into the model's answer while it is streamed.
+
+- Template names, links and `author-link`-like parameters in them get their Korean names from interlanguage links. Everything else stays as it is.
+- Footnotes with a `group`, or with a long text besides templates, links and titles, are still sent: they usually explain something in sentences.
+- If the model leaves markers out, their footnotes are listed in a comment at the end of the translation. A named footnote used again later moves to its next use instead.
+- `{{sfn}}` includes `{{sfnp}}`, `{{sfnm}}`, `{{sfnmp}}` and their redirects (`SFN_TEMPLATES`). One with a long explanation in `ps=` is still sent. `{{efn}}` and `{{harvnb}}` always are: they hold text of their own.
+
 ## Tests
 
 No `npm install` needed; checked with Node.js 22:

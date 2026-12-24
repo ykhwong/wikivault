@@ -13,8 +13,10 @@ const {
   normalizeFileNamespace,
   removeItalicsPreserveBold,
   replaceTemplates,
-  cleanupTemplates
+  cleanupTemplates,
+  templateMap
 } = require('../utils/textProcessor');
+const { extractRefs, convertRef, linkMap, RefRestorer, RefStream } = require('../utils/refMarkers');
 const {
   fetchKoLinks,
   fetchKoTemplateLinks,
@@ -108,9 +110,14 @@ router.post('/translate', async (req, res) => {
     const nsNames = await fetchNamespaceNames(sourceApiUrl);
     prompt = removeTemplates(prompt, await maintenanceTemplates.decide(prompt, sourceApiUrl, sourceLang));
     prompt = removeCategories(prompt, nsNames.category);
-    prompt = removeItalicsPreserveBold(prompt);
     prompt = prompt.replace(/\[\[\s*Image\s*:/ig, '[[File:');
     prompt = normalizeFileNamespace(prompt, nsNames.file);
+    // Footnotes stay here, except those with sentences to translate: the model gets markers,
+    // and they are put back into its answer below (refMarkers). Before the italics are
+    // removed, which footnotes keep (book titles).
+    const refs = extractRefs(prompt, sourceLang);
+    prompt = refs.text;
+    prompt = removeItalicsPreserveBold(prompt);
     if (isEnglish) {
       prompt = cleanupTemplates(prompt, CONFIG.TEMPLATES_TO_CLEANUP);
     }
@@ -118,18 +125,15 @@ router.post('/translate', async (req, res) => {
     if (templates.length) {
       prompt = replaceTemplates(prompt, templates);
     }
+    const koLinks = await fetchKoLinks(title, sourceApiUrl);
 
     let input_data = '';
     let request_data = '';
     const info_data = `<NOTICE>
 1. DO NOT Translate or Modify the Following Structures:
-  1-1. <ref> ... </ref> tags
-    * Any content inside <ref> ... </ref> must be preserved exactly as-is. (even if they include {{ ... }} templates)
-    * Do not translate, reformat, rephrase, or modify anything inside these tags — including URLs, titles, names, parameters, punctuation, or structure.
-    * Examples:
-      * <ref>{{웹 인용|url=http://www.aaa.com|title=Example|last=Jönsson|display-authors=etal|date=2004|website=abc|access-date=20 May 2018}}</ref> → Must be kept unchanged.
-      * <ref>[http://digitaljournal.com/article/309292 Peebetter introduces the Pollee shared urinal for women]—Digital Journal</ref> → Must be preserved exactly.
-      * <ref>{{뉴스 인용|url=https://example.com|title=This is a product|chapter=Maybe a good idea|publisher=Stuff}}</ref> → Must be preserved exactly. (Don't translate title, chapter, and publisher values)
+  1-1. <ref> tags
+    * <ref name="${refs.prefix}1"/>, <ref name="${refs.prefix}2"/>, ... are markers that stand for footnotes. Copy every marker exactly as-is, once, right after the translation of the text it follows. Never omit, renumber, merge or invent markers.
+    * In any other <ref> ... </ref>, translate only explanatory sentences. Keep the tag and its attributes, and cited sources (authors, titles, publishers, dates, URLs and {{ ... }} templates) exactly as-is.
   1-2. {{ ... }} Templates
     * The template name and parameter names must never be translated.
     * Only translate content inside the parameters if it is clearly a descriptive sentence or phrase in natural language.
@@ -225,7 +229,7 @@ ${isEnglish ? `3. If section names exist, please convert them as follows:
     // Only keep reference phrases whose source title actually appears in <Content>.
     // Spaces and underscores are treated as equivalent ("A B" matches "A_B").
     const normalizedContent = String(prompt || '').replace(/_/g, ' ');
-    let titles = (await fetchKoLinks(title, sourceApiUrl)).filter(entry => {
+    let titles = koLinks.filter(entry => {
       const enTitle = entry.split(' → ')[0].replace(/_/g, ' ').trim();
       if (!enTitle) return false;
       if (normalizedContent.includes(enTitle)) return true;
@@ -271,12 +275,20 @@ ${isEnglish ? `3. If section names exist, please convert them as follows:
       )
     );
 
+    const refTemplates = templateMap(templates, isEnglish ? CONFIG.TEMPLATES_TO_CLEANUP : []);
+    const refLinks = linkMap(koLinks);
+    const refStream = new RefStream(new RefRestorer(refs, raw => convertRef(raw, refTemplates, refLinks)));
+
     response.data.on('data', chunk => {
-      const txt = decoder.write(chunk);
+      const txt = refStream.push(decoder.write(chunk));
       if (txt) res.write(txt);
     });
     response.data.on('end', () => {
-      const rem = decoder.end(); if (rem) res.write(rem);
+      const rem = refStream.push(decoder.end());
+      // With a supplement the model merges two articles, and may leave footnotes out on purpose
+      const { output, missing } = refStream.end({ reportMissing: !supplement?.enabled });
+      if (rem || output) res.write(rem + output);
+      if (missing) serverLogger.warn('Translation left out footnotes', { title, sourceHost, missing });
       res.write('\nevent: end\ndata: [DONE]\n');
       res.end();
       endRequest(username);
@@ -289,6 +301,8 @@ ${isEnglish ? `3. If section names exist, please convert them as follows:
         code: err.code,
         stack: err.stack
       });
+      const { output } = refStream.end({ complete: false });
+      if (output) res.write(output);
       res.write('\nevent: error\ndata: Stream processing error\n');
       res.end();
       endRequest(username);
