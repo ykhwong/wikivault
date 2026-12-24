@@ -1,3 +1,6 @@
 log/
 node_modules/
 deploy/
+.env
+translate_usage.json*
+translate_events.pending.jsonl*
