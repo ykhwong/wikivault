@@ -81,3 +81,60 @@ test('matchHeading: by level and text (repeats counted), else by position', () =
 	// Text differs (markup in the heading) but the counts agree: same position
 	assert.equal(op.matchHeading([{ level: 2, text: '{{lang|fr|Paris}}' }], [{ level: 2, text: 'Paris' }], 0), 0);
 });
+
+// --- Editing one section ---
+
+const PAGE = [
+	'도입부', '',
+	'== 역사 ==', '역사 본문', '',
+	'=== 근대 ===', '근대 본문', '', '',
+	'== 문화 ==', '문화 본문', '',
+	'== 같이 보기 ==', '* [[가]]', ''
+].join('\n');
+
+const split = (text, k) => op.splitSection(text, op.fromWikitext(text), k);
+
+test('splitSection: with subsections, blank lines after it stay outside', () => {
+	const s = split(PAGE, 0);
+	assert.equal(s.number, 1);
+	assert.equal(s.heading, '역사');
+	assert.equal(s.text, '== 역사 ==\n역사 본문\n\n=== 근대 ===\n근대 본문');
+	assert.equal(s.before, '도입부\n\n');
+	assert.equal(s.after.slice(0, 6), '\n\n\n== ');
+	op.fromWikitext(PAGE).forEach((item, k) => {
+		const part = split(PAGE, k);
+		assert.equal(part.before + part.text + part.after, PAGE);
+		assert.equal(op.joinSection(part, part.text), PAGE); // untouched: nothing changes
+	});
+	assert.equal(split(PAGE, 3).after, '\n'); // the last one
+});
+
+test('joinSection: changed, and emptied', () => {
+	const s = split(PAGE, 1);
+	assert.equal(op.joinSection(s, '=== 근대 ===\n새 본문\n\n'), PAGE.replace('근대 본문', '새 본문'));
+	assert.equal(op.joinSection(s, ''), PAGE.replace('=== 근대 ===\n근대 본문\n\n\n', ''));
+});
+
+test('resplitSection: follows changes of the section, and of the rest', () => {
+	const s = split(PAGE, 1);
+	const inside = op.resplitSection(s, PAGE.replace('=== 근대 ===\n근대 본문', '=== 근현대 ===\n고친 본문'));
+	assert.equal(inside.heading, '근현대');
+	assert.equal(inside.number, 2);
+	assert.equal(inside.text, '=== 근현대 ===\n고친 본문');
+	const outside = op.resplitSection(s, PAGE.replace('도입부', '== 새 섹션 ==\n도입부'));
+	assert.equal(outside.number, 3);
+	assert.equal(outside.text, s.text);
+	// The heading was taken away, the text is still there
+	const bare = op.resplitSection(s, PAGE.replace('=== 근대 ===\n', ''));
+	assert.equal(bare.number, null);
+	assert.equal(bare.text, '근대 본문');
+	assert.equal(op.resplitSection(s, '도입부만 남음'), null);
+});
+
+test('findNumbered: the number decides, the name for sections shown in other pages', () => {
+	const items = op.fromWikitext('== 가 ==\n== 나{{앵커|x}} ==\n=== 나 ===\n== 나 ==');
+	assert.equal(op.findNumbered(items, { number: 2, level: 2, text: '나' }), 1);
+	assert.equal(op.findNumbered(items, { number: 1, level: 2, text: '나', transcluded: true }), 3);
+	assert.equal(op.findNumbered(items, { number: 3, level: 2, text: '나' }), 3); // level differs
+	assert.equal(op.findNumbered(items, { number: 9, level: 2, text: '없음' }), -1);
+});
