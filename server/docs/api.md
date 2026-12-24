@@ -30,7 +30,7 @@ OAuth access tokens are not stored.
 
 `source_host` in the body of `/api/translate` names the source Wikipedia, such as `fr.wikipedia.org`. Any Wikipedia except the Korean one works; the default is `en.wikipedia.org`.
 
-`remove_missing_templates: true` takes out the templates that Korean Wikipedia does not have (see [Missing templates](../README.md#missing-templates)). `remove_missing_media: true` does the same for files (see [Missing media](../README.md#missing-media)). v2 sends each unless the user unchecks its box; v1 never does.
+`remove_missing_templates: true` takes out the templates that Korean Wikipedia does not have (see [Missing templates](../README.md#missing-templates)). `remove_missing_media: true` does the same for files (see [Missing media](../README.md#missing-media)). `match_infobox_params: true` gives the parameters of infoboxes the Korean names of the Korean template, and takes out those it does not have (see [Infobox parameters](../README.md#infobox-parameters)). v2 sends each unless the user unchecks its box; v1 never does.
 
 The stream is Gemini's own answer with the footnotes put back into its `text` fields (see [Footnotes](../README.md#footnotes)). Text held back until the end comes as an extra `{"text": "…"}`, before `event: end`.
 

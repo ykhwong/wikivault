@@ -79,6 +79,20 @@ With `remove_missing_media`, images, sounds and videos that neither Korean Wikip
 - A bare file name counts in parameters named like `image`, `logo` or `그림` (`MEDIA_KEY_RE`). In others, such as `title=Report.pdf`, only if the source Wikipedia has that file.
 - Files that could not be looked up stay.
 
+## Infobox parameters
+
+With `match_infobox_params`, the parameters of infoboxes get the names that their Korean template has (`src/services/infoboxParamService.js`).
+
+- The names come from the source of the Korean template (`{{{name|}}}`), because hardly any has complete TemplateData. The source is read for every translation, so an edit there counts at once.
+- Where the template reads a Korean and a foreign name for the same parameter (`{{{이름|{{{name|}}}}}}`), it gets the Korean one. Names written differently (`honorific_prefix`, `honorific prefix`) get the spelling of the template.
+- For the others Gemini picks a name from the template's list. A parameter goes, with its value, if there is none, or if the name is not in the list or already used. Empty parameters with an unknown name go too.
+- A parameter that the template reads under its foreign name only, such as `background` of `{{음악가 정보}}`, stays as it is.
+- Only names change. A value in another unit or format has no counterpart, so its parameter goes.
+- Templates made by a Lua module do not list their names, so every word in the module counts as a name that the template reads.
+- Answers are kept in memory until the Korean template changes. If the template cannot be read or Gemini fails, the infobox stays as it is.
+
+Infoboxes are recognized by their name (`INFOBOX_RE`), on the source Wikipedia or the Korean one.
+
 ## Footnotes
 
 Footnotes are not sent to the model (`src/utils/refMarkers.js`). Each run of `<ref>` tags and `{{sfn}}` templates becomes a marker such as `<ref name="WV12"/>`, and the server puts the footnotes back into the model's answer while it is streamed.

@@ -28,6 +28,7 @@ const {
 const { MaintenanceTemplates } = require('../services/maintenanceTemplateService');
 const { MissingTemplates } = require('../services/missingTemplateService');
 const { MissingMedia } = require('../services/missingMediaService');
+const { InfoboxParams } = require('../services/infoboxParamService');
 const {
   fetchCheckPageJSON,
   fetchUserRights,
@@ -44,6 +45,36 @@ const maintenanceTemplates = new MaintenanceTemplates({
 });
 const missingTemplates = new MissingTemplates({ wiki: maintenanceTemplates });
 const missingMedia = new MissingMedia({ wiki: maintenanceTemplates });
+const infoboxParams = new InfoboxParams({ wiki: maintenanceTemplates, askModel: askForJson });
+
+const SAFETY_SETTINGS = [
+  { category: "HARM_CATEGORY_HARASSMENT", threshold: "OFF" },
+  { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "OFF" },
+  { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "OFF" },
+  { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "OFF" },
+  { category: "HARM_CATEGORY_CIVIC_INTEGRITY", threshold: "OFF" }
+];
+
+// A short question to the translation model, whose limiter it shares. Returns its JSON answer, parsed.
+async function askForJson(prompt, responseSchema) {
+  const { data } = await requestWithRateLimiting('translate', apiKey =>
+    axios.post(
+      `${CONFIG.API.GEMINI_JSON_URL}?key=${apiKey}`,
+      {
+        safetySettings: SAFETY_SETTINGS,
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema,
+          thinkingConfig: { thinkingBudget: 0 }
+        }
+      },
+      { timeout: 30000 }
+    )
+  );
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  return JSON.parse(parts.map(p => p.text || '').join(''));
+}
 
 // English name of a Wikipedia's language for the prompt, from its host's first label
 // ('fr' → 'French', 'be-tarask' → 'Belarusian (Taraskievica orthography)'); the code
@@ -65,10 +96,12 @@ function languageName(code) {
 // but the Korean one); English Wikipedia when not given (WikiVault v1 sends none).
 // remove_missing_templates: true to take out the templates the Korean Wikipedia does not
 // have (missingTemplateService); remove_missing_media: true for the files that it cannot show
-// (missingMediaService). v1 sends neither.
+// (missingMediaService); match_infobox_params: true to give the parameters of infoboxes the
+// Korean names of their Korean template, without those it does not have (infoboxParamService).
+// v1 sends none of them.
 router.post('/translate', async (req, res) => {
   const decoder = new StringDecoder('utf8');
-  let { username, title, korean_title, translation_request, thinking, thinking_amount, temperature, supplement, prompt, source_host, remove_missing_templates, remove_missing_media } = req.body;
+  let { username, title, korean_title, translation_request, thinking, thinking_amount, temperature, supplement, prompt, source_host, remove_missing_templates, remove_missing_media, match_infobox_params } = req.body;
   const endpoint = '/api/translate';
 
   try {
@@ -122,6 +155,9 @@ router.post('/translate', async (req, res) => {
     }
     if (remove_missing_templates === true) {
       prompt = await missingTemplates.clean(prompt, sourceApiUrl, templateMap([], isEnglish ? CONFIG.TEMPLATES_TO_CLEANUP : []));
+    }
+    if (match_infobox_params === true) {
+      prompt = await infoboxParams.clean(prompt, sourceApiUrl);
     }
     prompt = removeCategories(prompt, nsNames.category);
     prompt = prompt.replace(/\[\[\s*Image\s*:/ig, '[[File:');
@@ -275,13 +311,7 @@ ${isEnglish ? `3. If section names exist, please convert them as follows:
       axios.post(
         `${CONFIG.API.GEMINI_URL}?key=${apiKey}`,
         {
-          safetySettings: [
-            { category: "HARM_CATEGORY_HARASSMENT", threshold: "OFF" },
-            { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "OFF" },
-            { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "OFF" },
-            { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "OFF" },
-            { category: "HARM_CATEGORY_CIVIC_INTEGRITY", threshold: "OFF" }
-          ],
+          safetySettings: SAFETY_SETTINGS,
           contents: [{ parts: [{ text: input_data }] }],
           generationConfig
         },

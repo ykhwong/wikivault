@@ -50,6 +50,8 @@ function parseTemplates(text) {
  * first: { start, end } in the text of the first unnamed parameter ("1=" counts too), or
  * null when there is none or it is empty.
  * params: Map of name → { start, end } of every parameter; '1', '2'… for unnamed ones.
+ * list: every parameter in order, repeated ones too: { key: its name without comments or null,
+ * start: its "|", nameStart, nameEnd, value: { start, end } }.
  */
 function readTemplate(text, node) {
   const bodyEnd = node.end - 2;
@@ -101,9 +103,21 @@ function readTemplate(text, node) {
     const key = p.eq < 0 ? String(++unnamed) : text.slice(p.start, p.eq).trim();
     params.set(key, { start: p.eq < 0 ? p.start : p.eq + 1, end: p.end });   // the last one wins, as in MediaWiki
   }
+  const list = parts.slice(1).map((p) => {
+    const value = { start: p.eq < 0 ? p.start : p.eq + 1, end: p.end };
+    if (p.eq < 0) return { key: null, start: p.start - 1, value };
+    const raw = text.slice(p.start, p.eq);
+    return {
+      key: raw.replace(/<!--[\s\S]*?-->/g, '').trim(),
+      start: p.start - 1,
+      nameStart: p.start + raw.length - raw.trimStart().length,
+      nameEnd: p.start + raw.trimEnd().length,
+      value
+    };
+  });
   let first = params.get('1') || null;
   if (first && !text.slice(first.start, first.end).trim()) first = null;
-  return { name, first, params };
+  return { name, first, params, list };
 }
 
 // Templates of the text, nested ones too: [{ name, firstParam }]
