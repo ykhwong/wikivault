@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
-const WV = { VisualFrame: class {} };
+const WV = { HostedVisualFrame: class {} };
 new Function('WV', fs.readFileSync(path.join(__dirname, '../../v2/54-visual-other-wiki.js'), 'utf8'))(WV);
 const other = WV.otherWiki;
 

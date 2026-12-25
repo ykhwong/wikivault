@@ -4,6 +4,11 @@
 //                     (59-translate.js). Its text lives in the drafts store (23-drafts.js)
 //                     under its URI, so a reload keeps it. Saving asks where to put it.
 //
+// The text is edited as source or in kowiki's visual editor (54-visual-hosted.js), two views
+// of one text as in the page tabs (55-wiki-page.js): going back to the source, comparing and
+// saving take the changes made in the visual editor (takeVisual); while it is open they also go
+// into the draft a moment after the last one (keepVisual).
+//
 // WV.saveAs(text, options) asks for a place (kowiki sandbox subpage, draft namespace,
 // any kowiki title, the local or the cloud space), warns before overwriting, and saves.
 // Saving to a wiki asks for the edit summary; options.attribution(targetWiki) puts the
@@ -51,7 +56,10 @@ WV.UntitledView = class {
 		this.breadcrumb = '제목 없음 (저장하면 위치를 고릅니다)';
 		this.text = '';
 		this.meta = {};
+		this.mode = null;          // 'source' | 'visual', null: not loaded yet, or a translation streams in
+		this.modeToken = 0;
 		this.editor = null;
+		this.frame = null;         // WV.HostedVisualFrame
 		this.started = false;
 		this.streaming = false;
 		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
@@ -60,6 +68,10 @@ WV.UntitledView = class {
 	}
 
 	render(panel, toolbar) {
+		this.modeButtons = {
+			source: this.modeButton('source', '원본 편집'),
+			visual: this.modeButton('visual', '시각 편집')
+		};
 		this.previewButton = WV.h('button', { type: 'button', class: 'wv2-tab-action', title: '원본 옆에 미리 보기 표시', onclick: () => this.togglePreview() }, '미리 보기');
 		this.saveButton = WV.h('button', { type: 'button', class: 'wv2-tab-action wv2-tab-action-primary', title: '저장 위치를 고르고 저장 (Ctrl+S)', onclick: () => this.save() }, '저장…');
 		// Of a supplemented page only (59-supplement.js)
@@ -71,20 +83,34 @@ WV.UntitledView = class {
 			hidden: true,
 			onclick: () => this.applySupplement()
 		}, '기존 문서에서 열기');
-		toolbar.append(this.compareButton, this.previewButton, this.applyButton, this.saveButton);
+		toolbar.append(
+			WV.h('div', { class: 'wv2-tab-modes', role: 'group', 'aria-label': '편집 방식' }, this.modeButtons.source, this.modeButtons.visual),
+			this.compareButton, this.previewButton, this.applyButton, this.saveButton
+		);
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
 		this.streamEl = WV.h('pre', { class: 'wv2-untitled-stream wv2-page-surface', hidden: true });
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface' });
+		this.frameEl = WV.h('div', { class: 'wv2-frame-host wv2-page-surface', hidden: true }); // visual editor
 		this.compareEl = WV.h('div', { class: 'wv2-compare wv2-page-surface', hidden: true });
 		panel.classList.add('wv2-page-panel');
-		panel.append(this.banner, this.streamEl, this.sourceEl, this.compareEl);
+		panel.append(this.banner, this.streamEl, this.sourceEl, this.frameEl, this.compareEl);
+	}
+
+	modeButton(mode, label) {
+		return WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action wv2-tab-mode',
+			'aria-pressed': 'false',
+			disabled: true,
+			onclick: () => this.setMode(mode)
+		}, label);
 	}
 
 	onActivate() {
 		if (!this.started) {
 			this.started = true;
 			this.load();
-		} else if (this.editor) {
+		} else if (this.cursorEditor()) {
 			this.editor.focus();
 		}
 	}
@@ -115,7 +141,7 @@ WV.UntitledView = class {
 		if (this.meta.supplement) await this.setComparing(true);
 	}
 
-	/** The editor whose cursor the status bar shows (70-statusbar.js), null while a translation streams in */
+	/** The editor whose cursor the status bar shows (70-statusbar.js), null outside the source editor */
 	cursorEditor() {
 		return this.sourceEl && !this.sourceEl.hidden ? this.editor : null;
 	}
@@ -138,7 +164,8 @@ WV.UntitledView = class {
 
 	async showEditor() {
 		this.streamEl.hidden = true;
-		this.sourceEl.hidden = false;
+		this.mode = 'source';
+		this.updateView();
 		if (!this.editor) {
 			this.editorHost = WV.h('div', { class: 'wv2-source-pane' });
 			this.previewEl = WV.h('div', { class: 'wv2-source-preview wv2-wiki-page', hidden: !this.previewVisible });
@@ -146,23 +173,157 @@ WV.UntitledView = class {
 			this.editor = await WV.SourceEditor.create(this.editorHost, {
 				text: this.text,
 				lang: 'ko',
-				onChange: (text) => {
-					this.text = text;
-					this.updateDirty();
-					clearTimeout(this.draftTimer);
-					this.draftTimer = setTimeout(() => this.writeDraft(), 800);
-					if (this.previewVisible) {
-						clearTimeout(this.previewTimer);
-						this.previewTimer = setTimeout(() => this.refreshPreview(), 1500);
-					}
-				}
+				onChange: (text) => this.onTextChange(text)
 			});
 		} else {
 			this.editor.setValue(this.text);
 		}
 		if (this.previewVisible) this.refreshPreview();
 		this.updateDirty();
+		this.updateView(); // there is an editor now: the mode can be changed
 		this.editor.focus();
+	}
+
+	onTextChange(text) {
+		this.text = text;
+		this.updateDirty();
+		clearTimeout(this.draftTimer);
+		this.draftTimer = setTimeout(() => this.writeDraft(), 800);
+		if (this.previewVisible && this.mode === 'source') {
+			clearTimeout(this.previewTimer);
+			this.previewTimer = setTimeout(() => this.refreshPreview(), 1500);
+		}
+	}
+
+	// --- Source and visual editor ---
+
+	/** Shows what belongs to the mode, or the comparison instead */
+	updateView() {
+		const shown = this.comparing ? null : this.mode;
+		this.sourceEl.hidden = shown !== 'source';
+		this.frameEl.hidden = shown !== 'visual';
+		this.compareEl.hidden = !this.comparing;
+		Object.keys(this.modeButtons).forEach((mode) => {
+			const button = this.modeButtons[mode];
+			button.classList.toggle('wv2-selected', shown === mode);
+			button.setAttribute('aria-pressed', String(shown === mode));
+			button.disabled = this.streaming || !this.editor;
+		});
+		this.compareButton.classList.toggle('wv2-selected', this.comparing);
+		this.previewButton.hidden = this.mode === 'visual';
+		this.previewButton.disabled = this.comparing;
+		WV.events.emit('cursor');
+	}
+
+	/** Also leaves the comparison */
+	async setMode(mode) {
+		if (this.streaming || !this.editor) return;
+		const token = ++this.modeToken;
+		if (mode === 'source') {
+			// The source shows what was changed in the visual editor
+			const taken = await this.takeVisual();
+			if (token !== this.modeToken || this.disposed) return;
+			if (!taken) mode = 'visual'; // the changes are only there
+		}
+		this.mode = mode;
+		this.comparing = false;
+		this.updateView();
+		if (mode === 'visual') {
+			this.showVisual(); // tells the user itself when it fails
+			return;
+		}
+		if (this.previewVisible) this.refreshPreview();
+		this.editor.focus();
+	}
+
+	/** Shows the tab's text in the visual editor */
+	async showVisual() {
+		const text = this.currentText();
+		if (this.frame && this.frame.syncedText === text) return; // as it was left, with its undo history
+		if (!this.frame) {
+			const created = new WV.HostedVisualFrame(this.frameEl, {
+				wiki: WV.CONST.HOME_WIKI,
+				onSave: () => this.save(),
+				onDirty: () => this.updateDirty(),
+				onClosed: () => this.onFrameClosed(created),
+				onSource: () => this.setMode('source'),
+				onSettled: () => this.keepVisual()
+			});
+			this.frame = created;
+		}
+		const frame = this.frame;
+		try {
+			await frame.show({ text, base: {}, dirty: true, section: null });
+		} catch (e) {
+			if (this.frame !== frame) return; // closed on purpose
+			console.warn('WikiVault v2: the visual editor failed', this.uri, e);
+			this.dropFrame();
+			WV.notify('시각 편집기를 열지 못했습니다. (' + ((e && e.message) || e) + ')', { type: 'error' });
+			if (this.mode === 'visual') await this.setMode('source');
+		}
+	}
+
+	/**
+	 * Takes the changes made in the visual editor into the text.
+	 * @returns {Promise<boolean>} false: they could not be converted (the user was told)
+	 */
+	takeVisual() {
+		if (!this.frame) return Promise.resolve(true);
+		if (!this.taking) {
+			this.taking = this.pullVisual().finally(() => {
+				this.taking = null;
+			});
+		}
+		return this.taking;
+	}
+
+	async pullVisual() {
+		const frame = this.frame;
+		let text;
+		try {
+			text = await frame.takeText();
+		} catch (e) {
+			if (this.frame !== frame) return true; // closed: the changes were given up
+			console.warn('WikiVault v2: failed to take the visual editor\'s text', this.uri, e);
+			WV.notify('시각 편집기의 내용을 가져오지 못했습니다. 변경 사항은 시각 편집기에 그대로 있습니다. (' +
+				((e && e.message) || e) + ')', { type: 'error' });
+			return false;
+		}
+		if (this.frame === frame && text !== null) this.setText(text);
+		return true;
+	}
+
+	/** A moment after the last change in the visual editor: into the text, and so into the draft */
+	async keepVisual() {
+		const frame = this.frame;
+		if (!frame || this.taking || this.mode !== 'visual') return;
+		let text = null;
+		try {
+			text = await frame.takeText({ quiet: true });
+		} catch (e) {
+			console.warn('WikiVault v2: failed to keep the visual editor\'s text', this.uri, e);
+		}
+		if (this.frame === frame && text !== null) this.setText(text);
+	}
+
+	setText(text) {
+		if (this.editor.getValue() !== text) this.editor.setValue(text);
+		this.onTextChange(text);
+	}
+
+	/** Closed with the editor's own button; changes that were not taken are gone */
+	onFrameClosed(frame) {
+		if (this.frame !== frame) return;
+		this.dropFrame();
+		this.updateDirty();
+		if (this.mode === 'visual') this.setMode('source');
+	}
+
+	dropFrame() {
+		if (!this.frame) return;
+		const frame = this.frame;
+		this.frame = null;
+		frame.destroy();
 	}
 
 	// --- Streaming (translations) ---
@@ -170,7 +331,8 @@ WV.UntitledView = class {
 	beginStream(message, onStop) {
 		this.streaming = true;
 		this.text = '';
-		this.sourceEl.hidden = true;
+		this.mode = null;
+		this.updateView();
 		this.streamEl.hidden = false;
 		this.streamEl.textContent = '';
 		this.showBanner(message, WV.h('button', { type: 'button', class: 'wv2-button', onclick: onStop }, '중지'));
@@ -206,15 +368,14 @@ WV.UntitledView = class {
 	async setComparing(on) {
 		const s = this.meta.supplement;
 		if (!s || s.state !== 'ready') return;
-		this.comparing = on;
-		this.compareButton.classList.toggle('wv2-selected', on);
-		this.previewButton.disabled = on;
-		this.compareEl.hidden = !on;
-		this.sourceEl.hidden = on;
 		if (!on) {
-			this.editor.focus();
+			await this.setMode(this.mode);
 			return;
 		}
+		const token = ++this.modeToken;
+		if (!await this.takeVisual() || token !== this.modeToken || this.disposed) return;
+		this.comparing = true;
+		this.updateView();
 		const text = this.currentText();
 		const status = WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar('기존 문서와 비교하는 중…'));
 		this.compareEl.replaceChildren(WV.supplement.noteList(s.notes), status);
@@ -231,6 +392,7 @@ WV.UntitledView = class {
 	async applySupplement() {
 		this.applyButton.disabled = true;
 		try {
+			if (!await this.takeVisual()) return;
 			await WV.supplement.openInArticle(this);
 		} finally {
 			this.applyButton.disabled = false;
@@ -256,7 +418,7 @@ WV.UntitledView = class {
 	}
 
 	async refreshPreview() {
-		if (!this.previewEl) return;
+		if (!this.previewEl || this.mode !== 'source') return;
 		const token = (this.previewToken || 0) + 1;
 		this.previewToken = token;
 		const title = this.meta.name || '제목 없음';
@@ -269,7 +431,7 @@ WV.UntitledView = class {
 	}
 
 	updateDirty() {
-		this.ctx.setDirty(!!this.text);
+		this.ctx.setDirty(!!this.text || !!(this.frame && this.frame.modified));
 	}
 
 	writeDraft() {
@@ -306,6 +468,7 @@ WV.UntitledView = class {
 	}
 
 	async saveAs() {
+		if (!await this.takeVisual()) return false;
 		const source = this.saveAsSource();
 		if (!source.text.trim()) {
 			WV.notify('저장할 내용이 없습니다.');
@@ -323,6 +486,7 @@ WV.UntitledView = class {
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		if (this.onDispose) this.onDispose();
+		this.dropFrame();
 		WV.drafts.remove(this.uri); // tabs.close asked before giving the text up
 		if (this.editor) this.editor.destroy();
 	}

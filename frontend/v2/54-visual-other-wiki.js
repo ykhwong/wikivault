@@ -2,7 +2,7 @@
 //
 // That wiki's own editor would be on another site, where a frame cannot be reached: its text
 // could not be shared with the source editor. So the frame opens kowiki's editor (on an empty
-// page, HOST_PAGE) and gives it the other wiki's page. The other wiki turns its wikitext into
+// page, 54-visual-hosted.js) and gives it the other wiki's page. The other wiki turns its wikitext into
 // the document and back, renders its templates and describes their parameters; kowiki only
 // lends the program. Saving is WikiVault's (55-wiki-page.js), as for the source editor.
 //
@@ -141,43 +141,18 @@ WV.otherWiki = {
 	}
 };
 
-WV.OtherWikiVisualFrame = class extends WV.VisualFrame {
+WV.OtherWikiVisualFrame = class extends WV.HostedVisualFrame {
 	constructor(container, options) {
-		super(container, options); // also: wiki, ns, onSave
-		this.wiki = options.wiki;
+		super(container, options); // also: ns
 		this.noticesShown = false; // the page's notices open by themselves the first time
-	}
-
-	// An empty page of kowiki where the editor may be used; nothing is ever saved there
-	url() {
-		const user = mw.user.getName() || 'WikiVault';
-		return mw.util.getUrl('User:' + user + '/WikiVault/' + this.wiki, {
-			veaction: 'edit',
-			vehidebetadialog: 1,
-			useskin: 'vector-2022'
-		});
-	}
-
-	open(mode) {
-		super.open(mode);
-		this.iframe.style.visibility = 'hidden'; // until putText() has shown the real page
-	}
-
-	onLoad() {
-		super.onLoad();
-		if (!this.loaded) this.setBusy('편집기를 불러오는 중…');
 	}
 
 	async start() {
 		// Asked at once, while the editor loads
-		const settings = Promise.all([WV.wiki.siteinfo(this.wiki), WV.otherWiki.citations(this.wiki)]);
-		settings.catch(() => {}); // reported below
+		this.settings = Promise.all([WV.wiki.siteinfo(this.wiki), WV.otherWiki.citations(this.wiki)]);
+		this.settings.catch(() => {}); // reported by adapt()
 		if (!this.wanted.dirty) this.pageData = this.requestPage(this.wanted.base.revision);
 		await super.start();
-		await this.iframe.contentWindow.mw.loader.using(['mediawiki.ForeignApi']);
-		const [siteinfo, citations] = await settings;
-		if (!this.target) throw new Error('편집기가 닫혔습니다.');
-		this.adapt(siteinfo, citations);
 	}
 
 	/**
@@ -199,13 +174,12 @@ WV.OtherWikiVisualFrame = class extends WV.VisualFrame {
 		return request;
 	}
 
-	// What the editor has opened is only the empty page
-	takeOver() {
-		return { shown: false, recovered: false, pageData: this.pageData };
-	}
-
 	/** Makes the editor work for the page's wiki */
-	adapt(siteinfo, citations) {
+	async adapt() {
+		super.adapt();
+		await this.iframe.contentWindow.mw.loader.using(['mediawiki.ForeignApi']);
+		const [siteinfo, citations] = await this.settings;
+		if (!this.target) throw new Error('편집기가 닫혔습니다.');
 		const win = this.iframe.contentWindow;
 		const { mw: frameMw, ve } = win;
 		const target = this.target;
@@ -236,19 +210,12 @@ WV.OtherWikiVisualFrame = class extends WV.VisualFrame {
 		platform.templateDataCache = new ve.init.mw.TemplateDataCache(content);
 
 		target.pageName = this.options.title.replace(/ /g, '_');
-		target.showSaveDialog = () => this.options.onSave();
-		// The notices of the empty page, which open by themselves
-		const notices = target.toolbar.tools.notices;
-		if (notices) {
-			notices.getPopup().toggle(false);
-			notices.getPopup().toggle = () => notices.getPopup();
-		}
-		// Nothing for a reload in the session storage: that has room for one page, maybe one
-		// of kowiki with changes. The text is taken into the tab's draft instead (followChanges)
-		target.initAutosave = target.storeDocState = target.clearDocState = () => {};
-
 		this.trimTemplateSearch(win);
-		this.hideOwnParts(win.document);
+		this.addStyle(`
+			/* Make a template a favourite: would write into kowiki's list */
+			.ve-ui-mwTemplatePage-favorite,
+			.ext-templatedata-TemplateMenuItem > .oo-ui-buttonInputWidget { display: none !important; }
+		`);
 	}
 
 	/** Leaves out what the template search has from kowiki */
@@ -261,19 +228,6 @@ WV.OtherWikiVisualFrame = class extends WV.VisualFrame {
 				: panels;
 			return shown.length ? addTabPanels.call(this, shown, ...rest) : this;
 		};
-	}
-
-	/** Hides what is there because of the wiki, or the page, that the editor was opened on */
-	hideOwnParts(doc) {
-		const style = doc.createElement('style');
-		style.textContent = `
-			/* "< 사용자:…/WikiVault": the way up from the empty page */
-			#contentSub .subpages,
-			/* Make a template a favourite: would write into kowiki's list */
-			.ve-ui-mwTemplatePage-favorite,
-			.ext-templatedata-TemplateMenuItem > .oo-ui-buttonInputWidget { display: none !important; }
-		`;
-		doc.head.append(style);
 	}
 
 	async putText(wanted) {
@@ -297,20 +251,5 @@ WV.OtherWikiVisualFrame = class extends WV.VisualFrame {
 			pageLanguageDir: body.getAttribute('dir') || 'ltr',
 			pageVariantFallbacks: lang
 		});
-	}
-
-	// No changes are kept for a reload by the editor itself
-	remember() {}
-
-	forget() {}
-
-	settleDelay() {
-		return this.syncedSection ? super.settleDelay() : 5000; // the whole page is converted
-	}
-
-	/** Ctrl+S in the frame */
-	showSaveDialog() {
-		this.options.onSave();
-		return true;
 	}
 };

@@ -1,6 +1,6 @@
 // kowiki's visual editor in an iframe (veaction=edit), sharing its text with the source
-// (for pages of other wikis: WV.OtherWikiVisualFrame, 54-visual-other-wiki.js)
-// editor of the same tab (55-wiki-page.js). The wikitext goes in and out the way
+// editor of the same tab (55-wiki-page.js; for texts that are no page of kowiki:
+// WV.HostedVisualFrame, 54-visual-hosted.js). The wikitext goes in and out the way
 // VisualEditor's own switch between its two modes does it: Parsoid turns the wikitext
 // into the document and back, and leaves alone what was not edited. Nothing is saved
 // to the wiki by that.
@@ -25,7 +25,7 @@
 // VisualEditor keeps the changes for a reload only with the whole document open (of kowiki's pages); while a
 // section is, options.onSettled() is called a moment after the last change instead, to
 // take the text (takeText({ quiet: true })) and keep it as a draft.
-// options.icons: the icons beside the headings (WV.VisualSectionIcons, 54-section-icons.js).
+// options.icons: the icons beside the headings (WV.VisualSectionIcons, 54-section-icons.js), none: no icons.
 
 /**
  * VisualEditor keeps unsaved changes across a reload in the session storage of the
@@ -151,7 +151,7 @@ WV.VisualFrame = class extends WV.FrameEditor {
 		this.remember();
 		this.setModified(this.hasChanges());
 		try {
-			this.icons = new WV.VisualSectionIcons(this, this.options.icons);
+			if (this.options.icons) this.icons = new WV.VisualSectionIcons(this, this.options.icons);
 		} catch (e) {
 			console.warn('WikiVault v2: no section icons in the visual editor', e); // it works without
 		}

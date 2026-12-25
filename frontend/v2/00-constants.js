@@ -41,7 +41,8 @@
  * 54-frame-editor.js   kowiki's own editors in an iframe
  * 54-section-icons.js  ✎ / 번역 icons beside the section headings, also over the text of the editors
  * 54-visual-frame.js   The visual editor (veaction=edit), sharing its text with the source editor
- * 54-visual-other-wiki.js  The same for pages of another Wikipedia (enwiki): kowiki's editor, that wiki's content
+ * 54-visual-hosted.js  The same for texts that are no page of kowiki (untitled tabs), on an empty page
+ * 54-visual-other-wiki.js  … and for pages of another Wikipedia (enwiki): kowiki's editor, that wiki's content
  * 55-new-topic.js   New topic tab (새 주제 links of kowiki): the wiki's new topic tool in an iframe
  * 55-reply.js       [답변] after the comments of discussion pages: the wiki's reply tool in an iframe under the comment
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
