@@ -208,41 +208,52 @@ function resolveTier(settings, username, userRights) {
 }
 
 /**
- * Determine if user is allowed and why not if blocked.
+ * What a user has left today (KST).
+ * state: 'ok', 'used_up' (the day's calls are gone), 'not_allowed' (a limit of 0: no tier
+ * and no default) or 'blocked' (blocklist).
+ * limit and remaining: null for unlimited users, and when blocked.
  * @param {object} config - Parsed CheckPageJSON
  * @param {string} username
  * @param {string[]} userRights - Lowercase groups/rights
- * @returns {Promise<{ allowed: boolean, statusCode?: number, message?: string, limit?: number, current?: number }>}
+ * @returns {Promise<{ state: string, limit: number|null, used: number, remaining: number|null }>}
  */
-async function checkLimit(config, username, userRights) {
+async function getQuota(config, username, userRights) {
+  const usage = await readUsageFile();
+  const used = (usage[getTodayKSTDate()] || {})[username] || 0;
+
   const blocklist = config.blocklist || {};
   const blockUsers = Array.isArray(blocklist.users) ? blocklist.users : [];
-  const normalizedBlock = blockUsers.map((u) => String(u).trim());
-  if (normalizedBlock.includes(username.trim())) {
-    return { allowed: false, statusCode: 403, message: 'Access denied (blocklist).' };
+  if (blockUsers.map((u) => String(u).trim()).includes(username.trim())) {
+    return { state: 'blocked', limit: null, used, remaining: null };
   }
 
   const settings = config.settings && typeof config.settings === 'object' ? config.settings : {};
-  const tier = resolveTier(settings, username, userRights);
-  if (tier.limit === Infinity) {
-    return { allowed: true };
-  }
-  const effectiveLimit = tier.limit;
+  const { limit } = resolveTier(settings, username, userRights);
+  if (limit === Infinity) return { state: 'ok', limit: null, used, remaining: null };
+  const remaining = Math.max(0, limit - used);
+  return { state: limit === 0 ? 'not_allowed' : remaining ? 'ok' : 'used_up', limit, used, remaining };
+}
 
-  const today = getTodayKSTDate();
-  const usage = await readUsageFile();
-  const dayUsage = usage[today] || {};
-  const current = dayUsage[username] || 0;
-  if (current >= effectiveLimit) {
-    return {
-      allowed: false,
-      statusCode: 429,
-      message: `Daily limit reached (${effectiveLimit} calls per day in KST).`,
-      limit: effectiveLimit,
-      current
-    };
+/**
+ * Determine if user is allowed and why not if blocked.
+ * code: the state of getQuota(), for the frontend
+ * @param {object} config - Parsed CheckPageJSON
+ * @param {string} username
+ * @param {string[]} userRights - Lowercase groups/rights
+ * @returns {Promise<{ allowed: boolean, statusCode?: number, code?: string, message?: string }>}
+ */
+async function checkLimit(config, username, userRights) {
+  const { state, limit } = await getQuota(config, username, userRights);
+  if (state === 'ok') return { allowed: true };
+  if (state === 'blocked') {
+    return { allowed: false, statusCode: 403, code: state, message: 'Access denied (blocklist).' };
   }
-  return { allowed: true };
+  return {
+    allowed: false,
+    statusCode: 429,
+    code: state,
+    message: `Daily limit reached (${limit} calls per day in KST).`
+  };
 }
 
 module.exports = {
@@ -251,5 +262,6 @@ module.exports = {
   getTodayKSTDate,
   readUsageFile,
   incrementAndSaveUsage,
+  getQuota,
   checkLimit
 };

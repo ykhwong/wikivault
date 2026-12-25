@@ -22,6 +22,7 @@ OAuth access tokens are not stored.
 | Endpoint | Access | Description |
 | --- | --- | --- |
 | `POST /api/translate` | login | AI translation into Korean, streamed (Gemini) |
+| `GET /api/translate/quota` | login | AI translations left today: `{ status, state, limit, used, remaining }` |
 | `POST /api/fast-translate` | public | Machine translation (`GOOGLE_API_KEY`) |
 | `POST /api/create` | login | Draft generation, streamed (Gemini) |
 | `POST /api/get-source-info` | login | Page title and final address of an external URL |
@@ -39,7 +40,9 @@ OAuth access tokens are not stored.
 
 The stream is Gemini's own answer with the footnotes put back into its `text` fields (see [Footnotes](../README.md#footnotes)). Text held back until the end comes as an extra `{"text": "…"}`, before `event: end`.
 
-Each user can have three active requests at once. Daily translation limits and the blocklist are read from the wiki page `위키백과:도구/WikiVault/CheckPageJSON` on Korean Wikipedia (`API.CHECKPAGE_JSON_URL` in `src/config/index.js`); days are counted in KST.
+Each user can have three active requests at once. Daily translation limits and the blocklist are read from the wiki page `위키백과:도구/WikiVault/CheckPageJSON` on Korean Wikipedia (`API.CHECKPAGE_JSON_URL` in `src/config/index.js`); days are counted in KST. A request refused because of the three active ones is not counted; one that fails later is.
+
+`state` of `/api/translate/quota` is `ok`, `used_up`, `not_allowed` (a limit of 0) or `blocked`; `limit` and `remaining` are `null` for unlimited users. When `/api/translate` refuses a request for one of the last three, the same word is the `code` of its answer. The quota needs a token even with `OAUTH_ENFORCE=false`.
 
 ## Frontend Scripts
 

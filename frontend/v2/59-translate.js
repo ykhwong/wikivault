@@ -24,7 +24,7 @@
 //
 // From v1's translation options (번역 dialog): 제목 번역하기 beside 한국어 제목 fills it with
 // the title through the legacy model (POST /api/fast-translate). 고속 번역: 레거시 모델 사용
-// (whole pages only) translates the page's wikitext with that model: the server keeps the
+// translates the wikitext of the page or part with that model: the server keeps the
 // markup out of its way (machineTranslation.js), so templates, images, footnotes, links and
 // tables stay as in the AI translation. It reads no 한국어 제목 and 추가 요청: they are disabled.
 //
@@ -167,8 +167,8 @@ WV.translate = {
 	 *   정보상자 파라미터를 한국어 위키백과에 맞추기 (checked by default)
 	 *   빠진 각주 채우기 (parts of a page that name footnotes defined elsewhere; off by default)
 	 *   기존 한국어 문서 보강 (whole pages with a Korean counterpart): 59-supplement.js
-	 *   고속 번역: 레거시 모델 사용 (whole pages only): the legacy model; what only the AI reads is
-	 *   disabled then (all of the above but the removal of templates and media)
+	 *   고속 번역: 레거시 모델 사용: the legacy model; what only the AI reads is disabled then
+	 *   (all of the above but the removal of templates and media, and the footnotes)
 	 * @param {Object} [previous] what this returned before, to fill the fields with
 	 * @returns {Promise<{koTitle: string, request: string, removeMissing: boolean, removeMedia: boolean, matchParams: boolean, fillRefs: boolean, supplement: boolean, fast: boolean}|null>}
 	 */
@@ -181,7 +181,7 @@ WV.translate = {
 		const matchParamsInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.matchParams : true });
 		const fillRefsInput = section && section.missingRefs
 			? new OO.ui.CheckboxInputWidget({ selected: !!(previous && previous.fillRefs) }) : null;
-		const fastInput = section ? null : new OO.ui.CheckboxInputWidget({ selected: false });
+		const fastInput = new OO.ui.CheckboxInputWidget({ selected: false });
 		const supplementInput = section || !koTitle ? null
 			: new OO.ui.CheckboxInputWidget({ selected: !!(previous && previous.supplement) });
 		const supplementing = () => !!(supplementInput && supplementInput.isSelected());
@@ -206,20 +206,20 @@ WV.translate = {
 			} finally {
 				titleBusy = false;
 				titleLink.text('제목 번역하기');
-				setLinkEnabled(!(fastInput && fastInput.isSelected()) && !supplementing());
+				setLinkEnabled(!fastInput.isSelected() && !supplementing());
 			}
 		});
 		const koLabel = $('<span>').append('한국어 제목', ' ', titleLink);
 		// 고속 번역 uses no AI; a supplemented page keeps its title
 		const updateFields = () => {
-			const fast = !!(fastInput && fastInput.isSelected());
+			const fast = fastInput.isSelected();
 			koInput.setDisabled(fast || supplementing());
 			[requestInput, matchParamsInput].forEach((input) => input.setDisabled(fast));
 			if (supplementInput) supplementInput.setDisabled(fast);
-			if (fastInput) fastInput.setDisabled(supplementing());
+			fastInput.setDisabled(supplementing());
 			if (!titleBusy) setLinkEnabled(!fast && !supplementing());
 		};
-		if (fastInput) fastInput.on('change', updateFields);
+		fastInput.on('change', updateFields);
 		if (supplementInput) supplementInput.on('change', updateFields);
 		updateFields();
 		const $content = $('<div>').addClass('wv2-save-dialog').append(
@@ -260,7 +260,7 @@ WV.translate = {
 				help: '다른 섹션에 정의된 각주를 가져옵니다. 섹션들을 합칠 때는 끄세요.',
 				helpInline: true
 			}).$element : null,
-			fastInput ? new OO.ui.FieldLayout(fastInput, { label: '고속 번역: 레거시 모델 사용 (권장하지 않음)', align: 'inline' }).$element : null,
+			new OO.ui.FieldLayout(fastInput, { label: '고속 번역: 레거시 모델 사용 (WikiVault LLM 미사용 · 비권장)', align: 'inline' }).$element,
 			$('<p>').addClass('wv2-dialog-help').text('⚡ 번역 결과는 반드시 직접 확인해 주세요. 하루 사용량 제한이 있습니다.')
 		);
 		const win = WV.dialog.manager.openWindow(WV.dialog.messageDialog, {
@@ -274,11 +274,13 @@ WV.translate = {
 		});
 		const data = await Promise.resolve(win.closed);
 		if (!data || data.action !== 'accept') return null;
-		if (fastInput && fastInput.isSelected()) {
+		const fillRefs = !!(fillRefsInput && fillRefsInput.isSelected());
+		if (fastInput.isSelected()) {
 			return {
-				koTitle: '', request: '', matchParams: false, fillRefs: false, supplement: false, fast: true,
+				koTitle: '', request: '', matchParams: false, supplement: false, fast: true,
 				removeMissing: removeMissingInput.isSelected(),
-				removeMedia: removeMediaInput.isSelected()
+				removeMedia: removeMediaInput.isSelected(),
+				fillRefs
 			};
 		}
 		return {
@@ -287,7 +289,7 @@ WV.translate = {
 			removeMissing: removeMissingInput.isSelected(),
 			removeMedia: removeMediaInput.isSelected(),
 			matchParams: matchParamsInput.isSelected(),
-			fillRefs: !!(fillRefsInput && fillRefsInput.isSelected()),
+			fillRefs,
 			supplement: supplementing(),
 			fast: false
 		};
@@ -354,7 +356,7 @@ WV.translate = {
 	},
 
 	/**
-	 * 고속 번역 (legacy model): the page's wikitext through /api/fast-translate in one answer
+	 * 고속 번역 (legacy model): the wikitext of the page or part through /api/fast-translate in one answer
 	 * (no stream), then the same finish as run().
 	 */
 	async runFast(view, job, options) {
@@ -445,15 +447,20 @@ WV.translate = {
 				signal: controller.signal
 			});
 		} catch (e) {
+			WV.translateQuota.refresh(); // stopped: counted all the same
 			return ended('failed', stopped ? '번역을 중지했습니다.' : 'WikiVault 서버에 연결하지 못했습니다.');
 		}
+		WV.translateQuota.refresh();
 		if (!res.ok) {
 			let info = '';
+			let code = '';
 			try {
-				info = (await res.json()).error || '';
+				({ error: info = '', code = '' } = await res.json());
 			} catch (e) {
 				info = '';
 			}
+			const noQuota = WV.translateQuota.reason(code);
+			if (noQuota) return ended('failed', '번역하지 못했습니다: ' + noQuota);
 			if (res.status === 401) WV.auth.handleUnauthorized();
 			const reason = res.status === 401 ? 'WikiVault 로그인이 필요하거나 만료되었습니다.'
 				: res.status === 429 ? '요청이 너무 많습니다. 진행 중인 번역이 끝난 뒤 다시 해 주세요.'

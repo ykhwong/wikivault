@@ -17,7 +17,7 @@ The floating button on every wiki page opens v2. Use "v1으로 전환" in v2 and
 Main features of v2:
 
 - **Pages in tabs**: read, edit (source or visual), move, protect and delete pages, with your own wiki account and rights
-- **Translation**: any other Wikipedia into Korean, as a whole page or one section, opened as an unsaved tab to review. When a Korean page exists, it can be supplemented instead: only what it lacks is translated and added, and the changes are shown before they go to its edit tab
+- **Translation**: any other Wikipedia into Korean, as a whole page or one section, opened as an unsaved tab to review. When a Korean page exists, it can be supplemented instead: only what it lacks is translated and added, and the changes are shown before they go to its edit tab. The status bar shows how many AI translations you have left today; the fast (machine) translation is not counted
 - **Spaces**: wiki pages, a folder on your computer (Chrome or Edge), and private cloud files on the WikiVault server
 - **Explorer, outline, search and terminal**: type `help` in the terminal to list its commands
 

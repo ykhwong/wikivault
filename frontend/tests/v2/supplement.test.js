@@ -32,6 +32,7 @@ function setup({ body = '', status = 200, latest = PAGE, draft = null, tab = nul
 		publish: { TEMPLATE_RE: /WikiVault 번역 검토 필요/ },
 		preferences: { translationParams: () => ({}) },
 		auth: { headers: (h) => h, handleUnauthorized() {} },
+		translateQuota: { refresh: async () => null, reason: () => '' },
 		attribution: (uri, d, wiki, verb) => '[[' + uri + ']] (판 ' + d.revision.id + ')' + verb,
 		dialog: { alert: async (m) => { log.alerts.push(m); }, confirm: async () => confirm },
 		notify: (m) => { log.notes.push(m); },

@@ -605,6 +605,10 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-status-item:hover { background: var(--wv2-hover-bg); }
 .wv2-status-item[hidden] { display: none; }
 .wv2-status-item .wv2-icon { width: 14px; height: 14px; }
+/* AI translations left today */
+.wv2-status-quota { white-space: nowrap; }
+.wv2-status-quota[aria-busy="true"] { opacity: 0.6; }
+.wv2-status-item.wv2-status-warning { background: var(--wv2-banner-bg); color: var(--wv2-banner-fg); }
 /* Article counts (70-statusbar.js); a narrow window has the second number in the tooltip only */
 .wv2-article-count { cursor: default; white-space: nowrap; }
 .wv2-article-refresh[aria-busy="true"] .wv2-icon { animation: wv2-spin 0.8s linear infinite; }

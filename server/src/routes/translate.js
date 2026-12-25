@@ -17,6 +17,7 @@ const { InfoboxParams } = require('../services/infoboxParamService');
 const {
   fetchCheckPageJSON,
   fetchUserRights,
+  getQuota,
   checkLimit,
   getTodayKSTDate,
   incrementAndSaveUsage
@@ -73,6 +74,22 @@ function languageName(code) {
   return code;
 }
 
+// How many AI translations the user has left today: { state, limit, used, remaining }
+// (getQuota). /api/translate requires the login, and so does this; the user name comes from
+// the token only, so OAUTH_ENFORCE=false without one is a 401 too.
+router.get('/translate/quota', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.wikiUser) return res.status(401).json({ error: 'Login required.', code: 'auth_required' });
+  const { username } = req.wikiUser;
+  try {
+    const [checkPageConfig, userRights] = await Promise.all([fetchCheckPageJSON(), fetchUserRights(username)]);
+    res.json(Object.assign({ status: 'ok' }, await getQuota(checkPageConfig, username, userRights)));
+  } catch (err) {
+    serverLogger.warn('Translate quota could not be read', { username, message: err.message, code: err.code });
+    res.status(503).json({ error: 'The daily limit is unavailable.', code: 'quota_unavailable' });
+  }
+});
+
 // Translation (stream)
 // source_host: the Wikipedia the page is from, e.g. 'fr.wikipedia.org' (any Wikipedia
 // but the Korean one); English Wikipedia when not given (WikiVault v1 sends none).
@@ -120,15 +137,20 @@ router.post('/translate', async (req, res) => {
     }
     if (!limitResult.allowed) {
       return res.status(limitResult.statusCode).json({
-        error: limitResult.message || 'Access denied or daily limit reached.'
+        error: limitResult.message || 'Access denied or daily limit reached.',
+        code: limitResult.code
       });
     }
-    await incrementAndSaveUsage(getTodayKSTDate(), username);
 
-    if (hasActiveRequest(username))
-      throw new APIError(`You have reached the maximum number of active requests (${3}). Please wait for one to complete.`, 429);
-
+    // Before the call is counted: a refused request costs nothing. Answered here, not thrown:
+    // the catch below ends a request of the user, and this one has not started.
+    if (hasActiveRequest(username)) {
+      return res.status(429).json({
+        error: `You have reached the maximum number of active requests (${3}). Please wait for one to complete.`
+      });
+    }
     startRequest(username, endpoint);
+    await incrementAndSaveUsage(getTodayKSTDate(), username);
     // Titles from other Wikipedias carry their language, e.g. 'fr:Paris'
     recordTranslateEvent({ username, title: isEnglish ? title : sourceLang + ':' + title });
 

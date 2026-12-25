@@ -51,6 +51,7 @@
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
  * 59-supplement.js  기존 한국어 문서 보강: only what a Korean page lacks is translated and added to it
+ * 59-translate-quota.js  AI translations left today (status bar)
  * 59-translate.js   Translation of other Wikipedias' pages into Korean (server AI, streamed into an untitled tab)
  * 60-welcome.js     Welcome tab
  * 65-explorer.js    Explorer (sidebar)
@@ -60,7 +61,7 @@
  * 69-delete.js      Delete dialog of wiki page tabs: delete now, or request a speedy deletion
  * 69-protect.js     Protect dialog of wiki page tabs (and the terminal's pp)
  * 69-short-desc-langs.js  짧은 설명 from another language's on Wikidata, machine-translated into Korean
- * 70-statusbar.js   Status bar (article counts of kowiki, cursor Ln/Col, notification counts)
+ * 70-statusbar.js   Status bar (article counts of kowiki, cursor Ln/Col, AI translations left, notification counts)
  * 71-notifications.js Notification boxes of the status bar (Echo alerts / notices)
  * 72-preferences.js 파일 → 기본 설정 (AI / 일반 설정, shared with v1)
  * 73-publish.js     일반 문서로 게시 (move a reviewed translation to an article, interwiki)
@@ -82,6 +83,7 @@ WV.CONST = {
 		INFO: '/api/v2/info',
 		ARTICLE_COUNT: '/api/v2/article-count',
 		TRANSLATE: '/api/translate',
+		TRANSLATE_QUOTA: '/api/translate/quota',
 		// v1's legacy machine translation (Google): 제목 번역하기 and 고속 번역 (59-translate.js)
 		FAST_TRANSLATE: '/api/fast-translate',
 		STATS_SCRIPT: '/api/stats/app.js'

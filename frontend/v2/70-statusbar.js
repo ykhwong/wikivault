@@ -5,7 +5,12 @@
 // with the refresh icon. Pages without links are counted too (unlike 특수:통계); the
 // tooltip says so and gives the time of the count.
 //
-// Right: unread notification counts of the kowiki account.
+// Right: AI translations left today, "AI 번역 7/10회 남음" (59-translate-quota.js); hidden
+// without a WikiVault login. Read at the start, after every translation and when the window
+// gets focus again; a click reads it again. It stands right of the cursor position, which
+// comes and goes, so that it keeps its place.
+//
+// Then unread notification counts of the kowiki account.
 // Echo has two sections: 'alert' (bell) is shown as 중요 알림, 'message' (tray) as 알림.
 // Refreshed every few minutes and when the window gets focus again.
 // A click opens that section's box, like Wikipedia's (71-notifications.js); its
@@ -46,6 +51,12 @@ WV.statusbar = {
 			title: '줄로 이동',
 			onclick: () => this.goToLine()
 		});
+		this.quota = WV.h('button', {
+			type: 'button',
+			class: 'wv2-status-item wv2-status-quota',
+			hidden: true,
+			onclick: () => this.refreshQuota()
+		});
 		this.articlesTotal = WV.h('span', null, '전체 일반 문서 –');
 		this.articlesNonRedirects = WV.h('span', { class: 'wv2-article-nonredirects' });
 		this.articles = WV.h('span', { class: 'wv2-status-item wv2-article-count' }, this.articlesTotal, this.articlesNonRedirects);
@@ -61,6 +72,7 @@ WV.statusbar = {
 			this.articlesRefresh,
 			WV.h('span', { class: 'wv2-statusbar-spacer' }),
 			this.cursorButton,
+			this.quota,
 			this.alert.button,
 			this.message.button
 		);
@@ -71,10 +83,13 @@ WV.statusbar = {
 		this.startCursor();
 		this.refreshArticles();
 		if (mw.user.isAnon()) return;
+		WV.events.on('quota', (quota) => this.showQuota(quota));
+		WV.translateQuota.refresh();
 		this.refresh();
 		this.timer = setInterval(() => this.refresh(), WV.CONST.NOTIFICATION_REFRESH_MS);
 		window.addEventListener('focus', () => {
 			if (Date.now() - this.lastRefresh > 30 * 1000) this.refresh();
+			WV.translateQuota.refreshIfStale();
 		});
 	},
 
@@ -116,6 +131,25 @@ WV.statusbar = {
 			'두 수치 모두 막다른 문서를 포함하므로 특수:통계의 문서 수와 다를 수 있습니다.',
 			time + ' 조회'
 		].join('\n');
+	},
+
+	// --- AI translations left today ---
+
+	showQuota(quota) {
+		this.quota.hidden = !quota;
+		if (!quota) return;
+		this.quota.textContent = WV.translateQuota.label(quota);
+		this.quota.title = WV.translateQuota.tooltip(quota);
+		this.quota.classList.toggle('wv2-status-warning', WV.translateQuota.unavailable(quota));
+	},
+
+	async refreshQuota() {
+		if (this.quota.getAttribute('aria-busy')) return;
+		this.quota.setAttribute('aria-busy', 'true');
+		const quota = await WV.translateQuota.refresh();
+		this.quota.removeAttribute('aria-busy');
+		// Still shown without an answer: the server could not be asked (a lost login hides it)
+		if (!quota && !this.quota.hidden) WV.notify('남은 AI 번역 횟수를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', { type: 'error', tag: 'wv2-translate-quota' });
 	},
 
 	// --- Notifications ---

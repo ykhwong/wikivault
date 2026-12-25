@@ -9,7 +9,7 @@ const path = require('path');
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '../../v2/59-translate.js'), 'utf8');
 
-async function run({ answer, onStart = () => {} }) {
+async function run({ answer, onStart = () => {}, job = {} }) {
 	const calls = [];
 	const WV = {
 		CONST: {
@@ -28,7 +28,7 @@ async function run({ answer, onStart = () => {} }) {
 		appendStream(text) { this.text += text; },
 		async endStream(text, message) { this.text = text; this.message = message; }
 	};
-	await WV.translate.runFast(view, { wiki: 'frwiki', title: 'Paris', text: '[[Seine]]<ref>x</ref>', label: '"Paris"', section: false },
+	await WV.translate.runFast(view, { wiki: 'frwiki', title: 'Paris', text: '[[Seine]]<ref>x</ref>', label: '"Paris"', section: false, ...job },
 		{ removeMissing: true, removeMedia: false });
 	return { calls, view };
 }
@@ -41,6 +41,16 @@ test('sends the wikitext with the source wiki and what to take out', async () =>
 	}]);
 	assert.equal(view.text, '[[센강]]<ref>x</ref>\n{{WikiVault 번역 검토 필요|번역된 원문=:fr:Paris}}\n');
 	assert.equal(view.meta.translation.state, 'done');
+});
+
+test('a section: only its text, and no review template', async () => {
+	const { calls, view } = await run({
+		job: { text: '== Seine ==\nText', section: true },
+		answer: () => ({ ok: true, json: async () => ({ translatedText: '== 센강 ==\n글' }) })
+	});
+	assert.equal(calls[0].prompt, '== Seine ==\nText');
+	assert.equal(calls[0].title, 'Paris');
+	assert.equal(view.text, '== 센강 ==\n글');
 });
 
 test('a server error leaves the tab empty and says why', async () => {
