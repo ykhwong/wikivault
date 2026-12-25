@@ -648,14 +648,15 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-status-item:hover { background: var(--wv2-hover-bg); }
 .wv2-status-item[hidden] { display: none; }
 .wv2-status-item .wv2-icon { width: 14px; height: 14px; }
-/* AI translations left today */
-.wv2-status-quota { white-space: nowrap; }
+/* AI translations and searches left today */
 .wv2-status-quota[aria-busy="true"] { opacity: 0.6; }
 .wv2-status-item.wv2-status-warning { background: var(--wv2-banner-bg); color: var(--wv2-banner-fg); }
-/* Article counts (70-statusbar.js); a narrow window has the second number in the tooltip only */
-.wv2-article-count { cursor: default; white-space: nowrap; }
+/* Article counts (70-statusbar.js); a narrow window has the second number in the tooltip only,
+   and what does not fit is cut here: the other items keep their one line */
+.wv2-statusbar .wv2-status-item { flex: none; white-space: nowrap; }
+.wv2-statusbar .wv2-article-count { flex: 0 1 auto; min-width: 0; overflow: hidden; cursor: default; }
 .wv2-article-refresh[aria-busy="true"] .wv2-icon { animation: wv2-spin 0.8s linear infinite; }
-@media (max-width: 760px) { .wv2-article-nonredirects { display: none; } }
+@media (max-width: 1000px) { .wv2-article-nonredirects { display: none; } }
 /* 파일 → 기본 설정 (72-preferences.js) */
 .wv2-prefs { text-align: left; font-size: 13px; }
 .wv2-pref-section + .wv2-pref-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--wv2-border); }

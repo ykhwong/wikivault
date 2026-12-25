@@ -55,7 +55,7 @@
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
  * 59-cite.js        출처 찾기 tab: footnotes of the linked English article for sentences without a source
  * 59-supplement.js  기존 한국어 문서 보강: only what a Korean page lacks is translated and added to it
- * 59-translate-quota.js  AI translations left today (status bar)
+ * 59-translate-quota.js  AI translations and searches for sources left today (status bar)
  * 59-translate.js   Translation of other Wikipedias' pages into Korean (server AI, streamed into an untitled tab)
  * 60-welcome.js     Welcome tab
  * 64-recent-changes.js  최근 바뀜 sidebar (right): live recent changes of kowiki, most viewed articles
@@ -92,6 +92,7 @@ WV.CONST = {
 		// v1's legacy machine translation (Google): 제목 번역하기 and 고속 번역 (59-translate.js)
 		FAST_TRANSLATE: '/api/fast-translate',
 		CITE: '/api/v2/cite/', // 출처 찾기 (59-cite.js)
+		CITE_QUOTA: '/api/v2/cite/quota',
 		STATS_SCRIPT: '/api/stats/app.js'
 	},
 	// 환영합니다 → 유용한 링크 (as in v1): kowiki's most viewed articles of last month

@@ -1,11 +1,16 @@
-// How many AI translations (/api/translate) the user has left today: GET /api/translate/quota.
-// Shown in the status bar (70-statusbar.js) only: the 번역 dialog stays the same when none is
-// left, and the server refuses the translation then (59-translate.js says why).
+// How many AI translations (/api/translate) and how many searches of 출처 찾기 (59-cite.js)
+// the user has left today. The server counts them apart, and so they are shown apart: both in
+// the status bar (70-statusbar.js), the searches also in their tab. The 번역 dialog stays the
+// same when none is left, and the server refuses the translation then (59-translate.js says why).
 //
 // A quota: { state: 'ok'|'used_up'|'not_allowed'|'blocked', limit, used, remaining };
 // limit and remaining are null for unlimited users.
 
 WV.translateQuota = {
+	NAME: 'AI 번역',
+	OBJECT: 'AI 번역을',
+	API: 'TRANSLATE_QUOTA', // of WV.CONST.API
+	EVENT: 'quota',
 	TIMEOUT_MS: 15 * 1000,
 	STALE_MS: 60 * 1000,
 
@@ -25,7 +30,7 @@ WV.translateQuota = {
 		try {
 			if (await WV.auth.whenVerified()) {
 				this.lastFetch = Date.now();
-				const res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.TRANSLATE_QUOTA, {
+				const res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API[this.API], {
 					headers: WV.auth.headers(),
 					signal: AbortSignal.timeout(this.TIMEOUT_MS)
 				});
@@ -37,12 +42,12 @@ WV.translateQuota = {
 			}
 			known = true; // not logged in: nothing to show
 		} catch (e) {
-			console.warn('WikiVault v2: failed to load the translation quota', e);
+			console.warn('WikiVault v2: failed to load the quota of ' + this.NAME, e);
 			quota = null;
 		}
 		if (known && request === this.request) {
 			this.current = quota;
-			WV.events.emit('quota', quota);
+			WV.events.emit(this.EVENT, quota);
 		}
 		return quota;
 	},
@@ -52,7 +57,7 @@ WV.translateQuota = {
 		if (Date.now() - this.lastFetch > this.STALE_MS) this.refresh();
 	},
 
-	/** No AI translation today? (the status bar has a warning color then) */
+	/** None today? (the status bar has a warning color then) */
 	unavailable(quota) {
 		return !!quota && quota.state !== 'ok';
 	},
@@ -64,25 +69,42 @@ WV.translateQuota = {
 		blocked: () => 'AI 번역 사용이 차단된 계정입니다. 고속 번역만 사용할 수 있습니다.'
 	},
 
-	/** Why there is no AI translation, '' when there is */
+	/** Why there is none, '' when there is */
 	reason(state, limit) {
 		return Object.hasOwn(this.REASONS, state) ? this.REASONS[state](limit) : '';
 	},
 
 	/** Text of the status bar: what is left, or for unlimited users what they used today */
 	label(quota) {
-		if (quota.state === 'blocked' || quota.state === 'not_allowed') return 'AI 번역 사용 불가';
-		if (quota.limit === null) return 'AI 번역 ' + quota.used + '회 (제한 없음)';
-		return 'AI 번역 ' + quota.remaining + '/' + quota.limit + '회 남음';
+		if (quota.state === 'blocked' || quota.state === 'not_allowed') return this.NAME + ' 사용 불가';
+		if (quota.limit === null) return this.NAME + ' ' + quota.used + '회 (제한 없음)';
+		return this.NAME + ' ' + quota.remaining + '/' + quota.limit + '회 남음';
 	},
+
+	// What counts, for the tooltip
+	NOTE: '문서 전체·섹션·보강 번역이 각각 1회이며, v1에서 한 번역도 포함됩니다. 고속 번역은 세지 않습니다.',
 
 	/** Tooltip of the status bar */
 	tooltip(quota) {
 		return [
-			this.reason(quota.state, quota.limit) || '오늘 AI 번역을 ' + quota.used + '회 사용했습니다.',
-			quota.limit ? '문서 전체·섹션·보강 번역이 각각 1회이며, v1에서 한 번역도 포함됩니다. 고속 번역은 세지 않습니다.' : null,
+			this.reason(quota.state, quota.limit) || '오늘 ' + this.OBJECT + ' ' + quota.used + '회 사용했습니다.',
+			quota.limit ? this.NOTE : null,
 			quota.limit ? '매일 0시(한국 시간)에 초기화됩니다.' : null,
 			'누르면 새로 고칩니다.'
 		].filter(Boolean).join('\n');
 	}
+};
+
+WV.citeQuota = {
+	...WV.translateQuota,
+	NAME: 'AI 출처 찾기',
+	OBJECT: 'AI 출처 찾기를',
+	API: 'CITE_QUOTA',
+	EVENT: 'cite-quota',
+	REASONS: {
+		used_up: (limit) => '오늘의 AI 출처 찾기 횟수' + (limit ? '(' + limit + '회)' : '') + '를 모두 사용했습니다. 내일 0시(한국 시간)에 초기화됩니다.',
+		not_allowed: () => '출처 찾기를 사용할 권한이 없는 계정입니다.',
+		blocked: () => '출처 찾기 사용이 차단된 계정입니다.'
+	},
+	NOTE: '검색 한 번이 1회이며, AI 번역 횟수와 따로 셉니다.'
 };

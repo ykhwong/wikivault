@@ -5,10 +5,10 @@
 // with the refresh icon. Pages without links are counted too (unlike 특수:통계); the
 // tooltip says so and gives the time of the count.
 //
-// Right: AI translations left today, "AI 번역 7/10회 남음" (59-translate-quota.js); hidden
-// without a WikiVault login. Read at the start, after every translation and when the window
-// gets focus again; a click reads it again. It stands right of the cursor position, which
-// comes and goes, so that it keeps its place.
+// Right: AI translations and searches for sources left today, "AI 번역 7/10회 남음" and
+// "AI 출처 찾기 7/10회 남음" (59-translate-quota.js); hidden without a WikiVault login. Read at
+// the start, after every use and when the window gets focus again; a click reads it again.
+// They stand right of the cursor position, which comes and goes, so that they keep their place.
 //
 // Then unread notification counts of the kowiki account.
 // Echo has two sections: 'alert' (bell) is shown as 중요 알림, 'message' (tray) as 알림.
@@ -51,11 +51,15 @@ WV.statusbar = {
 			title: '줄로 이동',
 			onclick: () => this.goToLine()
 		});
-		this.quota = WV.h('button', {
-			type: 'button',
-			class: 'wv2-status-item wv2-status-quota',
-			hidden: true,
-			onclick: () => this.refreshQuota()
+		this.quotas = [WV.translateQuota, WV.citeQuota].map((source) => {
+			const quota = { source };
+			quota.button = WV.h('button', {
+				type: 'button',
+				class: 'wv2-status-item wv2-status-quota',
+				hidden: true,
+				onclick: () => this.refreshQuota(quota)
+			});
+			return quota;
 		});
 		this.articlesTotal = WV.h('span', null, '전체 일반 문서 –');
 		this.articlesNonRedirects = WV.h('span', { class: 'wv2-article-nonredirects' });
@@ -72,7 +76,7 @@ WV.statusbar = {
 			this.articlesRefresh,
 			WV.h('span', { class: 'wv2-statusbar-spacer' }),
 			this.cursorButton,
-			this.quota,
+			...this.quotas.map((quota) => quota.button),
 			this.alert.button,
 			this.message.button
 		);
@@ -83,13 +87,15 @@ WV.statusbar = {
 		this.startCursor();
 		this.refreshArticles();
 		if (mw.user.isAnon()) return;
-		WV.events.on('quota', (quota) => this.showQuota(quota));
-		WV.translateQuota.refresh();
+		this.quotas.forEach((quota) => {
+			WV.events.on(quota.source.EVENT, (left) => this.showQuota(quota, left));
+			quota.source.refresh();
+		});
 		this.refresh();
 		this.timer = setInterval(() => this.refresh(), WV.CONST.NOTIFICATION_REFRESH_MS);
 		window.addEventListener('focus', () => {
 			if (Date.now() - this.lastRefresh > 30 * 1000) this.refresh();
-			WV.translateQuota.refreshIfStale();
+			this.quotas.forEach((quota) => quota.source.refreshIfStale());
 		});
 	},
 
@@ -133,23 +139,24 @@ WV.statusbar = {
 		].join('\n');
 	},
 
-	// --- AI translations left today ---
+	// --- AI translations and searches left today ---
 
-	showQuota(quota) {
-		this.quota.hidden = !quota;
-		if (!quota) return;
-		this.quota.textContent = WV.translateQuota.label(quota);
-		this.quota.title = WV.translateQuota.tooltip(quota);
-		this.quota.classList.toggle('wv2-status-warning', WV.translateQuota.unavailable(quota));
+	/** @param {{ source: object, button: Element }} quota of this.quotas; left: its new number */
+	showQuota({ source, button }, left) {
+		button.hidden = !left;
+		if (!left) return;
+		button.textContent = source.label(left);
+		button.title = source.tooltip(left);
+		button.classList.toggle('wv2-status-warning', source.unavailable(left));
 	},
 
-	async refreshQuota() {
-		if (this.quota.getAttribute('aria-busy')) return;
-		this.quota.setAttribute('aria-busy', 'true');
-		const quota = await WV.translateQuota.refresh();
-		this.quota.removeAttribute('aria-busy');
+	async refreshQuota({ source, button }) {
+		if (button.getAttribute('aria-busy')) return;
+		button.setAttribute('aria-busy', 'true');
+		const left = await source.refresh();
+		button.removeAttribute('aria-busy');
 		// Still shown without an answer: the server could not be asked (a lost login hides it)
-		if (!quota && !this.quota.hidden) WV.notify('남은 AI 번역 횟수를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', { type: 'error', tag: 'wv2-translate-quota' });
+		if (!left && !button.hidden) WV.notify('남은 ' + source.NAME + ' 횟수를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', { type: 'error', tag: 'wv2-' + source.EVENT });
 	},
 
 	// --- Notifications ---

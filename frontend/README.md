@@ -17,8 +17,8 @@ The floating button on every wiki page opens v2. Use "v1으로 전환" in v2 and
 Main features of v2:
 
 - **Pages in tabs**: read, edit (source or visual), move, protect and delete pages, with your own wiki account and rights
-- **Translation**: any other Wikipedia into Korean, as a whole page or one section, opened as an unsaved tab to review. When a Korean page exists, it can be supplemented instead: only what it lacks is translated and added, and the changes are shown before they go to its edit tab. The status bar shows how many AI translations you have left today; the fast (machine) translation is not counted
-- **Finding sources** (출처 찾기, in the toolbar of a Korean article): for sentences without a footnote, an AI looks for the same statement in the linked English article and offers its footnotes. You check the source and adopt it; the footnotes then go to the article's edit tab, unsaved. It has its own daily limit, shown in its tab. The welcome tab suggests articles tagged as needing sources (출처 제안)
+- **Translation**: any other Wikipedia into Korean, as a whole page or one section, opened as an unsaved tab to review. When a Korean page exists, it can be supplemented instead: only what it lacks is translated and added, and the changes are shown before they go to its edit tab. The status bar shows how many AI translations and how many searches for sources you have left today, counted apart; the fast (machine) translation is not counted
+- **Finding sources** (출처 찾기, in the toolbar of a Korean article): for sentences without a footnote, an AI looks for the same statement in the linked English article and offers its footnotes. You check the source and adopt it; the footnotes then go to the article's edit tab, unsaved. It has its own daily limit, shown in its tab and in the status bar. The welcome tab suggests articles tagged as needing sources (출처 제안)
 - **Spaces**: wiki pages, a folder on your computer (Chrome or Edge), and private cloud files on the WikiVault server
 - **Explorer, outline, search and terminal**: type `help` in the terminal to list its commands
 

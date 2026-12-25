@@ -84,21 +84,7 @@ WV.cite = {
 
 	// --- The server ---
 
-	/** Searches left today, like WV.translateQuota but counted apart; null: not known */
-	async quota() {
-		try {
-			if (!await WV.auth.whenVerified()) return null;
-			const res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.CITE + 'quota', {
-				headers: WV.auth.headers(), signal: AbortSignal.timeout(15 * 1000)
-			});
-			if (!res.ok) throw new Error('HTTP ' + res.status);
-			return await res.json();
-		} catch (e) {
-			console.warn('WikiVault v2: failed to load the quota of 출처 찾기', e);
-			return null;
-		}
-	},
-
+	/** In the tab: what is left, or why there is nothing (WV.citeQuota) */
 	quotaLabel(quota) {
 		if (!quota) return '';
 		if (quota.state === 'blocked' || quota.state === 'not_allowed') return this.REASONS[quota.state];
@@ -327,13 +313,15 @@ WV.CiteView = class {
 			WV.h('h1', null, '출처 찾기: ', WV.tabLink(this.pageUri, WV.wikiUrl(WV.CONST.HOME_WIKI, this.pageTitle), null, this.pageTitle)),
 			this.introEl, this.statusEl, this.bodyEl));
 		this.draw();
-		this.showQuota();
+		this.showQuota(WV.citeQuota.current);
+		this.offQuota = WV.events.on(WV.citeQuota.EVENT, (quota) => this.showQuota(quota));
+		WV.citeQuota.refresh();
 		this.reload();
 	}
 
-	async showQuota() {
-		const quota = await WV.cite.quota();
-		if (quota) this.quotaEl.textContent = WV.cite.quotaLabel(quota);
+	/** The same number as in the status bar */
+	showQuota(quota) {
+		this.quotaEl.textContent = WV.cite.quotaLabel(quota);
 	}
 
 	/** Reads the article again; what was found for sentences that are still in it stays */
@@ -627,6 +615,7 @@ WV.CiteView = class {
 				if (this.disposed) return;
 				if (event === 'source') {
 					run.id = data.run_id;
+					WV.citeQuota.refresh(); // counted now
 					run.url = data.url;
 					run.summary = WV.attribution(WV.uri.wiki(WV.cite.SOURCE_WIKI, data.title),
 						{ title: data.title, revision: { id: data.revid } }, WV.CONST.HOME_WIKI, '의 각주로 출처 추가');
@@ -645,6 +634,7 @@ WV.CiteView = class {
 		} finally {
 			clearTimeout(timer);
 			this.running = null;
+			if (!run.id) WV.citeQuota.refresh(); // refused, or stopped before it was known
 		}
 		if (this.disposed) return;
 		const any = chosen.some((s) => s.result);
@@ -659,7 +649,6 @@ WV.CiteView = class {
 		else if (!any && running.refused) this.mode = 'pick';
 		this.limitSelection();
 		this.draw();
-		this.showQuota();
 	}
 
 	/** Results of the quick check, or of the deep one that replace them */
@@ -715,6 +704,7 @@ WV.CiteView = class {
 
 	dispose() {
 		this.disposed = true;
+		if (this.offQuota) this.offQuota();
 		this.stop();
 	}
 };

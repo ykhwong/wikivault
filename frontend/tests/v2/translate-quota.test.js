@@ -17,7 +17,7 @@ const answer = (status, body) => ({ ok: status === 200, status, json: async () =
 function setup(fetch, verified = true) {
 	const emitted = [];
 	const WV = {
-		CONST: { MAIN_URI: 'https://server.test', API: { TRANSLATE: '/api/translate', TRANSLATE_QUOTA: '/api/translate/quota' }, WIKIS: {} },
+		CONST: { MAIN_URI: 'https://server.test', API: { TRANSLATE: '/api/translate', TRANSLATE_QUOTA: '/api/translate/quota', CITE_QUOTA: '/api/v2/cite/quota' }, WIKIS: {} },
 		auth: { whenVerified: async () => verified, headers: (h) => ({ ...h, Authorization: 'Bearer t' }), handleUnauthorized() {} },
 		events: { emit: (name, value) => { emitted.push([name, value]); } }
 	};
@@ -83,6 +83,19 @@ test('labels, and when there is no AI translation', () => {
 	assert.equal(quota.reason('ok'), '');
 	assert.equal(quota.reason(undefined), '');
 	assert.doesNotMatch(quota.tooltip(unlimited), /초기화/);
+});
+
+test('searches for sources are read and shown apart from translations', async () => {
+	const left = { state: 'ok', limit: 50, used: 17, remaining: 33 };
+	const { WV, quota, emitted } = setup(async (url) => answer(200, url.endsWith('/api/v2/cite/quota') ? left : OK));
+	await Promise.all([quota.refresh(), WV.citeQuota.refresh()]);
+	assert.deepEqual([quota.current, WV.citeQuota.current], [OK, left]);
+	assert.deepEqual(Object.fromEntries(emitted), { quota: OK, 'cite-quota': left });
+	assert.equal(quota.label(OK), 'AI 번역 7/10회 남음');
+	assert.equal(WV.citeQuota.label(left), 'AI 출처 찾기 33/50회 남음');
+	assert.match(quota.tooltip(OK), /^오늘 AI 번역을 3회 사용했습니다/);
+	assert.match(WV.citeQuota.tooltip(left), /^오늘 AI 출처 찾기를 17회 사용했습니다[^]*따로 셉니다/);
+	assert.doesNotMatch(WV.citeQuota.tooltip({ state: 'used_up', limit: 50, used: 50, remaining: 0 }), /고속 번역|섹션/);
 });
 
 async function refused(status, body) {
