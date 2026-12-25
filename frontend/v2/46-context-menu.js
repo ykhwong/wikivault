@@ -3,7 +3,7 @@
 // iOS sends no 'contextmenu' event and keeps its own selection bubble.
 //
 //   WV.editMenu.init(root)          every text box of the UI (search, dialogs, popups…):
-//                                   잘라내기, 복사, 붙여넣기; every text to read (READABLE): 복사
+//                                   잘라내기, 복사, 붙여넣기; every text to read (WV.CONST.READABLE): 복사
 //   WV.editMenu.forSource(editor)   CodeMirror                 (53-source-editor.js)
 //   WV.editMenu.forTerminal(term)                              (67-terminal.js)
 //   WV.editMenu.forFrame(iframe)    the wiki's editors and pages in frames
@@ -35,10 +35,6 @@ WV.editMenu = {
 	lastCopy: null, // what a kowiki editor put on the clipboard last, see remember()
 	resolvers: new WeakMap(), // element or document → its resolve(), see attach()
 
-	// Page text (read mode, both previews, fetched special pages), lists of special
-	// pages, search results, a translation being written
-	READABLE: '.wv2-wiki-page, .wv2-special-body, .wv2-search-page, .wv2-untitled-stream',
-
 	/** Called once, when the UI is built */
 	init(root) {
 		// The document: some dialogs of the wiki's toolbar lie outside root
@@ -46,7 +42,7 @@ WV.editMenu = {
 			if (root.hidden) return null;
 			const field = this.fieldTarget(at);
 			if (field) return field;
-			const text = at.closest(this.READABLE);
+			const text = at.closest(WV.CONST.READABLE);
 			if (!text || at.closest('input, textarea, select')) return null;
 			return this.readTarget(at, text);
 		});

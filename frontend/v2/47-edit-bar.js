@@ -23,6 +23,7 @@ Object.assign(WV.editMenu, {
 			if (e.detail === 0) hold();
 		}, true);
 		this.listenForReplace(document);
+		this.listenForSelectAll();
 	},
 
 	hold() {
@@ -96,7 +97,7 @@ Object.assign(WV.editMenu, {
 		const shown = (root, selector) => Array.from(root.querySelectorAll(selector)).find((el) => el.getClientRects().length);
 		const editor = shown(tab.panelEl, '.wv2-source-editor');
 		if (editor) return this.targetAt(shown(editor, '.cm-content, .wv2-source-textarea'));
-		const text = shown(tab.panelEl, this.READABLE);
+		const text = shown(tab.panelEl, WV.CONST.READABLE);
 		const frame = shown(tab.panelEl, 'iframe');
 		// (a frame inside a text is the box for a reply; a text beside a frame, its preview)
 		if (!frame || (text && text.contains(frame))) return this.targetAt(text);
@@ -168,6 +169,26 @@ Object.assign(WV.editMenu, {
 			}
 			await new Promise((resolve) => setTimeout(resolve, 50));
 		}
+	},
+
+	/**
+	 * Ctrl+A outside the text boxes and editors: the text of the open tab. The browser would
+	 * take every text of the document, also the wiki's page behind the UI. Never the contents
+	 * of an editor that does not have the focus: the next key would replace them.
+	 */
+	listenForSelectAll() {
+		document.addEventListener('keydown', (e) => {
+			if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.defaultPrevented || WV.app.root.hidden) return;
+			// With the Korean keyboard on, key may be a Hangul letter
+			if (/^[a-z]$/i.test(e.key) ? e.key.toLowerCase() !== 'a' : e.code !== 'KeyA') return;
+			const NO_TEXT = '[type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]';
+			if (e.target.isContentEditable || e.target.matches('textarea, input:not(' + NO_TEXT + ')')) return;
+			e.preventDefault();
+			if (WV.dialog.isOpen()) return;
+			const target = this.current() || this.tabTarget();
+			// (focusForCopy: printed text of the terminal is selected)
+			if (target && (target.paste === undefined || target.focusForCopy)) this.act(target, 'selectAll');
+		});
 	},
 
 	/** Ctrl+H, which no editor has (the browser would open its history); the other keys work by themselves */

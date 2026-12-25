@@ -28,7 +28,7 @@
  * 30-styles.js      CSS
  * 40-dialogs.js     OOUI dialogs inside the full-screen UI
  * 41-menu.js        Menu bar
- * 45-browser-guards.js  No leaving by the browser's back button, no browser context menu
+ * 45-browser-guards.js  No leaving by the browser's back button, no browser context menu, no dragging of the interface
  * 46-context-menu.js  WikiVault's own context menu: 잘라내기 / 복사 / 붙여넣기, and links; also draws that of the tabs
  *   47-edit-bar.js    편집 in the menu bar: the same, 실행 취소, 찾기, 바꾸기, 모두 선택…
  * 50-tabs.js        Tabs and their context menu, URL hash, beforeunload
@@ -93,6 +93,10 @@ WV.CONST = {
 	},
 	// 환영합니다 → 유용한 링크 (as in v1): kowiki's most viewed articles of last month
 	TOP_VIEWED_URL: 'https://stats.wikimedia.org/#/ko.wikipedia.org/reading/top-viewed-articles/normal|table|last-month|(access)~desktop*mobile-app*mobile-web|daily',
+	// Texts to read: page text (read mode, both previews, fetched special pages), lists of
+	// special pages, search results, a translation being written, 비교. They can be selected
+	// (30-styles.js) and have 복사 in the context menu (46-context-menu.js).
+	READABLE: '.wv2-wiki-page, .wv2-special-body, .wv2-search-page, .wv2-untitled-stream, .wv2-compare',
 	// The tool runs on kowiki only; other wikis are opened in tabs.
 	HOME_WIKI: 'kowiki',
 	// Statistics page of WikiVault on the home wiki (drawn by gadget.js there). In v2 it

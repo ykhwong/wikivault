@@ -69,7 +69,7 @@ WV.NIGHT_VARS = `
  * editor's frame: there WikiVault's variables do not exist, the wiki's colors take over.
  */
 WV.SECTION_ICON_CSS = `
-.wv2-section-icons { display: inline-flex; gap: 2px; vertical-align: middle; user-select: none; }
+.wv2-section-icons { display: inline-flex; gap: 2px; vertical-align: middle; -webkit-user-select: none; user-select: none; }
 .wv2-section-icon {
 	display: inline-flex;
 	align-items: center;
@@ -159,6 +159,16 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	line-height: 1.4;
 }
 #wv2-root[hidden] { display: none; }
+
+/* Selecting by mouse: off for the interface, on where there is text to read or write.
+   The value is inherited, so new parts of the interface need nothing of their own.
+   (-webkit-: Safari knows only that one, and text boxes there cannot be typed in without "text") */
+#wv2-root { -webkit-user-select: none; user-select: none; }
+#wv2-root :is(${WV.CONST.READABLE}),
+#wv2-root :is(.wv2-term, .wv2-page-banner > span, .wv2-placeholder, .oo-ui-messageDialog-message) { -webkit-user-select: text; user-select: text; }
+/* Controls that lie in such a text */
+#wv2-root :is(button, select, label:not(.oo-ui-messageDialog-message), .oo-ui-fieldLayout-header, .oo-ui-buttonElement, .wv2-prefs, .wv2-lead-box, .wv2-special-controls, .wv2-term-prompt) { -webkit-user-select: none; user-select: none; }
+#wv2-root :is(input, textarea, [contenteditable="true"], .cm-content) { -webkit-user-select: text; user-select: text; }
 /* Rendered wiki HTML (.wv2-wiki-html) and CodeMirror keep their own styles */
 #wv2-root :is(*, *::before, *::after):not(.wv2-wiki-html *, .cm-editor *) { box-sizing: border-box; }
 /* OOUI buttons are <a> elements: they keep OOUI's own colors (e.g. white text on a primary button) */
@@ -178,7 +188,6 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	padding: 0 0 0 12px;
 	background: var(--wv2-titlebar-bg);
 	color: var(--wv2-titlebar-fg);
-	user-select: none;
 }
 .wv2-logo { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 2px; color: var(--wv2-titlebar-accent); font-weight: 600; }
 .wv2-logo .wv2-icon { width: 20px; height: 20px; }
@@ -337,7 +346,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-submenu .wv2-menu-shortcut { white-space: nowrap; }
 .wv2-submenu .wv2-menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 잘라내기 / 복사 / 붙여넣기 (46-context-menu.js), above popups and dialogs; taller entries for a finger, which has no Ctrl key */
-.wv2-context-menu { z-index: 200; min-width: 180px; user-select: none; }
+.wv2-context-menu { z-index: 200; min-width: 180px; }
 @media (pointer: coarse) {
 	.wv2-context-menu { min-width: 140px; }
 	.wv2-context-menu .wv2-menu-entry { height: 42px; }
@@ -495,7 +504,6 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	border-bottom: 0;
 	color: var(--wv2-tabbar-fg);
 	cursor: pointer;
-	user-select: none;
 }
 .wv2-tab:not(.wv2-active):hover { color: var(--wv2-fg); }
 /* Short line between two inactive tabs */
@@ -624,7 +632,6 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	background: var(--wv2-statusbar-bg);
 	color: var(--wv2-statusbar-fg);
 	font-size: 12px;
-	user-select: none;
 }
 .wv2-statusbar-spacer { flex: 1; }
 .wv2-status-item {
@@ -778,7 +785,6 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	height: 26px;
 	padding: 0 12px 0 16px;
 	cursor: pointer;
-	user-select: none;
 	white-space: nowrap;
 }
 .wv2-explorer-item:hover { background: var(--wv2-hover-bg); }

@@ -1,5 +1,5 @@
 // What the browser does by itself and must not do while the full-screen UI is open:
-// going back in the history, and its own context menu.
+// going back in the history, its own context menu, and dragging parts of the interface.
 
 /**
  * Keeps the browser's back button (also Alt+←, the mouse's back button, swipes) from
@@ -114,11 +114,43 @@ WV.contextMenu = {
 	}
 };
 
+/**
+ * Links and pictures of the interface cannot be dragged away (selecting its text is off in
+ * 30-styles.js), and what is dropped on it does nothing: the browser would open a dropped
+ * file or link in place of WikiVault. Texts to read and to write keep the browser's own
+ * drag and drop. Frames look after themselves.
+ */
+WV.dragGuard = {
+	WRITABLE: 'input, textarea, [contenteditable="true"], .cm-content',
+
+	init(root) {
+		document.addEventListener('dragstart', (e) => {
+			// Selected text is dragged by its text node
+			const at = e.target.nodeType === Node.ELEMENT_NODE ? e.target : e.target.parentElement;
+			if (!at || !root.contains(at)) return;
+			// draggable: made to be dragged, e.g. the chips of an OOUI widget
+			if (at.closest(this.WRITABLE + ', .wv2-term, [draggable="true"], ' + WV.CONST.READABLE)) return;
+			e.preventDefault();
+		}, true);
+		// Not in the capture phase: an editor that takes the drop itself comes first
+		['dragover', 'drop'].forEach((name) => document.addEventListener(name, (e) => {
+			if (root.hidden || e.defaultPrevented) return;
+			const at = e.target.nodeType === Node.ELEMENT_NODE ? e.target : e.target.parentElement;
+			const field = at && at.closest(this.WRITABLE);
+			if (field && (field.type === 'file' || !e.dataTransfer.types.includes('Files'))) return;
+			e.preventDefault();
+			// (over a text the editor may still take the file when it is dropped)
+			if (!field) e.dataTransfer.dropEffect = 'none';
+		}));
+	}
+};
+
 WV.browserGuards = {
 	/** Called once, when the UI is built */
 	init(root) {
 		WV.backGuard.init();
 		WV.contextMenu.block(document);
+		WV.dragGuard.init(root);
 		// Every page loaded in any frame of the UI (load does not bubble: capture)
 		root.addEventListener('load', (e) => {
 			if (e.target.tagName !== 'IFRAME') return;
