@@ -18,7 +18,8 @@
 //
 // What the user may do comes from the target wiki (intestactions, 26-spaces.js read()):
 // without edit rights the source editor is read-only (copying still works).
-// Protected pages show a lock and the protection level on the tab.
+// Protected pages show a lock on the tab; the protection level is in its tooltip and on the
+// bar under the tabs.
 //
 // The text is kept as a draft in IndexedDB (23-drafts.js) while it has unsaved changes;
 // reopening the page restores it, and saving it still checks for edits made since the

@@ -23,7 +23,7 @@ WV.tabs = {
 	 * type.create(uri, parsedUri, ctx) -> view
 	 *   view: { title: string, tooltip?: string, breadcrumb?: string, render(panelEl, toolbarEl?),
 	 *           persist?: false (left out of the URL hash),
-	 *           badge?: string (e.g. protection level, shown with a lock),
+	 *           badge?: string (e.g. protection level; the tab shows only a lock, this is its aria-label),
 	 *           save?(), canBatchSave?(), saveWith?(choice), needsSummary?: false (private files),
 	 *           outline?: WV.Outline (section headings for the sidebar and breadcrumb, 63-outline.js),
  *           onActivate?(), dispose?() }
@@ -154,7 +154,7 @@ WV.tabs = {
 		// Tabs reopened from the URL hash were recorded when they were first opened
 		if (!options.restoring) WV.recentTabs.record(uri, tab.view.title);
 
-		tab.badgeEl = WV.h('span', { class: 'wv2-tab-badge', hidden: true });
+		tab.badgeEl = WV.h('span', { class: 'wv2-tab-badge', role: 'img', hidden: true });
 		tab.labelEl = WV.h('span', { class: 'wv2-tab-label' });
 		const closeButton = WV.h('button', {
 			type: 'button',
@@ -222,7 +222,8 @@ WV.tabs = {
 	renderTab(tab) {
 		tab.labelEl.textContent = tab.view.title;
 		tab.badgeEl.hidden = !tab.view.badge;
-		tab.badgeEl.textContent = tab.view.badge ? '🔒 ' + tab.view.badge : '';
+		tab.badgeEl.textContent = tab.view.badge ? '🔒' : '';
+		tab.badgeEl.setAttribute('aria-label', tab.view.badge || '');
 		tab.tabEl.title = tab.view.tooltip || tab.uri;
 		tab.tabEl.classList.toggle('wv2-dirty', tab.dirty);
 		if (tab.id === this.activeId) this.refreshBreadcrumb();
