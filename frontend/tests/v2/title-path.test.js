@@ -142,3 +142,19 @@ test('folderInfo and display names', () => {
 	assert.equal(tp.isPageFile('A.wiki'), true);
 	assert.equal(tp.isPageFile('A.txt'), false);
 });
+
+test('partsOf: folders and name under the namespace', () => {
+	assert.deepEqual(tp.partsOf('사용자:이름/연습장/A', ko), ['이름', '연습장', 'A']);
+	assert.deepEqual(tp.partsOf('AC/DC', ko), ['AC/DC']);
+	assert.deepEqual(tp.partsOf('토론:컴퓨터/보존1', ko), ['컴퓨터', '보존1']);
+});
+
+test('splitFolder: typed text into folders and the start of a name', () => {
+	assert.deepEqual(tp.splitFolder(2, '', ko), { dir: [], prefix: '' });
+	assert.deepEqual(tp.splitFolder(2, '이름', ko), { dir: [], prefix: '이름' });
+	assert.deepEqual(tp.splitFolder(2, '이름/', ko), { dir: ['이름'], prefix: '' });
+	assert.deepEqual(tp.splitFolder(2, 'example/연습장/a', ko), { dir: ['Example', '연습장'], prefix: 'a' });
+	assert.deepEqual(tp.splitFolder(2, '이름/WikiVault/AC/D', ko), { dir: ['이름', 'WikiVault'], prefix: 'AC/D' });
+	assert.deepEqual(tp.splitFolder(0, 'AC/D', ko), { dir: [], prefix: 'AC/D' });
+	assert.deepEqual(tp.splitFolder(1, '컴퓨터/보존', ko), { dir: ['컴퓨터'], prefix: '보존' });
+});

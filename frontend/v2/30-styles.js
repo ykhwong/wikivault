@@ -716,11 +716,16 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-explorer .wv2-input { height: 28px; padding: 0 8px; }
 .wv2-explorer { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 12px 8px 16px; }
 .wv2-explorer-row { display: flex; align-items: center; gap: 8px; }
-.wv2-explorer-row select { flex: 1; }
+.wv2-explorer-row select { flex: 1 1 0; }
 .wv2-explorer-shortcuts { color: var(--wv2-fg-muted); font-size: 12px; }
 .wv2-explorer-shortcuts:empty { display: none; }
 .wv2-explorer-pathbar { gap: 6px; }
 .wv2-explorer-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* Wiki folders: 사용자 / 이름 / 연습장; the folder shown gives way last */
+.wv2-explorer-crumbs { display: flex; align-items: baseline; min-width: 0; }
+.wv2-explorer-crumbs > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-explorer-crumbs > .wv2-explorer-crumb-current { flex-shrink: 0.2; }
+.wv2-explorer-crumbs > .wv2-explorer-crumb-sep { flex: none; padding: 0 4px; font-weight: normal; color: var(--wv2-fg-muted); }
 .wv2-explorer-search[hidden] { display: none; }
 .wv2-explorer-list {
 	flex: 1;
@@ -821,8 +826,23 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 .wv2-explorer-filebar { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .wv2-explorer-spaceinfo { color: var(--wv2-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv2-explorer-item.wv2-other:not(.wv2-selected) { color: var(--wv2-fg-muted); }
-.wv2-explorer-open { flex: none; width: 20px; height: 20px; border: 0; background: none; opacity: 0.7; }
-.wv2-explorer-open:hover { opacity: 1; }
+/* A page with subpages: into its folder, up to the edge of the row */
+.wv2-explorer-enter {
+	flex: none;
+	align-self: stretch;
+	display: inline-flex;
+	align-items: center;
+	margin-right: -12px;
+	padding: 0 6px 0 8px;
+	border: 0;
+	border-left: 1px solid var(--wv2-border);
+	background: none;
+	color: var(--wv2-link);
+	cursor: pointer;
+}
+.wv2-explorer-enter:hover, .wv2-explorer-enter:focus-visible { background: var(--wv2-selection-bg); color: var(--wv2-selection-fg); }
+.wv2-explorer-enter .wv2-icon + .wv2-icon { width: 12px; height: 12px; }
+.wv2-explorer-item.wv2-self .wv2-explorer-label { font-weight: 600; }
 .wv2-explorer-gate { padding: 8px 16px; white-space: normal; }
 .wv2-explorer-gate p { margin: 0 0 8px; color: var(--wv2-fg-muted); line-height: 1.5; }
 .wv2-explorer-gate-actions { display: flex; flex-wrap: wrap; gap: 6px; }

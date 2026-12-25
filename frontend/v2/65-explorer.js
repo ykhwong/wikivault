@@ -1,15 +1,22 @@
 // Explorer (design §6), in the sidebar.
 //   Space: 위키 / 로컬 / 클라우드
+//   In every space a page comes before its subpages: a page with a folder of the same
+//   name is one row that opens the page, with a folder button on the right (→ key) that
+//   goes into the folder; there the page itself is the first row, in bold. Only a folder
+//   without such a page has the folder icon on the left and is entered by its name.
 //   Local and cloud spaces (27-file-spaces.js): the real folders and files, no
-//   '.wiki' shown; a page and a folder of the same name ('A.wiki' + 'A/') are one
-//   folder you can also open as a page. Other files of a local folder are listed
-//   but cannot be opened. 새 문서 / 새 폴더 create in the folder shown; the search
+//   '.wiki' shown ('A.wiki' + 'A/' are such a page with a folder); folders first.
+//   Other files of a local folder are listed but cannot be opened. 새 문서 / 새 폴더 create in the folder shown; the search
 //   box filters that folder. Before listing: connect a folder / allow access again
 //   (local), log in to WikiVault (cloud).
-//   Wiki space: wiki, namespace folders (siteinfo, per wiki), redirects on/off,
-//   prefix search, shortcuts to 사용자:{me}/연습장 and 사용자:{me}/WikiVault,
+//   Wiki space: wiki, namespace (a select; siteinfo, per wiki), redirects on/off,
+//   shortcuts to 사용자:{me}/연습장 and 사용자:{me}/WikiVault, prefix search,
 //   pages of 50/100/200 with previous/next (continuation tokens kept on a stack;
 //   no page numbers to jump to, no total count).
+//   Subpages are folders to go into, as in the file spaces, split where the terminal
+//   splits them (25-title-path.js: 사용자:A/B is, the article AC/DC is not). The path
+//   above the list goes back up. The search box looks in the folder shown; a '/' typed in
+//   it goes into that folder.
 //   Searching with 넘겨주기 포함 off: when the text is exactly a redirect's title (case
 //   aside), its target comes first ("컬러 — Color에서 넘어옴"), then the pages starting
 //   with the text as before. Redirects that only start with the text are not listed.
@@ -18,11 +25,13 @@
 //   through when it does not; a click opens the Korean page). Pages kowiki lacks also
 //   get the translation priority of the 번역 제안 as bars (3 high / 2 mid / 1 low:
 //   en, ja, zh all there / two of them / fewer; priority()).
-//   Click or Enter: own tab, in read mode; arrow keys: preview tab (debounced).
+//   Click or Enter: own tab, in read mode; ↑/↓: preview tab (debounced); →: into the
+//   folder; ← or Backspace: the folder above.
 //   Searched name with no page (wiki: the exact title, redirects count as pages) or no
 //   file (local, cloud: the name, case aside) of its own yet: a first row "X 문서 만들기"
 //   opens it as a new page (wiki: source mode, WV.searchbox.createPage; greyed without
-//   the right to create it), above a separator.
+//   the right to create it), above a separator. When that name has a folder (subpages
+//   without the page itself), the folder comes above that row.
 // Defaults: kowiki, (일반), redirects left out. The last choice is kept per browser.
 
 WV.explorer = {
@@ -34,7 +43,8 @@ WV.explorer = {
 	state: null,
 	element: null,
 	loadToken: 0,
-	items: [],          // [{ kind: 'folder'|'page', ns?, title?, redirect?, el }]
+	items: [],          // [{ kind: 'folder'|'both'|'page'|'other'|'create', dir?, path?, title?, uri?, redirect?, self?, el }]
+	                    // both: a page with a folder; self: the page of the folder shown
 	selected: -1,
 
 	create() {
@@ -48,7 +58,8 @@ WV.explorer = {
 			},
 			filter: '',    // file spaces: name filter of the folder shown
 			wiki: WV.wiki.exists(saved.wiki) ? saved.wiki : WV.CONST.HOME_WIKI,
-			ns: Number.isInteger(saved.ns) || saved.ns === null ? saved.ns : 0, // null: namespace folders
+			ns: Number.isInteger(saved.ns) ? saved.ns : 0,
+			dir: Array.isArray(saved.dir) && saved.dir.every((x) => x && typeof x === 'string') ? saved.dir : [], // folder shown in the namespace
 			redirects: !!saved.redirects,
 			pageSize: this.PAGE_SIZES.includes(saved.pageSize) ? saved.pageSize : this.PAGE_SIZES[0],
 			prefix: '',
@@ -73,6 +84,13 @@ WV.explorer = {
 		// kowiki, enwiki, zhwiki, jawiki, the recently used ones, and 다른 위키… (21-wiki-list.js)
 		this.wikiSelect = WV.h('select', { class: 'wv2-input', 'aria-label': '위키' });
 		this.fillWikiSelect = WV.wikiList.bindSelect(this.wikiSelect, () => this.state.wiki, (wiki) => this.setWiki(wiki));
+		this.nsSelect = WV.h('select', {
+			class: 'wv2-input',
+			'aria-label': '이름공간',
+			title: '이름공간',
+			disabled: true, // until the namespaces are known (fillNsSelect)
+			onchange: () => this.goTo(Number(this.nsSelect.value))
+		});
 		this.redirectBox = WV.h('input', {
 			type: 'checkbox',
 			checked: this.state.redirects,
@@ -134,25 +152,25 @@ WV.explorer = {
 		this.shortcutsEl = WV.h('div', { class: 'wv2-explorer-shortcuts' });
 		const me = mw.config.get('wgUserName');
 		if (me) {
-			const shortcut = (label, prefix) => WV.h('button', {
+			const shortcut = (label, name) => WV.h('button', {
 				type: 'button',
 				class: 'wv2-link-button',
-				title: '사용자:' + prefix + ' 및 그 하위 문서',
-				onclick: () => this.goTo(2, prefix, WV.CONST.HOME_WIKI)
+				title: '사용자:' + me + '/' + name + ' 및 그 하위 문서',
+				onclick: () => this.goTo(2, [me, name], '', WV.CONST.HOME_WIKI)
 			}, label);
-			this.shortcutsEl.append('바로가기: ', shortcut('내 연습장', me + '/연습장'), ' · ', shortcut('내 WikiVault', me + '/WikiVault'));
+			this.shortcutsEl.append('바로가기: ', shortcut('내 연습장', '연습장'), ' · ', shortcut('내 WikiVault', 'WikiVault'));
 		}
 
-		this.wikiRow = WV.h('div', { class: 'wv2-explorer-row' },
-			this.wikiSelect,
-			WV.h('label', { class: 'wv2-check' }, this.redirectBox, '넘겨주기 포함')
-		);
+		this.wikiRow = WV.h('div', { class: 'wv2-explorer-row' }, this.wikiSelect, this.nsSelect);
+		this.redirectRow = WV.h('div', { class: 'wv2-explorer-row' },
+			WV.h('label', { class: 'wv2-check' }, this.redirectBox, '넘겨주기 포함'));
 		this.fileBar = WV.h('div', { class: 'wv2-explorer-filebar', hidden: true });
 
 		this.element = WV.h('div', { class: 'wv2-explorer' },
 			WV.h('div', { class: 'wv2-seg', role: 'group', 'aria-label': '스페이스' },
 				this.spaceButtons.wiki, this.spaceButtons.local, this.spaceButtons.cloud),
 			this.wikiRow,
+			this.redirectRow,
 			this.shortcutsEl,
 			this.fileBar,
 			WV.h('div', { class: 'wv2-explorer-row wv2-explorer-pathbar' }, this.upButton, this.pathEl),
@@ -177,7 +195,7 @@ WV.explorer = {
 	save() {
 		const s = this.state;
 		WV.storage.set(this.STORAGE_KEY, {
-			space: s.space, filePaths: s.filePaths, wiki: s.wiki, ns: s.ns, redirects: s.redirects, pageSize: s.pageSize
+			space: s.space, filePaths: s.filePaths, wiki: s.wiki, ns: s.ns, dir: s.dir, redirects: s.redirects, pageSize: s.pageSize
 		});
 	},
 
@@ -202,6 +220,7 @@ WV.explorer = {
 		});
 		const wiki = space === 'wiki';
 		this.wikiRow.hidden = !wiki;
+		this.redirectRow.hidden = !wiki;
 		this.shortcutsEl.hidden = !wiki;
 		this.fileBar.hidden = wiki;
 		this.pager.hidden = !wiki;
@@ -215,7 +234,7 @@ WV.explorer = {
 
 	goUp() {
 		if (this.state.space === 'wiki') {
-			if (this.state.ns !== null) this.setNamespace(null);
+			if (this.state.dir.length) this.goTo(this.state.ns, this.state.dir.slice(0, -1));
 			return;
 		}
 		const segments = WV.FileSpace.segments(this.state.filePaths[this.state.space]);
@@ -254,8 +273,9 @@ WV.explorer = {
 		this.searchInput.hidden = false;
 		const path = s.filePaths[scheme] || '/';
 		let result;
+		let self;
 		try {
-			result = await space.list(path);
+			[result, self] = await Promise.all([space.list(path), this.filePageOf(space, path)]);
 		} catch (e) {
 			if (token !== this.loadToken) return;
 			if (e.code === 'notfound' && path !== '/') {
@@ -278,12 +298,26 @@ WV.explorer = {
 		this.pathEl.textContent = '[' + scheme + '] /' + segments.map((x) => WV.titlePath.displayName(x)).join('/');
 		this.pathEl.title = scheme === 'local' ? '연결한 폴더: ' + status.name : '';
 		this.renderFileBar(scheme, status, result);
-		this.listing = { scheme, path, entries: result.entries };
+		this.listing = { scheme, path, entries: result.entries, self };
 		this.showFileItems();
 	},
 
+	/** URI of the page file beside a folder ('/A/B' -> '/A/B.wiki'), or null when there is none */
+	async filePageOf(space, path) {
+		const segments = WV.FileSpace.segments(path);
+		if (!segments.length) return null;
+		const name = segments.pop() + WV.titlePath.EXT;
+		try {
+			const { entries } = await space.list(WV.FileSpace.join(segments));
+			return entries.some((e) => e.kind === 'file' && e.name === name)
+				? WV.uri[space.scheme](WV.FileSpace.join(segments.concat(name))) : null;
+		} catch (e) {
+			return null; // the listing of the folder itself reports what is wrong
+		}
+	},
+
 	showFileItems() {
-		const { scheme, path, entries } = this.listing;
+		const { scheme, path, entries, self } = this.listing;
 		const EXT = WV.titlePath.EXT;
 		const filter = this.state.filter.toLowerCase();
 		const dir = WV.FileSpace.segments(path);
@@ -294,11 +328,16 @@ WV.explorer = {
 			if (filter && !label.toLowerCase().includes(filter)) return;
 			const itemPath = WV.FileSpace.join(dir.concat(e.name));
 			if (e.kind === 'folder') {
-				const withPage = names.has('file:' + e.name + EXT);
-				items.push({ kind: withPage ? 'both' : 'folder', path: itemPath, label, uri: withPage ? WV.uri[scheme](itemPath + EXT) : null });
+				if (names.has('file:' + e.name + EXT)) return; // shown with its page
+				items.push({ kind: 'folder', path: itemPath, label });
 			} else if (e.page) {
-				if (names.has('folder:' + e.name.slice(0, -EXT.length))) return; // shown with its folder
-				items.push({ kind: 'page', path: itemPath, label, uri: WV.uri[scheme](itemPath) });
+				const withFolder = names.has('folder:' + e.name.slice(0, -EXT.length));
+				items.push({
+					kind: withFolder ? 'both' : 'page',
+					path: withFolder ? itemPath.slice(0, -EXT.length) : itemPath, // both: the folder's
+					label,
+					uri: WV.uri[scheme](itemPath)
+				});
 			} else {
 				items.push({ kind: 'other', path: itemPath, label });
 			}
@@ -314,16 +353,27 @@ WV.explorer = {
 			}
 			if (valid) this.addCreateItem(items, { name, label: name, canCreate: true });
 		}
+		if (self && !filter) items.unshift({ kind: 'page', self: true, uri: self, label: WV.titlePath.displayName(dir[dir.length - 1]) });
 		this.setItems(items);
 		if (!found) {
 			this.showNote(filter ? '"' + this.state.filter + '" 항목이 들어간 이름이 없습니다.' : '빈 폴더입니다. "새 문서"로 문서를 만들 수 있습니다.');
 		}
 	},
 
-	/** The "X 문서 만들기" row first (above a separator when other rows follow) */
+	/**
+	 * The "X 문서 만들기" row first (above a separator when other rows follow), or
+	 * second: below the folder X, when only its subpages exist
+	 */
 	addCreateItem(items, create) {
+		const name = create.label.toLowerCase();
+		const at = items.findIndex((it) => it.kind === 'folder' && it.label.toLowerCase() === name);
+		const top = at === -1 ? [] : items.splice(at, 1);
+		if (top.length && top[0].sepBefore) { // it began a group: the next row does now
+			top[0].sepBefore = false;
+			if (items[at]) items[at].sepBefore = true;
+		}
 		if (items.length) items[0].sepBefore = true;
-		items.unshift(Object.assign({ kind: 'create' }, create));
+		items.unshift(...top, Object.assign({ kind: 'create' }, create));
 	},
 
 	/** A message in the list: alone, or under the rows shown (the "X 문서 만들기" row) */
@@ -472,7 +522,9 @@ WV.explorer = {
 			this.setSpace('wiki');
 			const table = await WV.wiki.table(spaceId);
 			const info = WV.titlePath.folderInfo(path, table);
-			this.goTo(info ? info.ns : null, info ? info.prefix : '', spaceId);
+			// The root of a wiki (its namespaces) is the select: show the articles
+			const dir = info ? WV.FileSpace.segments(path).slice(1).map(WV.titlePath.decodeSegment) : [];
+			this.goTo(info ? info.ns : 0, dir, '', spaceId);
 		} else {
 			this.setSpace(spaceId);
 			this.openFolder(path);
@@ -483,34 +535,25 @@ WV.explorer = {
 
 	setWiki(wiki) {
 		this.state.wiki = wiki;
-		this.state.ns = this.state.ns === null ? null : 0; // namespace ids differ between wikis
-		this.state.prefix = '';
-		this.searchInput.value = '';
-		this.save();
-		this.reload();
+		this.goTo(0); // namespace ids differ between wikis
 	},
 
-	setNamespace(ns) {
-		this.state.ns = ns;
-		this.state.prefix = '';
-		this.searchInput.value = '';
-		this.save();
-		this.reload();
-	},
-
-	goTo(ns, prefix, wiki) {
+	/** Shows a wiki folder: dir = its names under the namespace, prefix = search text in it */
+	goTo(ns, dir, prefix, wiki) {
 		if (wiki && wiki !== this.state.wiki) {
 			this.state.wiki = wiki;
 			this.fillWikiSelect();
 		}
 		this.state.ns = ns;
+		this.state.dir = dir || [];
 		this.state.prefix = prefix || '';
 		this.searchInput.value = this.state.prefix;
 		this.save();
 		this.reload();
 	},
 
-	// A namespace prefix in the search box ("사용자:이름") switches the folder
+	// A namespace prefix in the search box ("사용자:이름") switches the namespace, and a
+	// '/' that splits folders there ("이름/연습") goes into the folder
 	async applySearch() {
 		const text = this.searchInput.value.trim();
 		if (this.state.space !== 'wiki') {
@@ -527,12 +570,20 @@ WV.explorer = {
 		if (table && text.includes(':')) {
 			const split = WV.titlePath.splitTitle(text, table);
 			if (split.ns.id !== 0 || text.startsWith(':')) {
-				this.goTo(split.ns.id, split.rest);
+				const at = WV.titlePath.splitFolder(split.ns.id, split.rest, table);
+				this.goTo(split.ns.id, at.dir, at.prefix);
 				return;
 			}
 		}
-		if (this.state.ns === null) this.state.ns = 0;
-		if (text === this.state.prefix && this.state.ns !== null && this.items.length) return;
+		if (table && text.includes('/') && table.byId.has(this.state.ns)) {
+			const { ns, dir } = this.state;
+			const at = WV.titlePath.splitFolder(ns, dir.concat(text).join('/'), table);
+			if (at.dir.length > dir.length) {
+				this.goTo(ns, at.dir, at.prefix);
+				return;
+			}
+		}
+		if (text === this.state.prefix && this.items.length) return;
 		this.state.prefix = text;
 		this.save();
 		this.reload();
@@ -568,6 +619,7 @@ WV.explorer = {
 			return;
 		}
 		this.updatePager(true);
+		if (this.nsWiki !== s.wiki) this.nsSelect.disabled = true;
 		let table;
 		try {
 			table = await WV.wiki.table(s.wiki);
@@ -576,39 +628,34 @@ WV.explorer = {
 			return;
 		}
 		if (token !== this.loadToken) return;
-		if (s.ns !== null && !table.byId.has(s.ns)) s.ns = 0;
-
-		const atRoot = s.ns === null;
-		this.upButton.disabled = atRoot;
-		this.pathEl.textContent = '[' + s.wiki + '] /' + (atRoot ? '' : WV.titlePath.nsFolder(s.ns, table)) +
-			(s.prefix ? '  (' + s.prefix + '…)' : '');
-
-		if (atRoot) {
-			s.next = null;
-			const folders = table.namespaces.slice().sort((a, b) => a.id - b.id);
-			this.setItems(folders.map((ns) => ({ kind: 'folder', ns: ns.id, label: WV.titlePath.nsFolder(ns.id, table) })));
-			this.updatePager(false);
-			return;
+		if (!table.byId.has(s.ns)) {
+			s.ns = 0;
+			s.dir = [];
 		}
+		this.fillNsSelect(table);
+		this.showPath(table);
 
+		const nsName = table.byId.get(s.ns).name;
+		const full = (rest) => (s.ns === 0 ? rest : nsName + ':' + rest);
+		const base = s.dir.map((name) => name + '/').join('');
 		// Found through redirects (first page only, when redirects are not listed themselves)
 		const viaRedirects = s.prefix && !s.redirects && !s.stack.length
-			? this.redirectMatches(s.wiki, s.ns, s.prefix).catch((e) => {
+			? this.redirectMatches(s.wiki, s.ns, base + s.prefix).catch((e) => {
 				console.warn('WikiVault v2: redirect search failed', e);
 				return [];
 			})
 			: Promise.resolve([]);
 		// The searched title itself, when no page has it yet (first page only)
-		const nsName = table.byId.get(s.ns).name;
 		const missing = s.prefix && !s.stack.length
-			? WV.searchbox.creatable(s.wiki, s.ns === 0 ? s.prefix : nsName + ':' + s.prefix)
+			? WV.searchbox.creatable(s.wiki, full(base + s.prefix))
 			: Promise.resolve(null);
 		let result;
 		let redirected;
 		let create;
 		try {
-			[result, redirected, create] = await Promise.all([WV.spaces.wiki(s.wiki).listPages({
+			[result, redirected, create] = await Promise.all([WV.spaces.wiki(s.wiki).listFolder({
 				ns: s.ns,
+				dir: s.dir,
 				prefix: s.prefix,
 				redirects: s.redirects,
 				limit: s.pageSize,
@@ -622,17 +669,69 @@ WV.explorer = {
 			return;
 		}
 		if (token !== this.loadToken) return;
+		// A folder without subpages (yet) whose own page is missing too: offer that page
+		if (s.dir.length && !s.prefix && !s.stack.length && !result.entries.length && !result.next && !result.self) {
+			create = await WV.searchbox.creatable(s.wiki, full(s.dir.join('/')));
+			if (token !== this.loadToken) return;
+		}
 		s.next = result.next;
-		const label = (title) => (s.ns === 0 || !title.startsWith(nsName + ':') ? title : title.slice(nsName.length + 1));
+		// Names in the folder shown; a page elsewhere keeps its path in the namespace
+		const label = (title) => [full(base), full('')].reduce((t, start) => (
+			t === title && start && title.startsWith(start) ? title.slice(start.length) : t), title);
 		const items = redirected.map((r) => ({ kind: 'page', title: r.title, from: r.from, label: label(r.title) }))
-			.concat(result.pages.map((p) => ({ kind: 'page', title: p.title, redirect: p.redirect, label: label(p.title) })));
-		if (redirected.length && result.pages.length) items[redirected.length].sepBefore = true;
+			.concat(result.entries.map((e) => ({
+				kind: !e.folder ? 'page' : e.title ? 'both' : 'folder',
+				dir: e.folder ? s.dir.concat(e.name) : null,
+				title: e.title,
+				uri: e.title ? WV.uri.wiki(s.wiki, e.title) : null,
+				redirect: e.redirect,
+				label: e.name
+			})));
+		if (redirected.length && result.entries.length) items[redirected.length].sepBefore = true;
 		const found = items.length;
 		if (create) this.addCreateItem(items, { title: create.title, label: label(create.title), canCreate: create.canCreate });
+		// The folder's own page, above its subpages
+		if (result.self && !s.prefix && !s.stack.length) {
+			items.unshift({
+				kind: 'page', self: true, title: result.self.title, redirect: result.self.redirect, label: s.dir[s.dir.length - 1]
+			});
+		}
 		this.setItems(items);
-		if (!found) this.showNote(s.prefix ? '"' + s.prefix + '" 항목으로 시작하는 문서가 없습니다.' : '문서가 없습니다.');
-		else this.annotate(token, s.wiki, items);
+		if (!found) {
+			this.showNote(s.prefix ? '"' + s.prefix + '" 항목으로 시작하는 문서가 없습니다.'
+				: s.dir.length ? '하위 문서가 없습니다.' : '문서가 없습니다.');
+		}
+		this.annotate(token, s.wiki, items);
 		this.updatePager(false);
+	},
+
+	/** The namespaces of the wiki shown, by their folder names (일반 for articles) */
+	fillNsSelect(table) {
+		if (this.nsWiki !== this.state.wiki) {
+			this.nsWiki = this.state.wiki;
+			this.nsSelect.replaceChildren(...table.namespaces.slice().sort((a, b) => a.id - b.id)
+				.map((ns) => WV.h('option', { value: ns.id }, WV.titlePath.nsFolder(ns.id, table))));
+		}
+		this.nsSelect.value = String(this.state.ns);
+		this.nsSelect.disabled = false;
+	},
+
+	/** 사용자 / 이름 / 연습장: a click on a folder above the one shown goes there */
+	showPath(table) {
+		const { ns, dir } = this.state;
+		const names = [WV.titlePath.nsFolder(ns, table)].concat(dir);
+		this.upButton.disabled = !dir.length;
+		this.pathEl.title = '[' + this.state.wiki + '] /' + names.join('/');
+		this.pathEl.replaceChildren(WV.h('span', { class: 'wv2-explorer-crumbs' }, names.map((name, i) => (
+			i === names.length - 1
+				? WV.h('span', { class: 'wv2-explorer-crumb-current' }, name)
+				: [WV.h('button', {
+					type: 'button',
+					class: 'wv2-link-button',
+					title: name + ' 폴더로',
+					onclick: () => this.goTo(ns, dir.slice(0, i))
+				}, name), WV.h('span', { class: 'wv2-explorer-crumb-sep', 'aria-hidden': 'true' }, '/')]
+		))));
 	},
 
 	/**
@@ -677,7 +776,7 @@ WV.explorer = {
 	 * their target. 50 titles per request.
 	 */
 	async annotate(token, wiki, items) {
-		const pages = items.filter((it) => it.kind === 'page' && it.title);
+		const pages = items.filter((it) => (it.kind === 'page' || it.kind === 'both') && it.title);
 		const missing = [...new Set(pages.map((it) => it.title))].filter((t) => !this.langCache.has(wiki + '|' + t));
 		for (let i = 0; i < missing.length; i += 50) {
 			const batch = missing.slice(i, i + 50);
@@ -869,8 +968,7 @@ WV.explorer = {
 
 	updatePager(loading) {
 		const s = this.state;
-		const atRoot = s.ns === null;
-		this.pager.hidden = atRoot || s.space !== 'wiki';
+		this.pager.hidden = s.space !== 'wiki';
 		this.searchInput.hidden = false;
 		this.prevButton.disabled = loading || !s.stack.length;
 		this.nextButton.disabled = loading || !s.next;
@@ -880,10 +978,7 @@ WV.explorer = {
 	setItems(items) {
 		this.items = items;
 		this.selected = -1;
-		const tips = {
-			both: '폴더 (같은 이름의 문서도 있습니다. 오른쪽 아이콘으로 엽니다)',
-			other: '위키 문서(.wiki)가 아니어서 열 수 없습니다'
-		};
+		const tips = { other: '위키 문서(.wiki)가 아니어서 열 수 없습니다' };
 		const rows = [];
 		items.forEach((item, index) => {
 			if (item.sepBefore) rows.push(WV.h('div', { class: 'wv2-explorer-sep', role: 'separator' }));
@@ -907,35 +1002,35 @@ WV.explorer = {
 			}, WV.icon('newPage'), WV.h('span', { class: 'wv2-explorer-label' }, '"' + item.label + '" 문서 만들기'));
 			return item.el;
 		}
-		const folderLike = item.kind === 'folder' || item.kind === 'both';
-		const openPage = item.kind === 'both' ? WV.h('button', {
+		const folder = item.kind === 'folder';
+		const enter = item.kind === 'both' ? WV.h('button', {
 			type: 'button',
-			class: 'wv2-icon-button wv2-explorer-open',
-			title: '같은 이름의 문서 열기',
-			'aria-label': item.label + ' 문서 열기',
+			class: 'wv2-explorer-enter',
+			title: '하위 문서 보기 (→)',
+			'aria-label': item.label + '의 하위 문서 보기',
 			onclick: (e) => {
 				e.stopPropagation();
-				this.openRead(item.uri);
+				this.enterItem(item);
 			}
-		}, WV.icon('page')) : null;
+		}, WV.icon('explorer'), WV.icon('chevron')) : null;
 		const from = item.from && item.from.length ? item.from.join(', ') + '에서 넘어옴' : null;
-		item.metaEl = item.kind === 'page' && item.title && this.state.space === 'wiki' ? WV.h('span', { class: 'wv2-explorer-meta' }) : null;
+		item.metaEl = (item.kind === 'page' || item.kind === 'both') && item.title && this.state.space === 'wiki' ? WV.h('span', { class: 'wv2-explorer-meta' }) : null;
 		item.el = WV.h('div', {
-			class: 'wv2-explorer-item' + (folderLike ? ' wv2-folder' : '') + (item.redirect ? ' wv2-redirect' : '') +
+			class: 'wv2-explorer-item' + (folder ? ' wv2-folder' : '') + (item.self ? ' wv2-self' : '') + (item.redirect ? ' wv2-redirect' : '') +
 				(item.kind === 'other' ? ' wv2-other' : '') + (from ? ' wv2-via-redirect' : ''),
 			role: 'option',
 			'aria-selected': 'false',
 			title: item.title ? item.title + (item.redirect ? ' (넘겨주기)' : '') + (from ? '\n' + from : '') : tips[item.kind] || item.label,
 			onclick: () => this.activateItem(index)
 		},
-		folderLike ? WV.icon('explorer') : WV.icon('page'),
+		WV.icon(folder ? 'explorer' : 'page'),
 		from
 			? WV.h('span', { class: 'wv2-explorer-label wv2-explorer-label2' },
 				WV.h('span', { class: 'wv2-explorer-name' }, item.label), WV.h('span', { class: 'wv2-explorer-from' }, from))
 			: WV.h('span', { class: 'wv2-explorer-label' }, item.label),
 		item.redirect ? WV.h('span', { class: 'wv2-explorer-tag' }, '↪') : null,
 		item.metaEl,
-		openPage);
+		enter);
 		return item.el;
 	},
 
@@ -953,7 +1048,7 @@ WV.explorer = {
 		item.el.classList.add('wv2-selected');
 		item.el.setAttribute('aria-selected', 'true');
 		item.el.scrollIntoView({ block: 'nearest' });
-		if (preview && (item.kind === 'page' || (item.kind === 'both' && item.uri))) {
+		if (preview && (item.kind === 'page' || item.kind === 'both')) {
 			clearTimeout(this.previewTimer);
 			const wiki = this.state.wiki;
 			this.previewTimer = setTimeout(() => {
@@ -963,13 +1058,20 @@ WV.explorer = {
 		}
 	},
 
-	// Click / double click / Enter: folders open at once; pages open in their own tab, in read mode
+	/** Goes into the folder of a row, if it has one */
+	enterItem(item) {
+		if (!item || (item.kind !== 'folder' && item.kind !== 'both')) return;
+		clearTimeout(this.previewTimer);
+		if (item.path) this.openFolder(item.path);
+		else this.goTo(this.state.ns, item.dir);
+	},
+
+	// Click / double click / Enter: pages (with or without a folder) open in their own tab, in read mode
 	activateItem(index) {
 		const item = this.items[index];
 		if (!item) return;
-		if (item.kind === 'folder' || item.kind === 'both') {
-			if (item.path) this.openFolder(item.path);
-			else this.setNamespace(item.ns);
+		if (item.kind === 'folder') {
+			this.enterItem(item);
 			return;
 		}
 		this.select(index, false);
@@ -991,6 +1093,8 @@ WV.explorer = {
 	},
 
 	onListKey(e) {
+		// Enter on a button in a row (folder, languages, ko) is that button's
+		if (e.key === 'Enter' && e.target.closest('button')) return;
 		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 			e.preventDefault();
 			this.select(this.selected + (e.key === 'ArrowDown' ? 1 : -1));
@@ -1000,8 +1104,12 @@ WV.explorer = {
 		} else if (e.key === 'Enter') {
 			e.preventDefault();
 			if (this.selected !== -1) this.activateItem(this.selected);
-		} else if (e.key === 'Backspace') {
+		} else if (e.key === 'ArrowRight') {
 			e.preventDefault();
+			this.enterItem(this.items[this.selected]);
+		} else if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
+			e.preventDefault();
+			clearTimeout(this.previewTimer);
 			this.goUp();
 		}
 	}

@@ -205,6 +205,30 @@ WV.titlePath = (() => {
 		return { ns: ns.id, prefix: rest.length ? rest.join('/') + '/' : '' };
 	}
 
+	/**
+	 * The folders and the name of a title under its namespace, as shown (not
+	 * escaped, no '.wiki'): 사용자:이름/연습장/A -> ['이름', '연습장', 'A'].
+	 * @returns {string[]} [] when there is no title
+	 */
+	function partsOf(title, table) {
+		const { ns, rest } = splitTitle(title, table);
+		return rest ? titleParts(ns, rest) : [];
+	}
+
+	/**
+	 * Splits typed text (a title without its namespace) into the folders it is in
+	 * and the start of a name there: 사용자 '이름/연습' -> { dir: ['이름'], prefix: '연습' }.
+	 * '/' splits only where it does for titles: 토론 'AC/D' -> { dir: [], prefix: 'AC/D' }.
+	 * @returns {{dir: string[], prefix: string}}
+	 */
+	function splitFolder(nsId, text, table) {
+		const { rest } = splitTitle(fullTitle(table.byId.get(nsId), text), table);
+		if (!rest) return { dir: [], prefix: '' };
+		// One more character makes a trailing '/' a separator ('이름/')
+		const parts = titleParts(table.byId.get(nsId), rest + 'x');
+		return { dir: parts.slice(0, -1), prefix: parts[parts.length - 1].slice(0, -1) };
+	}
+
 	function isPageFile(name) {
 		return typeof name === 'string' && name.length > EXT.length && name.endsWith(EXT);
 	}
@@ -223,6 +247,8 @@ WV.titlePath = (() => {
 		toPath,
 		fromPath,
 		folderInfo,
+		partsOf,
+		splitFolder,
 		nsFolder: (nsId, table) => nsFolder(table.byId.get(nsId), table),
 		encodeSegment,
 		decodeSegment,

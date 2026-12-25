@@ -220,6 +220,14 @@ WV.WikiSpace = class {
 		return { title: p.title || title, displayTitle: p.displaytitle || title, html: p.text, moduleStyles: p.modulestyles || [] };
 	}
 
+	/** Sorts [{ title }] of one namespace the way the wiki lists them, in place */
+	static sortPages(pages, ns) {
+		// MediaWiki sorts by the stored title: underscores for spaces, no namespace
+		// prefix, by code point. Plain string comparison of that key matches.
+		const key = (title) => (ns === 0 ? title : title.slice(title.indexOf(':') + 1)).replace(/ /g, '_');
+		return pages.sort((a, b) => (key(a.title) < key(b.title) ? -1 : key(a.title) > key(b.title) ? 1 : 0));
+	}
+
 	/**
 	 * One page of titles in a namespace (list=allpages as a generator, so the
 	 * redirect flag comes along). Continuation only goes forward: callers keep
@@ -237,10 +245,6 @@ WV.WikiSpace = class {
 		const pages = options.next ? options.next.rest.slice() : [];
 		let after = options.next ? options.next.after : null;
 		let more = !options.next || !!after;
-		// MediaWiki sorts by the stored title: underscores for spaces, no namespace
-		// prefix, by code point. Plain string comparison of that key matches.
-		const key = (title) => (ns === 0 ? title : title.slice(title.indexOf(':') + 1)).replace(/ /g, '_');
-		const byKey = (a, b) => (key(a.title) < key(b.title) ? -1 : key(a.title) > key(b.title) ? 1 : 0);
 		// Wikipedia runs in miser mode: gapfilterredir is applied after the limit, so a
 		// batch of 50 can come back with 2-6 pages where enwiki has many redirects, and
 		// filling one page took up to 10 requests in a row. A batch of 500 takes about as
@@ -263,9 +267,130 @@ WV.WikiSpace = class {
 			after = res.continue || null;
 			more = !!after;
 		}
-		pages.sort(byKey); // generator results are not in order
+		WV.WikiSpace.sortPages(pages, ns); // generator results are not in order
 		const rest = pages.splice(limit);
 		return { pages, next: rest.length || after ? { rest, after } : null };
+	}
+
+	/**
+	 * One page of a folder's entries, for the explorer: the pages right in it and its
+	 * folders, by the rules of 25-title-path.js. A page with subpages is one entry with
+	 * both a title and folder: true. (The terminal groups listPages itself, 66-term-fs.js.)
+	 * @param {Object} options
+	 *   ns: namespace id; dir: folder names under the namespace ([] for the namespace);
+	 *   prefix: start of the names in the folder; redirects, limit, next: as in listPages
+	 * @returns {Promise<{entries: {name: string, title: string|null, folder: boolean, redirect: boolean}[],
+	 *   self: {title: string, redirect: boolean}|null, next: Object|null}>}
+	 *   title: the page of that name, null when there is none; self: the folder's own page
+	 */
+	async listFolder(options) {
+		const MAX_ROUNDS = 10;
+		const table = await WV.wiki.table(this.wiki);
+		const ns = options.ns || 0;
+		const dir = options.dir || [];
+		const depth = dir.length;
+		const limit = Math.min(500, Math.max(1, options.limit || 50));
+		const nsPrefix = ns === 0 ? '' : table.byId.get(ns).name + ':';
+		const base = dir.map((name) => name + '/').join('');
+		// Path parts of a title in this folder, or null (토론:A/B is not in 토론:A's folder)
+		const partsIn = (title) => {
+			const parts = WV.titlePath.partsOf(title, table);
+			return parts.length > depth && dir.every((name, i) => parts[i] === name) ? parts : null;
+		};
+		const next = options.next;
+		const entries = next ? next.rest.map((e) => Object.assign({}, e)) : []; // next stays usable for going back
+		const folders = new Set(next ? next.folders : []);
+		const byName = new Map(entries.map((e) => [e.name, e]));
+		let after = next ? next.after : null;
+		let more = !next || !!after;
+		// 500 at a time, as subpages of one folder and hidden redirects (see listPages)
+		// give few entries; the main namespace with redirects needs no more than it shows
+		const batch = options.redirects && ns === 0 ? Math.min(500, limit + 1) : 500;
+		// One entry more than shown: a page and its folder (A, then A/B) stay together
+		for (let round = 0; round < MAX_ROUNDS && more && entries.length <= limit; round++) {
+			const params = {
+				action: 'query',
+				generator: 'allpages',
+				gapnamespace: ns,
+				gaplimit: batch,
+				gapfilterredir: options.redirects ? 'all' : 'nonredirects',
+				prop: 'info',
+				formatversion: 2
+			};
+			if (base || options.prefix) params.gapprefix = base + (options.prefix || '');
+			const res = await WV.wiki.call(WV.wiki.api(this.wiki).get(Object.assign(params, after || {})));
+			const pages = ((res.query && res.query.pages) || []).slice();
+			WV.WikiSpace.sortPages(pages, ns).forEach((p) => {
+				const parts = partsIn(p.title);
+				if (!parts) return;
+				const name = parts[depth];
+				const known = byName.get(name);
+				if (parts.length === depth + 1) {
+					if (known) Object.assign(known, { title: p.title, redirect: !!p.redirect });
+					else add({ name, title: p.title, folder: false, redirect: !!p.redirect });
+				} else if (!folders.has(name)) {
+					folders.add(name);
+					if (known) known.folder = true;
+					else add({ name, title: null, folder: true, redirect: false });
+				}
+			});
+			after = res.continue || null;
+			more = !!after;
+			// The rest of a folder already listed is skipped: go on after 'A/…' ('0' is the
+			// character after '/'). Not where 'A/…' also holds pages outside the folder (토론).
+			const at = after && after.gapcontinue ? partsIn(nsPrefix + after.gapcontinue) : null;
+			if (at && at.length > depth + 1 && folders.has(at[depth])) {
+				const inside = partsIn(nsPrefix + base + at[depth] + '/x');
+				if (inside && inside.length > depth + 1) after = { gapfrom: base + at[depth] + '0' };
+			}
+		}
+		function add(entry) {
+			entries.push(entry);
+			byName.set(entry.name, entry);
+		}
+		const rest = entries.splice(limit);
+
+		// Pages of the folders' names: hidden redirects, and pages listed before another
+		// name that sorts between them and their subpages (A, A-1, A/B)
+		const unknown = entries.filter((e) => e.folder && !e.title);
+		const selfTitle = depth ? nsPrefix + dir.join('/') : null;
+		const found = await this.existing(unknown.map((e) => nsPrefix + base + e.name).concat(selfTitle || []));
+		unknown.forEach((e) => {
+			const page = found.get(nsPrefix + base + e.name);
+			if (page) Object.assign(e, page);
+		});
+		return {
+			entries,
+			self: (selfTitle && found.get(selfTitle)) || null,
+			next: rest.length || after ? { rest, after, folders: [...folders] } : null
+		};
+	}
+
+	/**
+	 * Which of the titles exist: Map title as asked -> { title, redirect }. A failed
+	 * lookup leaves its titles out.
+	 */
+	async existing(titles) {
+		const result = new Map();
+		for (let i = 0; i < titles.length; i += 50) {
+			const batch = titles.slice(i, i + 50);
+			let q;
+			try {
+				q = (await WV.wiki.call(WV.wiki.api(this.wiki).get({
+					action: 'query', titles: batch.join('|'), prop: 'info', formatversion: 2
+				}))).query || {};
+			} catch (e) {
+				console.warn('WikiVault v2: page lookup failed', e);
+				continue;
+			}
+			const normalized = new Map((q.normalized || []).map((n) => [n.from, n.to]));
+			const pages = new Map((q.pages || []).map((p) => [p.title, p]));
+			batch.forEach((t) => {
+				const p = pages.get(normalized.get(t) || t);
+				if (p && !p.missing && !p.invalid) result.set(t, { title: p.title, redirect: !!p.redirect });
+			});
+		}
+		return result;
 	}
 
 	/**
