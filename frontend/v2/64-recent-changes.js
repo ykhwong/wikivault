@@ -93,8 +93,7 @@ WV.changesPanel = {
 					class: 'wv2-link-button',
 					title: '이름공간 필터와 편집 요약이 있는 목록을 탭으로 엽니다',
 					onclick: () => WV.tabs.open(WV.uri.wiki(wiki, this.TITLE), { asTab: true })
-				}, '탭으로 보기'),
-				WV.h('a', { href: WV.wikiUrl(wiki, this.TITLE), target: '_blank', rel: 'noopener' }, '위키백과에서 열기 ↗')),
+				}, '탭으로 보기')),
 			WV.h('div', { class: 'wv2-changes-bar' },
 				filter('봇', '봇 편집 표시', 'bots', K.CHANGES_BOTS),
 				filter('위키데이터', '한국어 위키백과 문서와 연결된 위키데이터 항목의 편집 표시', 'wikidata', K.CHANGES_WIKIDATA),

@@ -433,18 +433,41 @@ WV.ReplyBox = class {
 		this.open(id);
 	}
 
+	/** No reply tool: the reply can still be written in the source, in this tab */
 	failed(message) {
-		const id = this.id;
 		const host = this.host;
 		this.frame.destroy();
 		this.frame = null;
 		this.unmark();
+		const edit = this.sourceEdit();
 		host.replaceChildren(WV.h('div', { class: 'wv2-reply-message' },
 			WV.h('span', null, message + ' ',
-				WV.h('a', {
-					href: WV.replies.commentUrl(this.view.wiki, this.view.doc.title, id), target: '_blank', rel: 'noopener'
-				}, '위키백과에서 열기 ↗')),
+				edit ? WV.h('button', {
+					type: 'button',
+					class: 'wv2-link-button',
+					title: edit.title,
+					onclick: () => {
+						this.close();
+						edit.run();
+					}
+				}, edit.label) : null),
 			WV.h('button', { type: 'button', class: 'wv2-icon-button', title: '닫기', onclick: () => this.close() }, WV.icon('close'))));
+	}
+
+	/**
+	 * How to edit the text the comment is in: as the ✎ of its section does (the last one
+	 * before it; for 사랑방's weekly pages that opens the page the section is on), else the
+	 * whole page. null: the page may not be edited.
+	 */
+	sourceEdit() {
+		const root = this.root();
+		// Not in the page any more (it is being drawn again): no telling which section
+		const icons = root && root.contains(this.host) ? [...root.querySelectorAll('.wv2-section-icon-edit')] : [];
+		const icon = icons
+			.filter((el) => el.compareDocumentPosition(this.host) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+		if (icon) return { label: '이 섹션 편집', title: '이 댓글이 있는 섹션을 편집 모드로 엽니다', run: () => icon.click() };
+		if (!this.view.canEdit()) return null;
+		return { label: '원본 편집', title: '이 문서를 원본 편집 모드로 엽니다', run: () => this.view.setMode('source') };
 	}
 
 	done(host, saved, newId) {
