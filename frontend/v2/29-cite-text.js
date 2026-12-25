@@ -3,8 +3,9 @@
 //
 // A sentence is known by its wikitext and by which of several same ones it is ({ raw, nth }),
 // not by its place: the page may have been edited since the search. insert() finds it again.
-// It adds footnotes and nothing else; only a footnote of the page that is used once more may
-// get a name, and a page without a list of footnotes gets one.
+// It adds footnotes, and takes away the {{출처}} of a sentence that has one now. Else nothing
+// changes; only a footnote of the page that is used once more may get a name, and a page
+// without a list of footnotes gets one.
 
 WV.citeText = {
 	// What the constructs of a line are replaced with to find the ends of sentences, at the
@@ -12,7 +13,10 @@ WV.citeText = {
 	MASK: { ref: '\uE000', comment: '\uE001', need: '\uE002', text: '\uE003', none: '\uE004' },
 	// Templates that are footnotes, templates that ask for one
 	CITE_TEMPLATE: /^(?:r|rp|sfnm?p?|harv(?:p|nb|txt)?)$/i,
-	NEED_TEMPLATE: /^(?:출처 ?필요|사실|citation needed|cn|fact)$/i,
+	// On kowiki {{출처}} (Cn, Fact… lead to it) is the one for a sentence, and it may have text
+	// in it: {{출처|1=…}}. {{출처 필요}} is a box for the whole page, but also found behind sentences.
+	SENTENCE_NEED: /^(?:출처|출처 필요 문장|citation needed|cn|fact|full)$/i,
+	NEED_TEMPLATE: /^(?:출처|출처 필요 문장|citation needed|cn|fact|full|출처 ?필요)$/i,
 	NOTE_TEMPLATE: /^(?:efn|refn|주|내용주)$/i, // footnotes with a remark, which may cite something themselves
 	// Templates within a sentence that show one of their unnamed parameters: which one
 	TEXT_TEMPLATE: [
@@ -32,7 +36,10 @@ WV.citeText = {
 		if (kind === '{{') {
 			const name = st.templateName(raw);
 			if (this.CITE_TEMPLATE.test(name)) return { type: 'ref', text: '' };
-			if (this.NEED_TEMPLATE.test(name)) return { type: 'need', text: '' };
+			if (this.NEED_TEMPLATE.test(name)) {
+				const inside = this.wrapped(raw);
+				return { type: 'need', text: inside ? this.plain(raw.slice(inside.start, inside.end)) : '' };
+			}
 			if (this.NOTE_TEMPLATE.test(name)) return { type: /<ref[\s/>]/i.test(raw) ? 'ref' : 'comment', text: '' };
 			if (/^(?:convert|cvt|변환|단위 ?변환)$/i.test(name)) return { type: 'text', text: this.unnamed(raw).slice(0, 2).join(' ') };
 			const shows = this.TEXT_TEMPLATE.find(([re]) => re.test(name));
@@ -51,20 +58,33 @@ WV.citeText = {
 		return { type: text ? 'text' : 'none', text };
 	},
 
-	/** The unnamed parameters of a template */
-	unnamed(raw) {
-		const inner = raw.slice(2, -2);
-		const hidden = this.blank(inner, WV.supplementText.ranges(inner));
-		const parts = [];
-		let start = 0;
-		for (let i = 0; i <= hidden.length; i++) {
-			if (i < hidden.length && hidden[i] !== '|') continue;
-			if (parts.length || start) {
-				if (!hidden.slice(start, i).includes('=')) parts.push(inner.slice(start, i).trim());
-			}
-			start = i + 1;
+	/** The parameters of a template: [{ name ('' without one), start, end }], the place of the value in raw */
+	params(raw) {
+		const hidden = '{{' + this.blank(raw.slice(2, -2), WV.supplementText.ranges(raw.slice(2, -2)));
+		const out = [];
+		let bar = hidden.indexOf('|');
+		while (bar !== -1) {
+			const next = hidden.indexOf('|', bar + 1);
+			const end = next === -1 ? hidden.length : next;
+			const equals = hidden.slice(bar + 1, end).indexOf('=');
+			const start = bar + 1 + (equals === -1 ? 0 : equals + 1);
+			out.push({ name: equals === -1 ? '' : raw.slice(bar + 1, start - 1).trim(), start, end });
+			bar = next;
 		}
-		return parts;
+		return out;
+	},
+
+	/** The values of the unnamed parameters of a template */
+	unnamed(raw) {
+		return this.params(raw).filter((p) => !p.name).map((p) => raw.slice(p.start, p.end).trim());
+	},
+
+	/** Where the text is that a {{출처|1=…}} has in it: { start, end } in raw, or null */
+	wrapped(raw) {
+		if (!this.SENTENCE_NEED.test(WV.supplementText.templateName(raw))) return null;
+		const params = this.params(raw);
+		const inside = params.find((p) => p.name === '1') || params.find((p) => !p.name);
+		return inside && raw.slice(inside.start, inside.end).trim() ? { start: inside.start, end: inside.end } : null;
 	},
 
 	blank(text, ranges) {
@@ -96,12 +116,28 @@ WV.citeText = {
 			.replace(/\s+/g, ' ').trim();
 	},
 
-	/** The text with its constructs replaced by characters of MASK; positions stay the same */
-	mask(text) {
+	/**
+	 * The text with its constructs replaced by characters of MASK; positions stay the same.
+	 * Of a {{출처|1=…}} with text in it only what is around that text is replaced.
+	 * @param {Object[]} [wraps] gets those: { start, from, to, end }, the text being from-to
+	 * @param {Object[]} [tags] gets each {{출처}} without text: { start, end }
+	 */
+	mask(text, wraps = [], tags = [], offset = 0) {
 		let out = '';
 		let pos = 0;
 		WV.supplementText.ranges(text).forEach((r) => {
-			out += text.slice(pos, r.start) + this.MASK[this.construct(text.slice(r.start, r.end), r.kind).type].repeat(r.end - r.start);
+			const raw = text.slice(r.start, r.end);
+			const inside = r.kind === '{{' ? this.wrapped(raw) : null;
+			out += text.slice(pos, r.start);
+			if (inside) {
+				const at = offset + r.start;
+				wraps.push({ start: at, from: at + inside.start, to: at + inside.end, end: at + raw.length });
+				out += this.MASK.none.repeat(inside.start) + this.mask(raw.slice(inside.start, inside.end), wraps, tags, at + inside.start) +
+					this.MASK.need.repeat(raw.length - inside.end);
+			} else {
+				if (r.kind === '{{' && this.SENTENCE_NEED.test(WV.supplementText.templateName(raw))) tags.push({ start: offset + r.start, end: offset + r.end });
+				out += this.MASK[this.construct(raw, r.kind).type].repeat(raw.length);
+			}
 			pos = r.end;
 		});
 		return out + text.slice(pos);
@@ -146,13 +182,35 @@ WV.citeText = {
 	 * @returns {{ raw: string, nth: number, at: number, text: string, section: string,
 	 *   cited: boolean, later: boolean, needed: boolean }[]} at: where its footnote goes;
 	 *   text: as read; later: not cited, but a later sentence of its paragraph is, which by
-	 *   custom may cover it; needed: {{출처 필요}} is on it
+	 *   custom may cover it; needed: {{출처}} is on it or around it
 	 */
 	sentences(text, ctx) {
+		return this.scan(text, ctx).sentences;
+	},
+
+	/**
+	 * sentences(), and what they are marked with: wraps and tags of mask(), each with parts, all
+	 * the pieces of text it belongs to: { start, at, end, text, cited, sentence (or null) }
+	 */
+	scan(text, ctx) {
 		const st = WV.supplementText;
-		const masked = this.mask(text);
+		const wraps = [];
+		const tags = [];
+		const masked = this.mask(text, wraps, tags);
+		[...wraps, ...tags].forEach((mark) => { mark.parts = []; });
+		// Sentences begin and end within a {{출처|1=…}}: without its two ends, to be read
+		const edges = wraps.flatMap((w) => [[w.start, w.from], [w.to, w.end]]).sort((a, b) => a[0] - b[0]);
+		const read = (start, at) => {
+			let shown = '';
+			let pos = start;
+			edges.filter(([from, to]) => to > start && from < at).forEach(([from, to]) => {
+				shown += text.slice(pos, Math.max(pos, from));
+				pos = Math.max(pos, to);
+			});
+			return this.plain(shown + text.slice(pos, Math.max(pos, at)));
+		};
 		const { ref, need, comment, none } = this.MASK;
-		const leading = new RegExp('^[\\s' + none + comment + ']+');
+		const leading = new RegExp('^[\\s' + none + comment + need + ']+');
 		const out = [];
 		const seen = new Map();
 		let section = '';
@@ -163,7 +221,10 @@ WV.citeText = {
 				if (block.level <= 2) ends = st.endSection(block.title) !== -1;
 				return;
 			}
-			if (ends || block.kind !== 'text') return;
+			// A line of templates only is text when one of them is a {{출처|1=…}}
+			const isText = block.kind === 'text' ||
+				(block.kind === 'tpl' && wraps.some((w) => w.start >= block.start && w.end <= block.end));
+			if (ends || !isText) return;
 			let lineStart = block.start;
 			masked.slice(block.start, block.end).split('\n').forEach((line) => {
 				const paragraph = [];
@@ -173,27 +234,63 @@ WV.citeText = {
 					const at = lineStart + s.at;
 					const end = lineStart + s.end;
 					const raw = text.slice(start, at);
-					const shown = this.plain(raw);
+					const shown = read(start, at);
 					const hidden = masked.slice(start, end);
 					const cited = hidden.includes(ref) || /<ref[\s/>]/i.test(raw);
+					const around = wraps.filter((w) => w.from < at && w.to > start);
+					const needed = hidden.includes(need) || around.length > 0;
 					const isSentence = shown.length >= this.MIN_LENGTH && shown.length <= this.MAX_LENGTH &&
 						/[가-힣]/.test(shown) && (!s.open || /다["”’'」』)]*$/.test(shown));
-					paragraph.push({ raw, at, text: shown, section, cited, later: false, needed: hidden.includes(need), isSentence });
+					const part = { start, at, end, text: shown, cited, sentence: null };
+					[...around, ...tags.filter((t) => t.start >= start && t.end <= end)].forEach((mark) => mark.parts.push(part));
+					paragraph.push({ raw, at, text: shown, section, cited, later: false, needed, isSentence, part });
 				});
 				let later = false;
 				[...paragraph].reverse().forEach((s) => {
 					s.later = later && !s.cited;
 					later = later || s.cited;
 				});
-				paragraph.filter((s) => s.isSentence).forEach(({ isSentence, ...s }) => {
+				paragraph.filter((s) => s.isSentence).forEach(({ isSentence, part, ...s }) => {
 					const nth = seen.get(s.raw) || 0;
 					seen.set(s.raw, nth + 1);
-					out.push({ ...s, nth });
+					part.sentence = { ...s, nth };
+					out.push(part.sentence);
 				});
 				lineStart += line.length + 1;
 			});
 		});
-		return out;
+		return { sentences: out, wraps, tags };
+	},
+
+	/**
+	 * The {{출처}} that go when sentences get a footnote: all text they belong to must have one.
+	 * @param {Set} given the sentences that get one; keep: those that need a source all the same
+	 * @returns {{ cuts: { start: number, end: number }[], cleared: number, kept: number }} kept:
+	 *   how many stay on or around the given sentences
+	 */
+	clear(text, { wraps, tags }, given, keep) {
+		const result = { cuts: [], cleared: 0, kept: 0 };
+		[...wraps, ...tags].forEach((mark) => {
+			if (!mark.parts.some((p) => given.has(p.sentence))) return;
+			const settled = (p) => !p.text || (!keep.has(p.sentence) && (p.cited || given.has(p.sentence)));
+			if (!mark.parts.every(settled)) {
+				result.kept++;
+				return;
+			}
+			result.cleared++;
+			if (mark.from !== undefined) {
+				// Its text stays, without the spaces around it
+				const inside = text.slice(mark.from, mark.to);
+				result.cuts.push({ start: mark.start, end: mark.from + inside.length - inside.trimStart().length },
+					{ start: mark.from + inside.trimEnd().length, end: mark.end });
+				return;
+			}
+			// The spaces before it would come to stand beside those behind it
+			let start = mark.start;
+			if (/^(?:\s|$)/.test(text.slice(mark.end, mark.end + 1))) while (/[ \t]/.test(text[start - 1] || '')) start--;
+			result.cuts.push({ start, end: mark.end });
+		});
+		return result;
 	},
 
 	/** Those to look for first, at most max, in the order of the page: marked ones, then those nothing covers */
@@ -220,25 +317,31 @@ WV.citeText = {
 	},
 
 	/**
-	 * Puts footnotes behind sentences of the page.
+	 * Puts footnotes behind sentences of the page, and takes away their {{출처}} (clear).
 	 * @param {{ raw: string, nth: number, footnotes: { key: string, name: string, author: string,
 	 *   date: string, title: string, wikitext: string }[] }[]} items key: the same for the same footnote
+	 * @param {{ raw: string, nth: number }[]} [keep] sentences whose {{출처}} stays: the footnotes
+	 *   cover only a part of them
 	 * @returns {{ text: string, done: Object[], cited: Object[], lost: Object[], count: number,
+	 *   cleared: number, kept: number,
 	 *   reflist: boolean, first: number }} done: items put in; cited: they have a footnote by
 	 *   now; lost: not in the page any more; count: different footnotes added; reflist: a list
 	 *   of footnotes was added; first: place of the first one in the new text (-1: none)
 	 */
-	insert(text, ctx, items) {
+	insert(text, ctx, items, keep = []) {
 		const st = WV.supplementText;
-		const now = new Map(this.sentences(text, ctx).map((s) => [s.nth + '\n' + s.raw, s]));
-		const result = { text, done: [], cited: [], lost: [], count: 0, reflist: false, first: -1 };
+		const page = this.scan(text, ctx);
+		const now = new Map(page.sentences.map((s) => [s.nth + '\n' + s.raw, s]));
+		const result = { text, done: [], cited: [], lost: [], count: 0, cleared: 0, kept: 0, reflist: false, first: -1 };
 		const places = [];
+		const given = new Set();
 		items.forEach((item) => {
 			const s = now.get(item.nth + '\n' + item.raw);
 			if (!s) result.lost.push(item);
 			else if (s.cited) result.cited.push(item);
 			else {
 				result.done.push(item);
+				given.add(s);
 				places.push({ at: s.at, footnotes: item.footnotes });
 			}
 		});
@@ -260,13 +363,17 @@ WV.citeText = {
 		const written = merged.pieces.join('');
 		const once = (name) => written.split('<ref name="' + name + '"').length === 2;
 		const tidy = (piece) => piece.replace(/<ref name="([^"]*)">/g, (tag, name) => (once(name) ? '<ref>' : tag));
-		const changes = [...edits, ...places.map((p, i) => ({ start: p.at, end: p.at, text: tidy(merged.pieces[i]) }))]
+		const marks = this.clear(text, page, given, new Set(keep.map((s) => now.get(s.nth + '\n' + s.raw))));
+		result.cleared = marks.cleared;
+		result.kept = marks.kept;
+		const changes = [...edits, ...places.map((p, i) => ({ start: p.at, end: p.at, text: tidy(merged.pieces[i]) })),
+			...marks.cuts.map((c) => ({ ...c, text: '' }))]
 			.sort((a, b) => a.start - b.start || a.end - b.end);
 		let out = '';
 		let pos = 0;
 		changes.forEach((c) => {
 			out += text.slice(pos, c.start);
-			if (c.start === c.end && result.first === -1) result.first = out.length;
+			if (c.start === c.end && c.text && result.first === -1) result.first = out.length;
 			out += c.text;
 			pos = c.end;
 		});

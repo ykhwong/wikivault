@@ -8,7 +8,8 @@
 //      verdict can still change until then; who has adopted a footnote by then is told.
 //   3. 원문 확인함, 채택: the user has read the source and takes the footnote.
 //   4. 문서에 넣기: the footnotes go into the article's own tab as an unsaved edit, on top of
-//      what is unsaved there. Saving is up to the user.
+//      what is unsaved there, and the {{출처}} of their sentences go, unless the source covers
+//      only a part (verdict other than match). Saving is up to the user.
 //
 // The draft gets an origin (55-wiki-page.js): { summary, source, notes, cite }. cite says which
 // footnotes came from which search, [{ run, refs }]; after saving, how many of them are in the
@@ -213,6 +214,8 @@ WV.cite = {
 		}));
 		const notes = [];
 		notes.push('영어 위키백과에서 찾은 각주 ' + result.count + '개를 문장 ' + result.done.length + '개에 넣었습니다.');
+		if (result.cleared) notes.push('각주를 넣은 문장의 {{출처}} 틀 ' + result.cleared + '개를 지웠습니다.');
+		if (result.kept) notes.push('{{출처}} 틀 ' + result.kept + '개는 출처가 더 필요한 내용이 있어 남겼습니다.');
 		if (result.reflist) notes.push('각주 목록이 없어 {{각주}}를 추가했습니다.');
 		if (result.cited.length) notes.push('그사이 각주가 생긴 문장 ' + result.cited.length + '개에는 넣지 않았습니다.');
 		if (result.lost.length) notes.push('그사이 바뀌어 찾을 수 없는 문장 ' + result.lost.length + '개에는 넣지 못했습니다.');
@@ -228,15 +231,16 @@ WV.cite = {
 	/**
 	 * 문서에 넣기: puts adopted footnotes into the article's tab as an unsaved edit.
 	 * @param {Object[]} items { raw, nth, run, summary, footnotes } (WV.citeText.insert)
+	 * @param {Object[]} [keep] { raw, nth } of sentences whose {{출처}} stays
 	 * @returns {Promise<Object|null>} what insert() did; null: nothing was changed (the user was told)
 	 */
-	async insert(uri, items) {
+	async insert(uri, items, keep = []) {
 		const options = { title: '문서에 넣기' };
 		let draft;
 		let result;
 		try {
 			draft = await this.current(uri);
-			result = WV.citeText.insert(draft.text, await this.context(), items);
+			result = WV.citeText.insert(draft.text, await this.context(), items, keep);
 		} catch (e) {
 			await WV.dialog.alert('문서에 넣지 못했습니다: ' + ((e && e.message) || e), options);
 			return null;
@@ -507,7 +511,7 @@ WV.CiteView = class {
 				WV.h('span', { class: 'wv2-badge ' + badge }, label),
 				result.unsure ? WV.h('span', { class: 'wv2-badge wv2-cite-plain', title: '두 번의 확인 중 한 번만 찾았습니다' }, '확실하지 않음') : null,
 				WV.h('span', { class: 'wv2-cite-section' }, s.section || '도입부'),
-				s.gone ? WV.h('span', { class: 'wv2-cite-section' }, '(그사이 바뀐 문장)') : null),
+				s.gone && !s.inserted ? WV.h('span', { class: 'wv2-cite-section' }, '(그사이 바뀐 문장)') : null),
 			WV.h('p', { class: 'wv2-cite-sentence' }, s.text)
 		];
 		if (result.note) rows.push(WV.h('p', { class: 'wv2-cite-note' }, result.note));
@@ -691,7 +695,9 @@ WV.CiteView = class {
 		this.drawToolbar();
 		try {
 			const items = list.map((s) => ({ raw: s.raw, nth: s.nth, run: s.run.id, summary: s.run.summary, footnotes: s.adopted, sentence: s }));
-			const result = await WV.cite.insert(this.pageUri, items);
+			// Only a part of these has a source: also those put in before, which may share a template
+			const keep = this.sentences.filter((s) => (s.inserted || list.includes(s)) && s.result.verdict !== 'match');
+			const result = await WV.cite.insert(this.pageUri, items, keep);
 			if (!result) return;
 			result.done.forEach((item) => { item.sentence.inserted = true; });
 			result.lost.forEach((item) => { item.sentence.gone = true; });

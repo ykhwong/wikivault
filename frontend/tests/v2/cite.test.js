@@ -154,6 +154,18 @@ test('a draft of a closed tab is continued, and a second time adds to the first'
 	assert.equal(draft.origin.cite[0].refs.length, 2);
 });
 
+test('the {{출처}} of a sentence goes with it, unless only a part of it has a source; the tab says so', async () => {
+	const latest = PAGE.replace(FIRST, FIRST + '{{출처|날짜=2020}}');
+	const { WV, drafts } = setup({ latest });
+	await WV.cite.insert(URI, [item(FIRST)]);
+	assert.equal(drafts.get(URI).text, PAGE.replace(FIRST, FIRST + REF));
+	assert.match(drafts.get(URI).origin.notes.join('\n'), /틀 1개를 지웠습니다/);
+	const partly = setup({ latest });
+	await partly.WV.cite.insert(URI, [item(FIRST)], [item(FIRST)]);
+	assert.equal(partly.drafts.get(URI).text, latest.replace(FIRST, FIRST + REF));
+	assert.match(partly.drafts.get(URI).origin.notes.join('\n'), /틀 1개는 .* 남겼습니다/);
+});
+
 test('nothing changes when the sentence is gone, the page is protected or no draft can be kept', async () => {
 	for (const options of [{ latest: '다른 글이 되었다.' }, { edit: false }, { exists: false }, { keeps: false }]) {
 		const { WV, log, drafts } = setup(options);

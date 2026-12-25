@@ -51,6 +51,40 @@ test('sentences: cited, cited later in the paragraph, and asked for', () => {
 	assert.deepEqual(ct.suggest(all, 30).map((s) => s.text.slice(0, 2)), ['셋째', '새 ']);
 });
 
+test('sentences: {{출처}} is the one for a sentence, {{사실}} is not', () => {
+	const marked = (tag) => ct.sentences('첫째 문장은 이렇게 끝난다. 둘째 문장은 이렇게 끝난다.' + tag + ' 셋째 문장은 이렇게 끝난다.', ctx).map((s) => s.needed);
+	['{{출처|날짜=2020-05-16}}', '{{출처}}', ' {{틀:출처_필요_문장}}', '{{Citation needed|date=May 2020}}', '{{cn}}', '{{Fact}}'].forEach((tag) => {
+		assert.deepEqual(marked(tag), [false, true, false], tag);
+	});
+	assert.deepEqual(marked('{{사실|날짜=2020}}'), [false, false, false]);
+	// The box of a whole page says nothing about the sentence behind it
+	assert.deepEqual(ct.sentences('{{출처 필요|날짜=2020}} 첫째 문장은 이렇게 끝난다.', ctx).map((s) => s.needed), [false]);
+});
+
+test('sentences: marked ones are chosen first, then the others, in the order of the page', () => {
+	const page = '가나다 문장은 이렇게 끝난다. 라마바 문장은 이렇게 끝난다. 사아자 문장은 이렇게 끝난다.{{출처}} 차카타 문장은 이렇게 끝난다.{{출처}}';
+	const chosen = (max) => ct.suggest(ct.sentences(page, ctx), max).map((s) => s.text.slice(0, 3));
+	assert.deepEqual([chosen(1), chosen(2), chosen(3)], [['사아자'], ['사아자', '차카타'], ['가나다', '사아자', '차카타']]);
+});
+
+test('sentences: those within {{출처|1=…}}', () => {
+	const read = (page) => ct.sentences(page, ctx).map((s) => [s.text, s.cited, s.needed]);
+	assert.deepEqual(read("앞 문장은 이렇게 끝난다.{{출처|날짜=2021|1='''안의''' [[문장|첫 문장]]은 이렇다. 안의 둘째 문장은 이렇다.}} 뒤 문장은 이렇게 끝난다."), [
+		['앞 문장은 이렇게 끝난다.', false, false], ['안의 첫 문장은 이렇다.', false, true],
+		['안의 둘째 문장은 이렇다.', false, true], ['뒤 문장은 이렇게 끝난다.', false, false]
+	]);
+	// Alone in its line, without a full stop, or with a footnote behind it
+	assert.deepEqual(read('{{출처|줄 전체가 틀에 들어 있는 문장이다}}'), [['줄 전체가 틀에 들어 있는 문장이다', false, true]]);
+	assert.deepEqual(read('{{출처|1=틀 뒤에 각주가 있는 문장이다.}}<ref>가</ref>'), [['틀 뒤에 각주가 있는 문장이다.', true, true]]);
+	// Part of a sentence, and one that begins before it
+	assert.deepEqual(read('이 나라의 인구는 {{출처|1=약 백만 명}}이라고 한다. 다음 문장은 이렇게 끝난다.'), [
+		['이 나라의 인구는 약 백만 명이라고 한다.', false, true], ['다음 문장은 이렇게 끝난다.', false, false]
+	]);
+	assert.deepEqual(read('이 문장은 밖에서 {{출처|1=시작되어 안에서 끝난다. 이 문장은 안에만 있는 것이다.}}'), [
+		['이 문장은 밖에서 시작되어 안에서 끝난다.', false, true], ['이 문장은 안에만 있는 것이다.', false, true]
+	]);
+});
+
 test('sentences: nothing from lists of names, tables, pictures, templates and the sections at the end', () => {
 	const page = [
 		'{{도시 정보\n|설명 = 상자 안의 문장이다. 이것도 문장이다.\n}}',
@@ -82,6 +116,46 @@ test('insert: behind the full stop, before 출처 필요; the rest of the page s
 	assert.equal(result.count, 2);
 	assert.equal(result.first, page.indexOf(' 둘째'));
 	assert.equal(result.reflist, false);
+});
+
+test('insert: a {{출처|1=…}} goes and its text stays, once all of it has a source', () => {
+	const page = '{{출처|날짜=2021|1=안의 첫 문장은 이렇다. 안의 둘째 문장은 이렇다.}} {{출처|1=온점이 밖에 있는 문장이다}}.\n\n{{출처|온점이 없는 문장이다}}\n{{각주}}';
+	const f = [1, 2, 3, 4].map((n) => footnote(n));
+	const result = ct.insert(page, ctx, items(page, { 0: [f[0]], 1: [f[1]], 2: [f[2]], 3: [f[3]] }));
+	assert.equal(result.done.length, 4);
+	assert.equal(result.text, '안의 첫 문장은 이렇다.' + f[0].wikitext + ' 안의 둘째 문장은 이렇다.' + f[1].wikitext +
+		' 온점이 밖에 있는 문장이다.' + f[2].wikitext + '\n\n온점이 없는 문장이다' + f[3].wikitext + '\n{{각주}}');
+	assert.deepEqual([result.cleared, result.kept, result.first], [3, 0, '안의 첫 문장은 이렇다.'.length]);
+	assert.deepEqual(ct.sentences(result.text, ctx).map((s) => [s.cited, s.needed]), Array(4).fill([true, false]));
+
+	// Only one of its two sentences: it stays around both, until the other one has a source too
+	const half = ct.insert(page, ctx, items(page, { 1: [f[1]] }));
+	assert.ok(half.text.startsWith('{{출처|날짜=2021|1=안의 첫 문장은 이렇다. 안의 둘째 문장은 이렇다.' + f[1].wikitext + '}} {{출처|1='));
+	assert.deepEqual([half.cleared, half.kept], [0, 1]);
+	assert.equal(ct.insert(half.text, ctx, items(page, { 1: [f[1]] })).cited.length, 1);
+	const rest = ct.insert(half.text, ctx, items(page, { 0: [f[0]] }));
+	assert.ok(rest.text.startsWith('안의 첫 문장은 이렇다.' + f[0].wikitext + ' 안의 둘째 문장은 이렇다.' + f[1].wikitext + ' {{출처|1='));
+	// … but not when the first one has a source for a part of it only
+	const partial = ct.insert(half.text, ctx, items(page, { 0: [f[0]] }), items(page, { 1: [] }));
+	assert.deepEqual([partial.cleared, partial.kept], [0, 1]);
+	// Words in it that are no sentence of their own have no source either
+	const bits = '{{출처|1=안의 첫 문장은 이렇다. 그 밖의 여러 가지}}\n{{각주}}';
+	assert.equal(ct.insert(bits, ctx, items(bits, { 0: [f[0]] })).cleared, 0);
+});
+
+test('insert: the {{출처}} of a sentence goes with it, others stay', () => {
+	const one = footnote(1);
+	const put = (page, keep) => {
+		const { text, cleared, kept } = ct.insert(page + '\n{{각주}}', ctx, items(page, { 0: [one] }), keep && items(page, { 0: [] }));
+		return [text.slice(0, -'\n{{각주}}'.length).split(one.wikitext).join('#'), cleared, kept];
+	};
+	assert.deepEqual(put('첫째 문장은 이렇게 끝난다.{{출처|날짜=2020}} 둘째 문장은 이렇게 끝난다.{{출처}}'), ['첫째 문장은 이렇게 끝난다.# 둘째 문장은 이렇게 끝난다.{{출처}}', 1, 0]);
+	assert.deepEqual(put('첫째 문장은 이렇게 끝난다. {{출처}} 둘째 문장이다.'), ['첫째 문장은 이렇게 끝난다.# 둘째 문장이다.', 1, 0]);
+	assert.deepEqual(put('첫째 문장은 이렇게 끝난다{{cn}}.'), ['첫째 문장은 이렇게 끝난다.#', 1, 0]);
+	assert.deepEqual(put('인구의 99.9%{{출처|날짜=2023-01-10}} 이상이 여기에 산다. 둘째 문장이다.'), ['인구의 99.9% 이상이 여기에 산다.# 둘째 문장이다.', 1, 0]);
+	// A source for a part of the sentence only, and the box of a whole page
+	assert.deepEqual(put('첫째 문장은 이렇게 끝난다.{{출처}} 둘째 문장이다.', true), ['첫째 문장은 이렇게 끝난다.#{{출처}} 둘째 문장이다.', 0, 1]);
+	assert.deepEqual(put('{{출처 필요|날짜=2020}}\n첫째 문장은 이렇게 끝난다.'), ['{{출처 필요|날짜=2020}}\n첫째 문장은 이렇게 끝난다.#', 0, 0]);
 });
 
 test('insert: a footnote used twice gets a name, one that the page does not have', () => {
