@@ -57,7 +57,14 @@ WV.app = {
 		const breadcrumb = WV.h('div', { class: 'wv2-breadcrumb' });
 		const actions = WV.h('div', { class: 'wv2-tab-actions' });
 		const panels = WV.h('div', { class: 'wv2-tab-panels' },
-			WV.h('div', { class: 'wv2-empty' }, '열린 탭이 없습니다. 도움말 → 환영합니다에서 다시 열 수 있습니다.'));
+			// Seen while no tab is open (30-styles.js). One child: .wv2-empty is a flex box
+			WV.h('div', { class: 'wv2-empty' }, WV.h('div', null,
+				'열린 탭이 없습니다. ',
+				WV.h('button', {
+					type: 'button',
+					class: 'wv2-link-button',
+					onclick: () => WV.tabs.open(WV.WELCOME_URI)
+				}, '환영합니다 탭 열기'))));
 		const editorGroup = WV.h('main', { class: 'wv2-editor-group' },
 			tabbar,
 			WV.h('div', { class: 'wv2-tab-toolbar' }, breadcrumb, actions),
