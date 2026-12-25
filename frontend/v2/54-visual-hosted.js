@@ -86,7 +86,7 @@ WV.HostedVisualFrame = class extends WV.VisualFrame {
 	forget() {}
 
 	settleDelay() {
-		return this.syncedSection ? super.settleDelay() : 5000; // the whole text is converted
+		return this.syncedSection !== null ? super.settleDelay() : 5000; // the whole text is converted
 	}
 
 	/** Ctrl+S in the frame */

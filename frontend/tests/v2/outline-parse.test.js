@@ -131,6 +131,31 @@ test('resplitSection: follows changes of the section, and of the rest', () => {
 	assert.equal(op.resplitSection(s, '도입부만 남음'), null);
 });
 
+test('splitLead: the lead as a section, there and back', () => {
+	const s = op.splitLead(PAGE);
+	assert.equal(s.number, 0);
+	assert.equal(s.text, '도입부');
+	assert.equal(s.before + s.text + s.after, PAGE);
+	assert.equal(op.joinSection(s, s.text), PAGE); // untouched: nothing changes
+	assert.equal(op.joinSection(s, '새 도입부\n'), PAGE.replace('도입부', '새 도입부'));
+
+	// Changed, also with a heading written into it, and with the rest changed
+	const changed = op.resplitSection(s, PAGE.replace('도입부', '고친 도입부\n== 새 섹션 =='));
+	assert.equal(changed.number, 0);
+	assert.equal(changed.text, '고친 도입부\n== 새 섹션 ==');
+	const outside = op.resplitSection(s, PAGE.replace('문화 본문', '고친 본문'));
+	assert.equal(outside.text, '도입부');
+	assert.ok(outside.after.includes('고친 본문'));
+
+	// Emptied, then written again
+	const without = op.joinSection(s, '');
+	assert.equal(without, PAGE.slice(PAGE.indexOf('== 역사')));
+	const empty = op.resplitSection(s, without);
+	assert.equal(empty.text, '');
+	assert.equal(op.joinSection(empty, '도입부'), PAGE);
+	assert.equal(op.joinSection(empty, ''), without);
+});
+
 test('findNumbered: the number decides, the name for sections shown in other pages', () => {
 	const items = op.fromWikitext('== 가 ==\n== 나{{앵커|x}} ==\n=== 나 ===\n== 나 ==');
 	assert.equal(op.findNumbered(items, { number: 2, level: 2, text: '나' }), 1);

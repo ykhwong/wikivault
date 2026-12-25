@@ -12,7 +12,7 @@
 // over, and going back to source (or saving elsewhere) takes the changes made there.
 //
 // One section alone can be edited too (the ✎ icons beside the headings in every mode,
-// 54-section-icons.js): this.section then holds it and what is around it, both editors show
+// 54-section-icons.js; the 도입부 box beside the title for the lead): this.section then holds it and what is around it, both editors show
 // only the section, and the tab's text (getText) is still the whole page. So drafts, edit
 // conflicts and saving are those of the whole page. A bar over the editor leads back to it.
 //
@@ -426,18 +426,20 @@ WV.WikiPageView = class {
 		return {
 			canEdit: () => this.canEdit(),
 			canTranslate: () => this.canTranslate(),
-			skipFirstEdit: () => !!this.section
+			skipFirstEdit: () => !!this.section && !this.section.lead // the lead has no heading of its own
 		};
 	}
 
 	/** Icons of read mode (WV.sectionIcons.forHtml) */
 	readIcons() {
-		// Without headings the lead is the whole page: the toolbar's 번역
-		const hasLead = this.canTranslate() && WV.outlineParse.fromWikitext(this.doc.text).length > 0
+		const canEdit = this.canEdit() && this.doc.contentModel === 'wikitext';
+		// Without headings the lead is the whole page: the toolbar's 원본 편집 and 번역
+		const hasLead = WV.outlineParse.fromWikitext(this.doc.text).length > 0
 			&& !!WV.outlineParse.leadText(this.doc.text);
 		return {
-			onTranslateLead: hasLead ? () => this.translateLead() : null,
-			canEdit: this.canEdit() && this.doc.contentModel === 'wikitext',
+			onEditLead: hasLead && canEdit ? () => this.editSection({ lead: true }) : null,
+			onTranslateLead: hasLead && this.canTranslate() ? () => this.translateLead() : null,
+			canEdit,
 			canTranslate: this.canTranslate(),
 			onEdit: (target) => {
 				if (!target.transcluded) {
@@ -487,6 +489,7 @@ WV.WikiPageView = class {
 	 *   { number, level, text, transcluded }   a heading of the page as saved (read mode)
 	 *   { items, index }                       one of the visual editor's headings
 	 *   { index }                              one of the source editor's headings
+	 *   { lead: true }                         what is before the first heading
 	 * @returns {Promise<boolean>} false: it did not open (the user was told)
 	 */
 	async editSection(target) {
@@ -497,6 +500,12 @@ WV.WikiPageView = class {
 		if (!await this.takeVisual()) return false;
 		const parse = WV.outlineParse;
 		const text = this.getText();
+		if (target.lead) {
+			this.closeSection();
+			this.section = parse.splitLead(text);
+			await this.showSection();
+			return true;
+		}
 		const heads = parse.fromWikitext(text);
 		let k;
 		if (target.items) {
@@ -557,7 +566,8 @@ WV.WikiPageView = class {
 		this.sectionNote.hidden = !shown;
 		if (!shown) return;
 		this.sectionNote.replaceChildren(
-			WV.h('span', null, '"' + this.section.heading + '" 섹션만 편집하고 있습니다. (하위 섹션 포함)'),
+			WV.h('span', null, this.section.lead ? '도입부만 편집하고 있습니다. (첫 섹션 제목 앞)'
+				: '"' + this.section.heading + '" 섹션만 편집하고 있습니다. (하위 섹션 포함)'),
 			WV.h('button', {
 				type: 'button',
 				class: 'wv2-button',
@@ -687,7 +697,7 @@ WV.WikiPageView = class {
 		if (this.section) {
 			// The section as it is now: its heading may have been edited, or be gone
 			const now = WV.outlineParse.resplitSection(this.section, this.getText());
-			if (now && now.number) Object.assign(this.section, { number: now.number, level: now.level, heading: now.heading });
+			if (now && now.number !== null) Object.assign(this.section, { number: now.number, level: now.level, heading: now.heading });
 			else this.closeSection();
 			this.updateSectionNote();
 		}
@@ -1201,7 +1211,7 @@ WV.WikiPageView = class {
 			pages: [this.title],
 			prefix: this.origin ? this.origin.summary : null,
 			warning: this.saveWarning(),
-			summary: this.section ? '/* ' + this.section.heading + ' */ ' : '' // as the wiki does
+			summary: this.section && !this.section.lead ? '/* ' + this.section.heading + ' */ ' : '' // as the wiki does
 		});
 		if (!choice) return false;
 		return this.saveWith(choice);

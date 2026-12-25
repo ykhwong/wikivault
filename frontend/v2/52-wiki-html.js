@@ -36,7 +36,8 @@ WV.wikiHtml = {
 	 * subtitle: an element kept under the title line (the page tab's 짧은 설명, 52-short-desc.js)
 	 * onReply(id, title): a comment's [답변] was used (55-reply.js)
 	 * sections: icons beside the section headings (WV.sectionIcons.forHtml); none without it.
-	 *   sections.onTranslateLead(): the 도입부 번역 button beside the title; none without it
+	 *   sections.onEditLead(), sections.onTranslateLead(): the ✎ and 번역 icons of the
+	 *   도입부 box beside the title; no box without either
 	 */
 	async render(container, wiki, title, { pending, subtitle, onReply, sections }) {
 		const token = (container.wv2RenderToken || 0) + 1;
@@ -123,9 +124,8 @@ WV.wikiHtml = {
 		WV.sectionIcons.forHtml(body, options.sections);
 		this.fixLinks(body, wiki);
 		const top = titlebar || (options.titleActions ? this.titleRow(heading) : heading);
-		if (options.titleActions && options.sections && options.sections.onTranslateLead) {
-			top.append(this.leadButton(options.sections.onTranslateLead));
-		}
+		const lead = options.titleActions && options.sections ? this.leadBox(options.sections) : null;
+		if (lead) top.append(lead);
 		// A new wrapper (not the placeholder's): the outline watches the container's children
 		// Moving an element drops the focus: give it back if the subtitle is being edited
 		const subtitle = options.subtitle || null;
@@ -229,14 +229,24 @@ WV.wikiHtml = {
 		return WV.h('div', { class: 'wv2-wiki-titlebar' }, heading, copy);
 	},
 
-	/** 도입부 번역 beside the title. With its name: an icon alone there would look like the whole page's */
-	leadButton(run) {
-		return WV.h('button', {
+	/**
+	 * The box beside the title with what can be done with the lead: 도입부, then ✎ and 번역,
+	 * those there is a function for (none: null). It is named: icons alone there would look
+	 * like the whole page's
+	 */
+	leadBox({ onEditLead, onTranslateLead }) {
+		if (!onEditLead && !onTranslateLead) return null;
+		const button = (icon, label, title, run) => WV.h('button', {
 			type: 'button',
-			class: 'wv2-lead-translate',
-			title: '첫 섹션 제목 앞의 내용(정보상자 포함)만 한국어로 번역',
-			onclick: run
-		}, WV.icon('translate'), '도입부 번역');
+			class: 'wv2-lead-icon wv2-lead-' + icon,
+			title,
+			'aria-label': label,
+			onclick: () => run()
+		}, WV.icon(icon));
+		return WV.h('div', { class: 'wv2-lead-box', role: 'group', 'aria-label': '도입부' },
+			WV.h('span', { class: 'wv2-lead-label', title: '첫 섹션 제목 앞의 내용(정보상자 포함)' }, '도입부'),
+			onEditLead ? button('edit', '도입부 편집', '도입부만 편집 (정보상자 포함)', onEditLead) : null,
+			onTranslateLead ? button('translate', '도입부 번역', '도입부만 한국어로 번역 (정보상자 포함)', onTranslateLead) : null);
 	},
 
 	/**

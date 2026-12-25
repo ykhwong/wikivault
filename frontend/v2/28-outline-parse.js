@@ -10,6 +10,7 @@
 //   WV.outlineParse.findNumbered(items, target) -> index of the wiki's section number (edit links)
 // Editing one section of a text (55-wiki-page.js):
 //   splitSection(text, items, k)    -> { number, level, heading, before, text, after }
+//   splitLead(text)                 -> the same of what is before the first heading, with lead: true
 //   joinSection(section, text)      -> the whole text, with this text as the section's
 //   resplitSection(section, text)   -> the same section of a newer whole text, or null
 
@@ -198,9 +199,19 @@ WV.outlineParse = {
 		};
 	},
 
+	/** The lead (see leadText()) as a section to edit: the wiki's number 0, without a heading of its own */
+	splitLead(text) {
+		const first = this.fromWikitext(text)[0];
+		const lead = first ? text.split('\n').slice(0, first.line - 1).join('\n') : text;
+		const inner = lead.replace(/\s+$/, '');
+		return { lead: true, number: 0, level: 0, heading: '도입부', before: '', text: inner, after: text.slice(inner.length) };
+	},
+
 	/** The whole text with the section replaced; an emptied section leaves no blank lines behind */
 	joinSection(section, text) {
 		const inner = text.replace(/\s+$/, '');
+		// A lead written where there was none (any more): the first heading stays on its own line
+		if (section.lead && inner && section.after && !section.after.startsWith('\n')) return inner + '\n\n' + section.after;
 		return section.before + (inner ? inner + section.after : section.after.replace(/^\s*\n/, ''));
 	},
 
@@ -215,6 +226,7 @@ WV.outlineParse = {
 		const { before, after } = section;
 		if (text.length >= before.length + after.length && text.startsWith(before) && text.endsWith(after)) {
 			const inner = text.slice(before.length, text.length - after.length).replace(/\s+$/, '');
+			if (section.lead) return Object.assign({}, section, { text: inner, after: text.slice(inner.length) });
 			const k = items.findIndex((item) => item.line === before.split('\n').length);
 			return {
 				number: k === -1 ? null : k + 1,
@@ -225,6 +237,7 @@ WV.outlineParse = {
 				after: text.slice(before.length + inner.length)
 			};
 		}
+		if (section.lead) return this.splitLead(text);
 		const same = (item) => item && item.level === section.level && item.text === section.heading;
 		const found = items.filter(same);
 		const k = same(items[section.number - 1]) ? section.number - 1

@@ -110,8 +110,8 @@ WV.VisualFrame = class extends WV.FrameEditor {
 	 * Shows a text. Called again before it is there, the last text wins.
 	 * @param {{text: string, base: Object, dirty: boolean, section: Object|null}} wanted base: the
 	 *   Document the text was edited from (26-spaces.js); dirty: false when the text is the page's
-	 *   own; section: { number, level, heading } of the only section to show (syncedSection stays
-	 *   null when the wiki's document does not have it)
+	 *   own; section: { number, level, heading } of the only section to show, number 0: the lead
+	 *   (syncedSection stays null when the wiki's document does not have it)
 	 * @returns {Promise<{revid: number, recovered: boolean}>} the revision the editor works on;
 	 *   recovered: with changes VisualEditor kept from before a reload
 	 */
@@ -186,7 +186,7 @@ WV.VisualFrame = class extends WV.FrameEditor {
 
 	/** onSettled: how long after the last change (ms); 0: the editor itself keeps them for a reload */
 	settleDelay() {
-		return this.syncedSection ? 3000 : 0;
+		return this.syncedSection !== null ? 3000 : 0;
 	}
 
 	/** Loads the wiki's page with the editor open */
@@ -291,9 +291,10 @@ WV.VisualFrame = class extends WV.FrameEditor {
 
 	/** The number of a section in the wiki's document (its data-mw-section-id), or null */
 	findSection(html, section) {
-		if (!section.number) return null;
+		if (section.number === null) return null;
 		const el = new DOMParser().parseFromString(html, 'text/html')
 			.querySelector('section[data-mw-section-id="' + section.number + '"]');
+		if (section.lead) return el ? section.number : null; // no heading to compare
 		const heading = el && el.querySelector('h1, h2, h3, h4, h5, h6');
 		return heading && Number(heading.tagName.slice(1)) === section.level ? section.number : null;
 	}
