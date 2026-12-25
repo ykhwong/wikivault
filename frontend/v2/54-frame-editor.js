@@ -12,6 +12,64 @@
 //   frame.modified                     unsaved changes in the frame
 //   frame.destroy()
 
+/**
+ * Keeps the editors opened in WikiVault apart from the user's editing on the wiki itself.
+ *
+ * kowiki has one edit tab, which opens the editor used last. VisualEditor notes that one
+ * whenever it starts (mw.libs.ve.setEditorPreference: the VEE cookie and, logged in, the
+ * preference visualeditor-editor of the account), so 시각 편집 here would make it the
+ * default of the wiki's own 편집, and a new topic here the source editor. In WikiVault's
+ * frames nothing is noted. Only the frame's own copy of the function is replaced.
+ */
+WV.editorChoice = {
+	MODULE: 'ext.visualEditor.desktopArticleTarget.init', // defines the function, before any editor starts
+
+	/** Has the page of a window, loaded or still loading, leave the choice alone */
+	guard(win) {
+		// The wiki's queue for scripts that wait for a module: also works before its loader is there
+		(win.RLQ = win.RLQ || []).push([this.MODULE, () => {
+			win.mw.libs.ve.setEditorPreference = () => win.$.Deferred().resolve().promise();
+		}]);
+	},
+
+	/**
+	 * Loads a page with an editor in a frame. The guard has to be there before the editor
+	 * starts, which may be long before the frame's load event.
+	 */
+	loadFrame(iframe, url) {
+		const before = iframe.contentDocument;
+		const stop = () => {
+			clearInterval(timer);
+			iframe.removeEventListener('load', check);
+		};
+		const check = () => {
+			if (!iframe.isConnected) {
+				stop();
+				return;
+			}
+			const doc = iframe.contentDocument; // null: another site's, on the way through a login
+			if (!doc || doc === before || doc.URL === 'about:blank') return;
+			stop();
+			this.guard(iframe.contentWindow);
+		};
+		// Right after the old page has gone the new one is there, before any script of it runs
+		if (before) {
+			iframe.contentWindow.addEventListener('pagehide', () => {
+				const channel = new MessageChannel(); // not a timeout: those are slow in a background tab
+				channel.port1.onmessage = () => {
+					channel.port1.close();
+					check();
+				};
+				channel.port2.postMessage(null);
+			}, { once: true });
+		}
+		// In case that event does not come
+		const timer = setInterval(check, 20);
+		iframe.addEventListener('load', check);
+		WV.backGuard.loadFrame(iframe, url);
+	}
+};
+
 WV.FrameEditor = class {
 	constructor(container, options) {
 		this.container = container;
@@ -39,7 +97,7 @@ WV.FrameEditor = class {
 		this.setModified(false);
 		this.status.hidden = false;
 		this.status.replaceChildren(WV.loading.bar('편집기를 불러오는 중…'));
-		WV.backGuard.loadFrame(this.iframe, this.url(mode));
+		WV.editorChoice.loadFrame(this.iframe, this.url(mode));
 	}
 
 	// The open editor's surface; null while the frame shows the page (not editing)
