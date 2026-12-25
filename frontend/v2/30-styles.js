@@ -56,6 +56,7 @@ WV.NIGHT_VARS = `
 	--wv2-link: #88a3e8;
 	--wv2-input-bg: #222b3a;
 	--wv2-danger: #f48771;
+	--wv2-plus: #5fc7a6; --wv2-minus: #ff8f85;
 	--wv2-banner-bg: #3d3014; --wv2-banner-fg: #f2d48a;
 	--wv2-badge-high-bg: #4b2420; --wv2-badge-high-fg: #ff9e90;
 	--wv2-badge-mid-bg: #1d3b31; --wv2-badge-mid-fg: #7fd3b3;
@@ -131,6 +132,7 @@ WV.CSS = `
 	--wv2-link: #3366cc;
 	--wv2-input-bg: #ffffff;
 	--wv2-danger: #c42b1c;
+	--wv2-plus: #14866d; --wv2-minus: #d73333; /* size changes */
 	--wv2-banner-bg: #fef6e7; --wv2-banner-fg: #5c3c00;
 	--wv2-badge-high-bg: #ffe9e5; --wv2-badge-high-fg: #bf3c2c;
 	--wv2-badge-mid-bg: #dff2eb; --wv2-badge-mid-fg: #177860;
@@ -432,6 +434,40 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-sash[hidden] { display: none; }
 
 .wv2-editor-group { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+/* 최근 바뀜 (64-recent-changes.js): sidebar right of the tabs */
+.wv2-changes { border-right: 0; border-left: 1px solid var(--wv2-border); }
+.wv2-changes > .wv2-sidebar-header { justify-content: space-between; padding: 0 6px 0 12px; }
+.wv2-changes-close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--wv2-fg-muted); cursor: pointer; }
+.wv2-changes-close:hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+.wv2-changes-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 26px; padding: 0 12px; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.wv2-changes-bar .wv2-check { flex: none; cursor: pointer; }
+.wv2-changes-spacer { flex: 1; }
+.wv2-changes-pending { flex: none; height: 20px; padding: 0 8px; border: 0; background: var(--wv2-selection-bg); color: var(--wv2-selection-fg); font-size: 11px; cursor: pointer; }
+.wv2-changes-pending[hidden], .wv2-changes-status[hidden], .wv2-top-list[hidden] { display: none; }
+.wv2-changes-list { flex: 1; min-height: 0; margin: 4px 0 0; padding: 0; overflow-y: auto; overflow-anchor: none; list-style: none; border-top: 1px solid var(--wv2-border); }
+.wv2-change { display: flex; align-items: center; gap: 5px; height: 25px; margin: 0; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.wv2-change:hover, .wv2-top-list li:hover { background: var(--wv2-hover-bg); }
+.wv2-change .wv2-sp-flag { flex: none; margin: 0; }
+.wv2-change-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wv2-change-count { flex: none; font-size: 11px; color: var(--wv2-fg-muted); }
+.wv2-change-size { flex: none; margin-left: auto; font-size: 11px; }
+#wv2-root .wv2-change .wv2-change-time { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--wv2-fg-muted); }
+#wv2-root .wv2-change a.wv2-change-time { text-decoration: underline; text-decoration-color: var(--wv2-border); text-underline-offset: 2px; }
+#wv2-root .wv2-change a.wv2-change-time:hover { color: var(--wv2-link); text-decoration-color: currentColor; }
+.wv2-change-fresh { animation: wv2-mark 3s ease-out; }
+.wv2-flash > .wv2-sidebar-header { animation: wv2-mark 1.5s ease-out; }
+@keyframes wv2-mark { from { background-color: var(--wv2-current-bg); box-shadow: inset 3px 0 0 var(--wv2-accent); } to { background-color: transparent; box-shadow: inset 3px 0 0 transparent; } }
+.wv2-changes-status { flex: none; padding: 6px 12px; font-size: 12px; color: var(--wv2-fg-muted); }
+/* 많이 본 문서: foldable like 개요 */
+.wv2-top { flex: none; display: flex; flex-direction: column; max-height: 45%; border-top: 1px solid var(--wv2-border); }
+.wv2-top > .wv2-outline-header { flex: none; }
+.wv2-top.wv2-collapsed .wv2-outline-chevron { transform: none; }
+.wv2-top-list { flex: 1; min-height: 0; margin: 0; padding: 0 0 6px; overflow-y: auto; list-style: none; counter-reset: wv2-top; }
+.wv2-top-list li { display: flex; align-items: center; height: 24px; margin: 0; padding: 0 12px; font-size: 13px; counter-increment: wv2-top; }
+.wv2-top-list li:not(.wv2-top-empty)::before { content: counter(wv2-top); flex: none; width: 22px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--wv2-fg-muted); }
+.wv2-top-list a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-top-empty { color: var(--wv2-fg-muted); }
 
 /* Tab bar. Its bottom line is an inset shadow, so the active tab (the content's own
    background) covers it: the tab, the bar under it and the content are one plane. */
@@ -1162,8 +1198,8 @@ ${WV.SECTION_ICON_CSS}
 .wv2-sp-flag { margin-right: 2px; font-size: 11px; font-weight: 700; text-decoration: none; cursor: help; }
 .wv2-sp-sep { margin: 0 5px; color: var(--wv2-fg-muted); }
 .wv2-sp-muted { color: var(--wv2-fg-muted); font-weight: normal; }
-.wv2-sp-plus { color: #14866d; }
-.wv2-sp-minus { color: #d73333; }
+.wv2-sp-plus { color: var(--wv2-plus); }
+.wv2-sp-minus { color: var(--wv2-minus); }
 .wv2-sp-size { font-variant-numeric: tabular-nums; }
 .wv2-sp-comment { color: var(--wv2-fg-muted); }
 .wv2-sp-log { padding: 0 5px; border-radius: var(--wv2-radius); background: var(--wv2-hover-bg); font-size: 12px; }

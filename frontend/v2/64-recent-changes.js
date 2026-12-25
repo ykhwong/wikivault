@@ -1,0 +1,378 @@
+// 최근 바뀜 sidebar, right of the tabs: kowiki's recent changes, live, and the most
+// viewed articles of the last day under them. Modelled on kowiki's own
+// Gadget-RecentChangesSidebar (ykhwong).
+//
+// It is no tab, so it stays in view while pages are edited or translated. 보기 → 최근 바뀜
+// shows and hides it (WV.settings.recentChangesVisible). 특수:최근바뀜 opens it too
+// (WV.tabs.open asks takes()); its 탭으로 보기 opens the list with filters and summaries
+// as a tab (56-special-lists.js). With a query or on another wiki it is always a tab.
+//
+// Polling: every REFRESH_MS, only while the sidebar can be seen (WikiVault open, browser
+// tab in front); at once when it can be seen again. A poll asks for what is new since the
+// newest known change (with an overlap: changes can come in late), now and then for the
+// whole list (changes of deleted pages go away). Errors: the list stays, polls get rarer.
+//
+// Rows do not move under the mouse: while it is over the list, or a row has the keyboard
+// focus, new changes wait behind the "새 변경 N건" button. When the list is scrolled, the
+// row at its top keeps its place.
+//
+// Bot edits and Wikidata edits (of the items of kowiki's pages) are shown unless their box
+// is unticked. Wikidata edits are asked for apart from the wiki's own changes, each with
+// its own limit: there are so many that they would push everything else out of one list.
+//
+// Merging, grouping and the tooltip's text: 29-recent-changes.js.
+
+WV.changesPanel = {
+	TITLE: '특수:최근바뀜',
+	TOP_API: 'https://wikimedia.org/api/rest_v1/metrics/pageviews/top/ko.wikipedia.org/all-access/',
+
+	element: null,
+	changes: [],     // what is known, newest first: both sources together
+	sources: { local: [], wikidata: [] },
+	shownIds: null,  // Set of the rcids in the list; null: nothing drawn yet
+	timer: null,
+	token: 0,
+	busy: false,
+	fails: 0,
+	lastAt: 0,       // last poll
+	fullAt: 0,       // last poll for the whole list
+	pointerInside: false,
+	topRetryAt: 0,
+
+	create() {
+		const K = WV.CONST.STORAGE_KEYS;
+		const wiki = WV.CONST.HOME_WIKI;
+		this.bots = WV.storage.get(K.CHANGES_BOTS, true);
+		this.wikidata = WV.storage.get(K.CHANGES_WIKIDATA, true);
+
+		const filter = (label, title, name, key) => {
+			const box = WV.h('input', {
+				type: 'checkbox',
+				checked: this[name],
+				onchange: () => {
+					this[name] = box.checked;
+					WV.storage.set(key, this[name]);
+					this.reset();
+				}
+			});
+			return WV.h('label', { class: 'wv2-check', title }, box, label);
+		};
+		this.pendingButton = WV.h('button', {
+			type: 'button',
+			class: 'wv2-changes-pending',
+			hidden: true,
+			onclick: () => {
+				this.draw();
+				this.list.scrollTop = 0;
+			}
+		});
+		this.list = WV.h('ul', { class: 'wv2-changes-list', 'aria-label': '최근 바뀜 목록' });
+		this.list.addEventListener('pointerenter', (e) => {
+			this.pointerInside = e.pointerType === 'mouse';
+		});
+		this.list.addEventListener('pointerleave', () => {
+			this.pointerInside = false;
+			this.show();
+		});
+		this.list.addEventListener('focusout', () => setTimeout(() => this.show(), 0));
+		this.status = WV.h('div', { class: 'wv2-changes-status', role: 'status', hidden: true });
+
+		this.element = WV.h('aside', { class: 'wv2-sidebar wv2-changes', 'aria-label': '최근 바뀜' },
+			WV.h('div', { class: 'wv2-sidebar-header' },
+				WV.h('span', null, '최근 바뀜'),
+				WV.h('button', {
+					type: 'button',
+					class: 'wv2-changes-close',
+					title: '최근 바뀜 숨기기 (보기 메뉴에서 다시 표시)',
+					'aria-label': '최근 바뀜 숨기기',
+					onclick: () => { WV.settings.recentChangesVisible = false; }
+				}, WV.icon('close'))),
+			WV.h('div', { class: 'wv2-changes-bar' },
+				WV.h('button', {
+					type: 'button',
+					class: 'wv2-link-button',
+					title: '이름공간 필터와 편집 요약이 있는 목록을 탭으로 엽니다',
+					onclick: () => WV.tabs.open(WV.uri.wiki(wiki, this.TITLE), { asTab: true })
+				}, '탭으로 보기'),
+				WV.h('a', { href: WV.wikiUrl(wiki, this.TITLE), target: '_blank', rel: 'noopener' }, '위키백과에서 열기 ↗')),
+			WV.h('div', { class: 'wv2-changes-bar' },
+				filter('봇', '봇 편집 표시', 'bots', K.CHANGES_BOTS),
+				filter('위키데이터', '한국어 위키백과 문서와 연결된 위키데이터 항목의 편집 표시', 'wikidata', K.CHANGES_WIKIDATA),
+				WV.h('span', { class: 'wv2-changes-spacer' }),
+				this.pendingButton),
+			this.list,
+			this.status,
+			this.createTop()
+		);
+		this.element.addEventListener('click', (e) => WV.special.onLinkClick(e, wiki));
+		document.addEventListener('visibilitychange', () => this.sync());
+		this.showStatus(WV.loading.TEXT);
+		return this.element;
+	},
+
+	/** Is this what the sidebar shows (특수:최근바뀜 of kowiki, nothing added)? */
+	takes(uri) {
+		const p = WV.uri.parse(uri);
+		return !!p && p.scheme === 'wiki' && WV.wiki.isHome(p.wiki) && WV.recentChanges.isListTitle(p.title);
+	},
+
+	/** 특수:최근바뀜 was opened: shows the sidebar, and marks it in case it was there already */
+	reveal() {
+		if (!WV.settings.recentChangesVisible) WV.settings.recentChangesVisible = true;
+		this.element.classList.remove('wv2-flash');
+		void this.element.offsetWidth; // restarts the animation
+		this.element.classList.add('wv2-flash');
+	},
+
+	// --- Polling ---
+
+	canBeSeen() {
+		return !this.element.hidden && !WV.app.root.hidden && !document.hidden;
+	},
+
+	/** Starts or stops polling: called whenever the sidebar may have come into view or gone */
+	sync() {
+		clearTimeout(this.timer);
+		if (!this.canBeSeen()) {
+			this.pointerInside = false; // a hidden list gets no pointerleave
+			return;
+		}
+		if (this.busy) return; // the running poll sets the next one itself
+		const wait = this.lastAt + WV.CONST.CHANGES.REFRESH_MS - Date.now();
+		if (wait > 0) this.timer = setTimeout(() => this.poll(), wait);
+		else this.poll();
+	},
+
+	/** Another filter: the list starts over */
+	reset() {
+		this.changes = [];
+		this.sources = { local: [], wikidata: [] };
+		this.shownIds = null;
+		this.list.replaceChildren();
+		this.pendingButton.hidden = true;
+		this.showStatus(WV.loading.TEXT);
+		this.poll();
+	},
+
+	async poll() {
+		clearTimeout(this.timer);
+		const C = WV.CONST.CHANGES;
+		const token = ++this.token;
+		const full = !this.changes.length || Date.now() - this.fullAt > C.FULL_REFRESH_MS;
+		this.busy = true;
+		this.lastAt = Date.now();
+		try {
+			// The wiki's own names of special pages, for the diff links (cached for a day)
+			await WV.special.aliases(WV.CONST.HOME_WIKI).catch(() => {});
+			const [local, wikidata] = await Promise.all([
+				this.fetchSource('edit|new|log', this.sources.local, C.LIMIT, full),
+				this.wikidata ? this.fetchSource('external', this.sources.wikidata, C.WIKIDATA_LIMIT, full) : []
+			]);
+			if (token !== this.token) return;
+			if (full) this.fullAt = Date.now();
+			this.sources = { local, wikidata };
+			this.changes = WV.recentChanges.merge(local, wikidata, C.LIMIT + C.WIKIDATA_LIMIT);
+			this.fails = 0;
+			this.showStatus(this.changes.length ? '' : '항목이 없습니다.');
+			this.show();
+			this.loadTop();
+		} catch (e) {
+			if (token !== this.token) return;
+			this.fails++;
+			console.warn('WikiVault v2: recent changes not loaded', e);
+			this.showStatus('불러오지 못했습니다. 잠시 후 다시 시도합니다.');
+		}
+		this.busy = false;
+		if (!this.canBeSeen()) return;
+		this.timer = setTimeout(() => this.poll(), Math.min(C.MAX_WAIT_MS, C.REFRESH_MS * 2 ** this.fails));
+	},
+
+	/** One source brought up to date: the known changes with the new ones, or the whole list again */
+	async fetchSource(types, known, limit, full) {
+		const newest = full ? null : known[0];
+		const res = await WV.wiki.call(WV.wiki.api(WV.CONST.HOME_WIKI).get({
+			action: 'query',
+			list: 'recentchanges',
+			rcprop: 'title|ids|sizes|flags|user|comment|timestamp|loginfo',
+			rctype: types,
+			rcshow: this.bots ? undefined : '!bot',
+			rclimit: limit,
+			rcend: newest ? new Date(Date.parse(newest.timestamp) - WV.CONST.CHANGES.OVERLAP_MS).toISOString() : undefined,
+			formatversion: 2
+		}));
+		return WV.recentChanges.merge(newest ? known : [], (res.query && res.query.recentchanges) || [], limit);
+	},
+
+	showStatus(text) {
+		this.status.hidden = !text;
+		this.status.replaceChildren(WV.loading.status(text));
+	},
+
+	// --- List ---
+
+	/** Draws the known changes, unless that would move rows the user is about to click */
+	show() {
+		const ids = this.changes.map((c) => c.rcid);
+		const fresh = this.shownIds ? ids.filter((id) => !this.shownIds.has(id)).length : ids.length;
+		if (this.shownIds && !fresh && ids.length === this.shownIds.size) {
+			this.pendingButton.hidden = true;
+			return;
+		}
+		if (this.shownIds && (this.pointerInside || this.list.querySelector(':focus-visible'))) {
+			this.pendingButton.hidden = !fresh;
+			this.pendingButton.textContent = '새 변경 ' + fresh + '건';
+			return;
+		}
+		this.draw();
+	},
+
+	draw() {
+		const before = this.shownIds;
+		const anchor = this.list.scrollTop > 0 ? this.topRow() : null;
+		this.list.replaceChildren(...WV.recentChanges.group(this.changes).map((row) => {
+			const el = this.row(row);
+			if (before && !before.has(row.id)) el.classList.add('wv2-change-fresh');
+			return el;
+		}));
+		this.shownIds = new Set(this.changes.map((c) => c.rcid));
+		this.pendingButton.hidden = true;
+		const same = anchor && Array.from(this.list.children).find((el) => el.dataset.key === anchor.key);
+		if (same) this.list.scrollTop = same.offsetTop - this.list.offsetTop - anchor.offset;
+	},
+
+	/** The first row in view and how far it is from the top of the list */
+	topRow() {
+		const top = this.list.scrollTop;
+		const el = Array.from(this.list.children).find((li) => li.offsetTop - this.list.offsetTop + li.offsetHeight > top);
+		return el ? { key: el.dataset.key, offset: el.offsetTop - this.list.offsetTop - top } : null;
+	},
+
+	row(row) {
+		const wiki = WV.CONST.HOME_WIKI;
+		const date = new Date(row.time);
+		const time = date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+		const tooltip = WV.recentChanges.describe(row, date.toLocaleString('ko-KR', {
+			month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+		}));
+		let timeEl = WV.h('span', { class: 'wv2-change-time' }, time);
+		if (row.from && row.to) {
+			const sub = row.from + '/' + row.to;
+			timeEl = WV.h('a', {
+				class: 'wv2-change-time',
+				href: WV.wikiUrl(wiki, 'Special:Diff/' + sub),
+				title: tooltip + '\n(누르면 차이를 엽니다)',
+				dataset: { wv2Uri: WV.special.uri(wiki, 'Diff', sub) }
+			}, time);
+		} else if (row.wikidata) {
+			// The API does not say which Wikidata revision it was: the item itself
+			timeEl = WV.h('a', {
+				class: 'wv2-change-time',
+				href: 'https://www.wikidata.org/wiki/Special:ItemByTitle/' + wiki + '/' + mw.util.wikiUrlencode(row.title),
+				target: '_blank',
+				rel: 'noopener',
+				title: tooltip + '\n(누르면 위키데이터 항목을 새 브라우저 탭으로 엽니다)'
+			}, time);
+		}
+		let size = null;
+		if (row.wikidata) {
+			size = WV.h('span', { class: 'wv2-sp-muted' }, '데이터');
+		} else if (row.log !== null) {
+			size = WV.h('span', { class: 'wv2-sp-muted' }, WV.recentChanges.logLabel(row.log));
+		} else if (row.delta !== null) {
+			size = WV.h('span', { class: 'wv2-sp-size ' + (row.delta > 0 ? 'wv2-sp-plus' : row.delta < 0 ? 'wv2-sp-minus' : 'wv2-sp-muted') },
+				(row.delta > 0 ? '+' : '') + row.delta.toLocaleString('ko-KR'));
+		}
+		return WV.h('li', { class: 'wv2-change', title: tooltip, dataset: { key: row.key } },
+			row.isNew ? WV.h('abbr', { class: 'wv2-sp-flag', title: '새 문서' }, '새') : null,
+			WV.h('a', {
+				class: 'wv2-change-title',
+				href: WV.wikiUrl(wiki, row.title),
+				dataset: { wv2Uri: WV.uri.wiki(wiki, row.title) }
+			}, row.title),
+			row.changes.length > 1 ? WV.h('span', { class: 'wv2-change-count' }, '×' + row.changes.length) : null,
+			WV.h('span', { class: 'wv2-change-size' }, size),
+			timeEl);
+	},
+
+	// --- 많이 본 문서 (pageviews API; one list per day, kept in localStorage) ---
+
+	createTop() {
+		this.topLabel = WV.h('span', null, '많이 본 문서');
+		this.topHeader = WV.h('button', {
+			type: 'button',
+			class: 'wv2-sidebar-header wv2-outline-header',
+			onclick: () => {
+				this.topCollapsed = !this.topCollapsed;
+				WV.storage.set(WV.CONST.STORAGE_KEYS.TOP_ARTICLES_COLLAPSED, this.topCollapsed);
+				this.applyTop();
+				this.loadTop();
+			}
+		}, WV.icon('chevron', 'wv2-outline-chevron'), this.topLabel);
+		this.topBody = WV.h('ol', { class: 'wv2-top-list' });
+		this.topElement = WV.h('section', { class: 'wv2-top' }, this.topHeader, this.topBody);
+		this.topCollapsed = !!WV.storage.get(WV.CONST.STORAGE_KEYS.TOP_ARTICLES_COLLAPSED, false);
+		this.applyTop();
+		const kept = WV.storage.get(WV.CONST.STORAGE_KEYS.TOP_ARTICLES, null);
+		if (kept && kept.date && Array.isArray(kept.articles)) this.showTop(kept);
+		return this.topElement;
+	},
+
+	applyTop() {
+		this.topElement.classList.toggle('wv2-collapsed', this.topCollapsed);
+		this.topHeader.setAttribute('aria-expanded', String(!this.topCollapsed));
+		this.topBody.hidden = this.topCollapsed;
+	},
+
+	showTop(top) {
+		this.top = top;
+		const [, month, day] = top.date.split('-').map(Number);
+		this.topLabel.textContent = '많이 본 문서 (' + month + '월 ' + day + '일)';
+		const wiki = WV.CONST.HOME_WIKI;
+		this.topBody.replaceChildren(...top.articles.map(({ title, views }) => WV.h('li', null,
+			WV.h('a', {
+				href: WV.wikiUrl(wiki, title),
+				title: title + '\n조회수 ' + views.toLocaleString('ko-KR') + '회',
+				dataset: { wv2Uri: WV.uri.wiki(wiki, title) }
+			}, title))));
+	},
+
+	/** Called after every poll; asks only when a newer day may be there */
+	async loadTop() {
+		const C = WV.CONST.CHANGES;
+		const days = WV.recentChanges.topDates(Date.now());
+		if (this.topCollapsed || (this.top && this.top.date === days[0]) || Date.now() < this.topRetryAt) return;
+		// The last day is ready some hours after it ended: until then the day before
+		this.topRetryAt = Date.now() + C.TOP_RETRY_MS;
+		for (const date of days) {
+			if (this.top && this.top.date === date) return;
+			try {
+				const res = await fetch(this.TOP_API + date.replace(/-/g, '/'), { credentials: 'omit' });
+				if (res.status === 404) continue;
+				if (!res.ok) throw new Error('HTTP ' + res.status);
+				const data = await res.json();
+				const siteinfo = await WV.wiki.siteinfo(WV.CONST.HOME_WIKI);
+				const top = { date, articles: WV.recentChanges.topArticles(data.items[0].articles, siteinfo, C.TOP_LIMIT) };
+				WV.storage.set(WV.CONST.STORAGE_KEYS.TOP_ARTICLES, top);
+				this.showTop(top);
+				return;
+			} catch (e) {
+				console.warn('WikiVault v2: most viewed articles not loaded', date, e);
+				break;
+			}
+		}
+		if (!this.top) this.topBody.replaceChildren(WV.h('li', { class: 'wv2-top-empty' }, '불러오지 못했습니다.'));
+	},
+
+	/**
+	 * The wiki's own gadget would go on polling behind WikiVault. If it runs, it only idles
+	 * once its box is gone; if it comes later, it does not start when there is a box.
+	 */
+	quietGadget() {
+		const box = document.getElementById('rcSidebar');
+		if (box || document.getElementById('ca-recentchanges')) {
+			if (box) box.remove();
+			return;
+		}
+		document.body.append(WV.h('div', { id: 'rcSidebar', hidden: true }));
+	}
+};

@@ -261,6 +261,10 @@ WV.termCommands = {
 		// vi and the others edit the redirect page itself
 		const { tab, redirect } = mode === 'read' ? await WV.redirects.open(uri) : { tab: WV.tabs.open(uri), redirect: null };
 		if (tab && tab.view.requestMode) tab.view.requestMode(mode);
+		if (!tab && WV.changesPanel.takes(uri)) {
+			term.print('오른쪽 최근 바뀜 사이드바를 표시했습니다.', 'wv2-term-dim');
+			return;
+		}
 		const shown = redirect ? WV.uri.label(WV.uri.wiki(redirect.wiki, redirect.to)) : WV.uri.label(uri);
 		term.print(shown + ' 항목을 ' + (mode === 'read' ? '읽기' : '편집') + ' 모드로 열었습니다.' +
 			(redirect ? ' (' + redirect.from + '에서 넘어옴)' : ''), 'wv2-term-dim');

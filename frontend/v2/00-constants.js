@@ -22,6 +22,7 @@
  * 27-file-spaces.js Local space (a folder of this computer), cloud space (WikiVault server)
  * 29-category-sort.js  Category member groups (first letters) and count lines (pure; tested)
  * 29-category-text.js  Category links in wikitext: find, take out, change, add; edit summaries (pure; tested)
+ * 29-recent-changes.js  Rows of the 최근 바뀜 sidebar, most viewed articles (pure; tested)
  * 29-short-desc-text.js  {{Short description}} in wikitext, edit summaries (pure; tested)
  * 29-supplement-text.js  Putting translated additions into a Korean page: places, footnotes, categories (pure; tested)
  * 30-styles.js      CSS
@@ -55,6 +56,7 @@
  * 59-translate-quota.js  AI translations left today (status bar)
  * 59-translate.js   Translation of other Wikipedias' pages into Korean (server AI, streamed into an untitled tab)
  * 60-welcome.js     Welcome tab
+ * 64-recent-changes.js  최근 바뀜 sidebar (right): live recent changes of kowiki, most viewed articles
  * 65-explorer.js    Explorer (sidebar)
  * 66-term-fs.js     Terminal paths across spaces (kowiki:/일반/컴퓨터.wiki, local:/...)
  * 67-terminal.js    Terminal panel, line input, questions
@@ -177,11 +179,32 @@ WV.CONST = {
 		SAVE_PLACE: 'wikivault2_save_place',
 		OUTLINE_HEIGHT: 'wikivault2_outline_height',
 		OUTLINE_COLLAPSED: 'wikivault2_outline_collapsed',
-		RECENT_TABS: 'wikivault2_recent_tabs'
+		RECENT_TABS: 'wikivault2_recent_tabs',
+		CHANGES_VISIBLE: 'wikivault2_changes_visible',
+		CHANGES_WIDTH: 'wikivault2_changes_width',
+		CHANGES_BOTS: 'wikivault2_changes_bots',
+		CHANGES_WIKIDATA: 'wikivault2_changes_wikidata',
+		TOP_ARTICLES: 'wikivault2_top_articles',
+		TOP_ARTICLES_COLLAPSED: 'wikivault2_top_articles_collapsed'
 	},
 	// 파일 → 최근 항목 열기: as many as VS Code's Open Recent menu shows (MAX_MENU_RECENT_ENTRIES)
 	RECENT_TABS_MAX: 10,
 	SIDEBAR: { MIN: 200, MAX: 600, DEFAULT: 300 },
+	// 최근 바뀜 sidebar (64-recent-changes.js)
+	CHANGES: {
+		MIN: 240, MAX: 480, DEFAULT: 260,
+		// Until the user shows or hides it: shown in windows at least this wide
+		WIDE_WINDOW: '(min-width: 1280px)',
+		REFRESH_MS: 10 * 1000,
+		MAX_WAIT_MS: 5 * 60 * 1000,      // longest wait after errors
+		FULL_REFRESH_MS: 5 * 60 * 1000,
+		OVERLAP_MS: 60 * 1000,
+		LIMIT: 50,
+		// Wikidata edits come many times faster than the wiki's own: asked for apart, and fewer
+		WIKIDATA_LIMIT: 20,
+		TOP_LIMIT: 10,
+		TOP_RETRY_MS: 60 * 60 * 1000
+	},
 	OUTLINE: { MIN: 60, DEFAULT: 240, EXPLORER_MIN: 140 },
 	// Above the skin (Vector's sticky header etc.) and below mw.notify (z-index 10000),
 	// so wiki notifications still show on top. OOUI dialogs get their own window

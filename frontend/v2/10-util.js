@@ -205,6 +205,15 @@ WV.settings = {
 	set explorerVisible(value) {
 		WV.storage.set(WV.CONST.STORAGE_KEYS.EXPLORER_VISIBLE, !!value);
 		WV.events.emit('settings', 'explorerVisible', !!value);
+	},
+	// 최근 바뀜 sidebar: as the user left it; before that, shown where there is room
+	get recentChangesVisible() {
+		const chosen = WV.storage.get(WV.CONST.STORAGE_KEYS.CHANGES_VISIBLE, null);
+		return chosen === null ? window.matchMedia(WV.CONST.CHANGES.WIDE_WINDOW).matches : !!chosen;
+	},
+	set recentChangesVisible(value) {
+		WV.storage.set(WV.CONST.STORAGE_KEYS.CHANGES_VISIBLE, !!value);
+		WV.events.emit('settings', 'recentChangesVisible', !!value);
 	}
 };
 

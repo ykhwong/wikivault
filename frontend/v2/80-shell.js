@@ -1,10 +1,11 @@
 // Full-screen layout (design §1, §10): title bar (logo, menus, search, light/dark, statistics, close),
-// sidebar (explorer), editor group (tabs, bar under the tabs, tab panels), status bar.
+// sidebar (explorer), editor group (tabs, bar under the tabs, tab panels), 최근 바뀜 sidebar, status bar.
 
 WV.app = {
 	root: null,
 	sidebar: null,
 	sash: null,
+	changesSash: null,
 	menubar: null,
 
 	build() {
@@ -44,7 +45,12 @@ WV.app = {
 			WV.outlinePanel.create()
 		);
 		this.sash = WV.h('div', { class: 'wv2-sash', role: 'separator', 'aria-orientation': 'vertical', title: '드래그해서 너비 조절' });
-		this.setupSash();
+		this.setupSash(this.sash, this.sidebar, 1, C.SIDEBAR, C.STORAGE_KEYS.SIDEBAR_WIDTH);
+
+		// Right sidebar: 최근 바뀜 (64-recent-changes.js)
+		const changes = WV.changesPanel.create();
+		this.changesSash = WV.h('div', { class: 'wv2-sash', role: 'separator', 'aria-orientation': 'vertical', title: '드래그해서 너비 조절' });
+		this.setupSash(this.changesSash, changes, -1, C.CHANGES, C.STORAGE_KEYS.CHANGES_WIDTH);
 
 		// Editor group
 		const tabbar = WV.h('div', { class: 'wv2-tabbar', role: 'tablist' });
@@ -61,7 +67,7 @@ WV.app = {
 
 		this.root = WV.h('div', { id: 'wv2-root', class: 'wv2' },
 			titlebar,
-			WV.h('div', { class: 'wv2-main' }, this.sidebar, this.sash, editorGroup),
+			WV.h('div', { class: 'wv2-main' }, this.sidebar, this.sash, editorGroup, this.changesSash, changes),
 			WV.statusbar.create()
 		);
 		this.menubar.root = this.root;
@@ -73,9 +79,12 @@ WV.app = {
 		WV.dialog.init(this.root);
 		WV.tabs.init(tabbar, breadcrumb, actions, panels);
 		this.applySidebar();
+		this.applyChanges();
 		WV.events.on('settings', (key) => {
 			if (key === 'explorerVisible') this.applySidebar();
+			if (key === 'recentChangesVisible') this.applyChanges();
 		});
+		window.matchMedia(C.CHANGES.WIDE_WINDOW).addEventListener('change', () => this.applyChanges());
 
 		// Ctrl+S saves the active tab (inside kowiki's editor frames, 54-frame-editor.js
 		// catches it); never the browser's "save page"
@@ -115,40 +124,47 @@ WV.app = {
 		if (uri) WV.tabs.open(uri);
 	},
 
-	// --- Sidebar ---
+	// --- Sidebars ---
 
 	applySidebar() {
-		const visible = WV.settings.explorerVisible;
-		const S = WV.CONST.SIDEBAR;
-		const width = Math.min(S.MAX, Math.max(S.MIN, WV.storage.get(WV.CONST.STORAGE_KEYS.SIDEBAR_WIDTH, S.DEFAULT)));
-		this.sidebar.hidden = !visible;
-		this.sash.hidden = !visible;
-		this.sidebar.style.width = width + 'px';
+		this.applyPane(this.sidebar, this.sash, WV.settings.explorerVisible, WV.CONST.SIDEBAR, WV.CONST.STORAGE_KEYS.SIDEBAR_WIDTH);
 	},
 
-	setupSash() {
-		this.sash.addEventListener('pointerdown', (e) => {
+	applyChanges() {
+		this.applyPane(WV.changesPanel.element, this.changesSash, WV.settings.recentChangesVisible, WV.CONST.CHANGES, WV.CONST.STORAGE_KEYS.CHANGES_WIDTH);
+		WV.changesPanel.sync();
+	},
+
+	applyPane(pane, sash, visible, limits, widthKey) {
+		const width = Math.min(limits.MAX, Math.max(limits.MIN, WV.storage.get(widthKey, limits.DEFAULT)));
+		pane.hidden = !visible;
+		sash.hidden = !visible;
+		pane.style.width = width + 'px';
+	},
+
+	/** direction: 1 for a pane left of its sash, -1 for one right of it */
+	setupSash(sash, pane, direction, limits, widthKey) {
+		sash.addEventListener('pointerdown', (e) => {
 			if (e.button !== 0) return;
 			e.preventDefault();
-			const S = WV.CONST.SIDEBAR;
 			const startX = e.clientX;
-			const startWidth = this.sidebar.getBoundingClientRect().width;
-			this.sash.setPointerCapture(e.pointerId);
-			this.sash.classList.add('wv2-dragging');
+			const startWidth = pane.getBoundingClientRect().width;
+			sash.setPointerCapture(e.pointerId);
+			sash.classList.add('wv2-dragging');
 			const move = (ev) => {
-				const width = Math.min(S.MAX, Math.max(S.MIN, startWidth + ev.clientX - startX));
-				this.sidebar.style.width = width + 'px';
+				const width = Math.min(limits.MAX, Math.max(limits.MIN, startWidth + direction * (ev.clientX - startX)));
+				pane.style.width = width + 'px';
 			};
 			const up = () => {
-				this.sash.classList.remove('wv2-dragging');
-				this.sash.removeEventListener('pointermove', move);
-				this.sash.removeEventListener('pointerup', up);
-				this.sash.removeEventListener('pointercancel', up);
-				WV.storage.set(WV.CONST.STORAGE_KEYS.SIDEBAR_WIDTH, Math.round(this.sidebar.getBoundingClientRect().width));
+				sash.classList.remove('wv2-dragging');
+				sash.removeEventListener('pointermove', move);
+				sash.removeEventListener('pointerup', up);
+				sash.removeEventListener('pointercancel', up);
+				WV.storage.set(widthKey, Math.round(pane.getBoundingClientRect().width));
 			};
-			this.sash.addEventListener('pointermove', move);
-			this.sash.addEventListener('pointerup', up);
-			this.sash.addEventListener('pointercancel', up);
+			sash.addEventListener('pointermove', move);
+			sash.addEventListener('pointerup', up);
+			sash.addEventListener('pointercancel', up);
 		});
 	},
 
@@ -175,6 +191,7 @@ WV.app = {
 		WV.backGuard.arm();
 		const reopen = document.getElementById('wv2-reopen');
 		if (reopen) reopen.remove();
+		WV.changesPanel.sync();
 	},
 
 	// Browser tab title: "WikiVault v2 - 위키백과, …" instead of the blank page's "빈 문서 - 위키백과, …"
@@ -226,6 +243,7 @@ WV.app = {
 		this.menubar.close();
 		this.root.hidden = true;
 		document.documentElement.classList.remove('wv2-open');
+		WV.changesPanel.sync();
 		const content = document.getElementById('mw-content-text');
 		if (content && !document.getElementById('wv2-reopen')) {
 			const button = new OO.ui.ButtonWidget({ label: 'WikiVault 다시 열기', flags: ['progressive', 'primary'] });
@@ -268,7 +286,7 @@ WV.app = {
 				label: entry.title,
 				shortcut: WV.recentTabs.place(entry) || null,
 				tooltip: WV.uri.label(entry.uri),
-				run: () => WV.tabs.open(entry.uri)
+				run: () => WV.tabs.open(entry.uri, { asTab: true })
 			}))
 			: [{ label: '최근 항목 없음', tooltip: null }];
 		return items.concat('-', {
@@ -331,8 +349,6 @@ WV.app = {
 			{
 				label: '보기',
 				items: [
-					{ label: '최근 바뀜', run: () => WV.tabs.open(WV.uri.wiki('kowiki', '특수:최근바뀜')) },
-					'-',
 					{
 						label: '탐색기',
 						run: () => { WV.settings.explorerVisible = !WV.settings.explorerVisible; },
@@ -349,6 +365,11 @@ WV.app = {
 							}
 						},
 						checked: () => WV.settings.explorerVisible && !WV.outlinePanel.collapsed
+					},
+					{
+						label: '최근 바뀜',
+						run: () => { WV.settings.recentChangesVisible = !WV.settings.recentChangesVisible; },
+						checked: () => WV.settings.recentChangesVisible
 					},
 					'-',
 					{

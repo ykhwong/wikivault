@@ -113,9 +113,15 @@ WV.tabs = {
 	 * Opens a URI in a tab, or switches to it if it is already open.
 	 * options.replace: id of a tab the new one takes the place of (it is closed);
 	 * ignored for a tab with unsaved changes, which stays open.
+	 * 특수:최근바뀜 shows the 최근 바뀜 sidebar instead (64-recent-changes.js), unless
+	 * options.asTab asks for the tab.
 	 * @returns {Object|null} the tab
 	 */
 	open(uri, options = {}) {
+		if (!options.asTab && !options.restoring && WV.changesPanel.takes(uri)) {
+			WV.changesPanel.reveal();
+			return null;
+		}
 		let activate = options.activate !== false;
 		const existing = this.findByUri(uri);
 		if (existing) {

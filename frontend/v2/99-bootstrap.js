@@ -29,6 +29,7 @@
 		// The blank page's own text is behind the UI; replace gadget.js's loading message
 		const content = document.getElementById('mw-content-text');
 		if (content) content.textContent = '';
+		WV.changesPanel.quietGadget();
 
 		// Reopen the tabs of the URL hash, or start with the welcome tab
 		if (!WV.tabs.restoreFromHash()) {
