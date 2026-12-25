@@ -6,6 +6,16 @@ const { serverLogger } = require('../config/logger');
 const CHECKPAGE_TIMEOUT_MS = 10000;
 const USER_API_TIMEOUT_MS = 10000;
 
+/**
+ * What is counted, each on its own: AI translations, and searches for sources (/api/v2/cite).
+ * limit: its setting in CheckPageJSON, in a tier or with "default_" in front. Where 'cite'
+ * has none, the number for translations is its limit too.
+ */
+const KINDS = {
+  translate: { file: () => CONFIG.API.TRANSLATE_USAGE_FILE, limit: 'max_calls_per_day' },
+  cite: { file: () => CONFIG.API.CITE_USAGE_FILE, limit: 'max_cite_calls_per_day' }
+};
+
 /** @type {Promise<void> | null} - mutex for serialize file writes */
 let usageFileLock = Promise.resolve();
 
@@ -77,10 +87,11 @@ function getTodayKSTDate() {
 
 /**
  * Read usage file. Returns empty structure if file missing or invalid.
+ * @param {'translate'|'cite'} [kind]
  * @returns {Promise<Record<string, Record<string, number>>>}
  */
-async function readUsageFile() {
-  const filePath = CONFIG.API.TRANSLATE_USAGE_FILE;
+async function readUsageFile(kind = 'translate') {
+  const filePath = KINDS[kind].file();
   try {
     const data = await fs.readFile(filePath, 'utf8');
     const parsed = JSON.parse(data);
@@ -89,7 +100,7 @@ async function readUsageFile() {
     }
   } catch (e) {
     if (e.code !== 'ENOENT') {
-      serverLogger.warn('Translate usage file read error:', { path: filePath, message: e.message });
+      serverLogger.warn('Usage file read error:', { path: filePath, message: e.message });
     }
   }
   return {};
@@ -108,12 +119,13 @@ function getPreviousDate(date) {
 
 /**
  * Write usage atomically: write to a temp file, then rename over the target,
- * so a crash mid-write never leaves a truncated translate_usage.json.
+ * so a crash mid-write never leaves a truncated file.
  * @param {object} usage
+ * @param {'translate'|'cite'} kind
  * @returns {Promise<void>}
  */
-async function writeUsageFileAtomic(usage) {
-  const filePath = CONFIG.API.TRANSLATE_USAGE_FILE;
+async function writeUsageFileAtomic(usage, kind) {
+  const filePath = KINDS[kind].file();
   const tmpPath = `${filePath}.tmp`;
   await fs.writeFile(tmpPath, JSON.stringify(usage, null, 2), 'utf8');
   await fs.rename(tmpPath, filePath);
@@ -124,18 +136,19 @@ async function writeUsageFileAtomic(usage) {
  * Only the given date and the day before it are kept; older dates are dropped.
  * @param {string} date - YYYY-MM-DD (KST)
  * @param {string} username
+ * @param {'translate'|'cite'} [kind]
  * @returns {Promise<void>}
  */
-async function incrementAndSaveUsage(date, username) {
+async function incrementAndSaveUsage(date, username, kind = 'translate') {
   const task = usageFileLock.then(async () => {
-    const usage = await readUsageFile();
+    const usage = await readUsageFile(kind);
     const keep = new Set([date, getPreviousDate(date)]);
     for (const key of Object.keys(usage)) {
       if (!keep.has(key)) delete usage[key];
     }
     if (!usage[date]) usage[date] = {};
     usage[date][username] = (usage[date][username] || 0) + 1;
-    await writeUsageFileAtomic(usage);
+    await writeUsageFileAtomic(usage, kind);
   });
   // Keep the chain alive if this write fails, so later writes still run.
   usageFileLock = task.catch(() => {});
@@ -161,11 +174,22 @@ function normalizeLimit(raw, label) {
 }
 
 /**
+ * The setting of a kind in a tier, or in the settings (prefix 'default_'); that of
+ * translations when it has none of its own.
+ * @returns {string} name of the setting
+ */
+function limitKey(from, kind, prefix = '') {
+  const own = prefix + KINDS[kind].limit;
+  return Object.prototype.hasOwnProperty.call(from, own) ? own : prefix + KINDS.translate.limit;
+}
+
+/**
  * Normalize CheckPageJSON settings.tiers into a predictable shape.
  * @param {object} settings
+ * @param {'translate'|'cite'} kind
  * @returns {{ name: string, limit: number, groups: string[], users: string[] }[]}
  */
-function normalizeTiers(settings) {
+function normalizeTiers(settings, kind) {
   const tiers = Array.isArray(settings.tiers) ? settings.tiers : [];
   return tiers
     .filter((t) => t && typeof t === 'object')
@@ -173,7 +197,7 @@ function normalizeTiers(settings) {
       const name = t.name ? String(t.name) : `tier_${i}`;
       return {
         name,
-        limit: normalizeLimit(t.max_calls_per_day, name),
+        limit: normalizeLimit(t[limitKey(t, kind)], name),
         groups: Array.isArray(t.groups) ? t.groups.map((g) => String(g).trim().toLowerCase()) : [],
         users: Array.isArray(t.users) ? t.users.map((u) => String(u).trim()) : []
       };
@@ -188,10 +212,11 @@ function normalizeTiers(settings) {
  * @param {object} settings
  * @param {string} username
  * @param {string[]} userRights - Lowercase groups/rights
+ * @param {'translate'|'cite'} kind
  * @returns {{ name: string, limit: number }}
  */
-function resolveTier(settings, username, userRights) {
-  const tiers = normalizeTiers(settings);
+function resolveTier(settings, username, userRights, kind) {
+  const tiers = normalizeTiers(settings, kind);
   const name = username.trim();
 
   const byUser = tiers.find((t) => t.users.includes(name));
@@ -200,10 +225,11 @@ function resolveTier(settings, username, userRights) {
   const byGroup = tiers.find((t) => t.groups.some((g) => userRights.includes(g)));
   if (byGroup) return byGroup;
 
-  const hasDefault = Object.prototype.hasOwnProperty.call(settings, 'default_max_calls_per_day');
+  const defaultKey = limitKey(settings, kind, 'default_');
+  const hasDefault = Object.prototype.hasOwnProperty.call(settings, defaultKey);
   return {
     name: 'default',
-    limit: hasDefault ? normalizeLimit(settings.default_max_calls_per_day, 'default') : 0
+    limit: hasDefault ? normalizeLimit(settings[defaultKey], 'default') : 0
   };
 }
 
@@ -215,10 +241,11 @@ function resolveTier(settings, username, userRights) {
  * @param {object} config - Parsed CheckPageJSON
  * @param {string} username
  * @param {string[]} userRights - Lowercase groups/rights
+ * @param {'translate'|'cite'} [kind]
  * @returns {Promise<{ state: string, limit: number|null, used: number, remaining: number|null }>}
  */
-async function getQuota(config, username, userRights) {
-  const usage = await readUsageFile();
+async function getQuota(config, username, userRights, kind = 'translate') {
+  const usage = await readUsageFile(kind);
   const used = (usage[getTodayKSTDate()] || {})[username] || 0;
 
   const blocklist = config.blocklist || {};
@@ -228,7 +255,7 @@ async function getQuota(config, username, userRights) {
   }
 
   const settings = config.settings && typeof config.settings === 'object' ? config.settings : {};
-  const { limit } = resolveTier(settings, username, userRights);
+  const { limit } = resolveTier(settings, username, userRights, kind);
   if (limit === Infinity) return { state: 'ok', limit: null, used, remaining: null };
   const remaining = Math.max(0, limit - used);
   return { state: limit === 0 ? 'not_allowed' : remaining ? 'ok' : 'used_up', limit, used, remaining };
@@ -240,10 +267,11 @@ async function getQuota(config, username, userRights) {
  * @param {object} config - Parsed CheckPageJSON
  * @param {string} username
  * @param {string[]} userRights - Lowercase groups/rights
+ * @param {'translate'|'cite'} [kind]
  * @returns {Promise<{ allowed: boolean, statusCode?: number, code?: string, message?: string }>}
  */
-async function checkLimit(config, username, userRights) {
-  const { state, limit } = await getQuota(config, username, userRights);
+async function checkLimit(config, username, userRights, kind = 'translate') {
+  const { state, limit } = await getQuota(config, username, userRights, kind);
   if (state === 'ok') return { allowed: true };
   if (state === 'blocked') {
     return { allowed: false, statusCode: 403, code: state, message: 'Access denied (blocklist).' };

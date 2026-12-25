@@ -4,6 +4,7 @@ const { requireStatsAccess } = require('../middleware/auth');
 const access = require('../services/statsAccessStore');
 const { getStatsScript } = require('../services/statsScriptService');
 const { getDashboard, StatsQueryError } = require('../services/statsQueryService');
+const { getCiteReport } = require('../services/statsCiteService');
 const { getLive, getOlderEvents, StatsLiveError } = require('../services/statsLiveService');
 
 // Mounted at /api/stats. CORS allows only GET and POST, so removal is a POST too.
@@ -60,6 +61,17 @@ router.get('/dashboard', requireStatsAccess('viewer'), async (req, res, next) =>
   try {
     res.set('Cache-Control', 'no-store');
     res.json(await getDashboard(req.query));
+  } catch (err) {
+    handleError(res, next, err);
+  }
+});
+
+// 출처 찾기 (finding sources): summary, previous period, time series, top users/titles.
+// Query: as /dashboard
+router.get('/cite', requireStatsAccess('viewer'), async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json(await getCiteReport(req.query));
   } catch (err) {
     handleError(res, next, err);
   }

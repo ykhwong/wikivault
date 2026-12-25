@@ -16,6 +16,7 @@
 		WV.tabs.registerType(WV.welcomeTabType);
 		WV.tabs.registerType(WV.previewTabType);
 		WV.tabs.registerType(WV.searchTabType);
+		WV.tabs.registerType(WV.citeTabType);
 		WV.tabs.registerType(WV.newTopicTabType);
 		WV.tabs.registerType(WV.wikiPageTabType);
 		WV.tabs.registerType(WV.filePageTabType);

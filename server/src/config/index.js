@@ -32,7 +32,8 @@ const CONFIG = {
     // Wikimedia asks every client for a descriptive User-Agent and may refuse generic ones (e.g. axios/x.y)
     WIKI_USER_AGENT: 'WikiVault/1.0 (https://tedbot.toolforge.org)',
     CHECKPAGE_JSON_URL: "https://ko.wikipedia.org/w/index.php?title=위키백과:도구/WikiVault/CheckPageJSON&action=raw",
-    TRANSLATE_USAGE_FILE: path.join(__dirname, '../../translate_usage.json')
+    TRANSLATE_USAGE_FILE: path.join(__dirname, '../../translate_usage.json'),
+    CITE_USAGE_FILE: path.join(__dirname, '../../cite_usage.json')
   },
   GEMINI: {
     // Each Gemini model gets its own limiter with these settings (Gemini quotas are per model).
@@ -47,6 +48,17 @@ const CONFIG = {
     // First retry waits about this long, doubling each time (plus jitter); Retry-After wins if sent
     RETRY_BASE_DELAY_MS: envInt('GEMINI_RETRY_BASE_DELAY_MS', 1000),
     RETRY_MAX_DELAY_MS: 30 * 1000
+  },
+  // Finding sources (/api/v2/cite). The quick check asks QUICK_MODEL without much thinking,
+  // and SECOND_MODEL, which has to agree; the deep check asks DEEP_MODEL.
+  CITE: {
+    QUICK_MODEL: process.env.CITE_QUICK_MODEL || 'gemini-3-flash-preview',
+    SECOND_MODEL: process.env.CITE_SECOND_MODEL || 'gemini-3.1-flash-lite',
+    DEEP_MODEL: process.env.CITE_DEEP_MODEL || 'gemini-3-flash-preview',
+    MAX_SENTENCES: 30,       // Korean sentences per request
+    BATCH_SIZE: 15,          // of those, how many go into one question
+    QUICK_TIMEOUT_MS: 30 * 1000,
+    DEEP_TIMEOUT_MS: 45 * 1000    // usually 10 to 25 s; now and then an answer never comes
   },
   CORS: {
     ALLOWED_ORIGINS: ["https://ko.wikipedia.org", "https://ko.m.wikipedia.org"]
@@ -98,11 +110,12 @@ const CONFIG = {
     PORT: parseInt(process.env.DB_PORT, 10) || 3306,
     USER: process.env.DB_USER || '',
     PASSWORD: process.env.DB_PASSWORD || '',
-    // Empty name disables DB recording of translate events
+    // Empty name disables DB recording of events
     NAME: process.env.DB_NAME || '',
     TOOLSDB_HOST: 'tools.db.svc.wikimedia.cloud',
-    // Events that could not be inserted wait here (JSON Lines) until the DB is reachable
+    // Events of each table that could not be inserted wait here (JSON Lines) until the DB is reachable
     SPOOL_FILE: path.join(__dirname, '../../translate_events.pending.jsonl'),
+    CITE_SPOOL_FILE: path.join(__dirname, '../../cite_events.pending.jsonl'),
     SPOOL_MAX_LINES: 100000,
     RETRY_INTERVAL_MS: 60 * 1000
   },

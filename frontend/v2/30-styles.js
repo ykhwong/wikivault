@@ -1253,10 +1253,20 @@ ${WV.SECTION_ICON_CSS}
 .wv2-placeholder code { font-size: 12px; }
 
 /* Welcome tab */
-.wv2-welcome { max-width: 960px; margin: 0 auto; padding: 48px 40px; }
+.wv2-welcome { container-type: inline-size; max-width: 1240px; margin: 0 auto; padding: 48px 40px; }
 .wv2-welcome h1 { margin: 0 0 4px; font-size: 28px; font-weight: 400; border: 0; font-family: inherit; color: var(--wv2-fg); }
 .wv2-welcome-sub { margin: 0 0 32px; color: var(--wv2-fg-muted); font-size: 15px; }
-.wv2-welcome-columns { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(300px, 1.6fr); gap: 40px; }
+/* The links beside 번역 제안 and 출처 제안, or above them, so that those two stay side by side */
+.wv2-welcome-columns { display: grid; gap: 32px; }
+.wv2-welcome-columns > section { columns: 240px 2; }
+.wv2-welcome-columns > section h2 { break-after: avoid; }
+.wv2-welcome-links { break-inside: avoid; }
+.wv2-suggest-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 32px; align-items: start; }
+@container (min-width: 900px) {
+	.wv2-welcome-columns { grid-template-columns: minmax(200px, 1fr) minmax(0, 3.4fr); gap: 40px; }
+	.wv2-welcome-columns > section { columns: auto; }
+}
+.wv2-suggest-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .wv2-welcome h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; border: 0; font-family: inherit; color: var(--wv2-fg); }
 .wv2-welcome-links { list-style: none; margin: 0; padding: 0; }
 .wv2-welcome-links li { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
@@ -1290,6 +1300,9 @@ ${WV.SECTION_ICON_CSS}
 /* The 🌐 count (65-explorer.js langCount); its room is kept while it loads, so the badges line up */
 .wv2-suggest-langs, .wv2-suggest-langs:empty { display: inline-flex; justify-content: flex-end; min-width: 42px; }
 .wv2-suggest-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The English title beside a source suggestion: it gives way first */
+.wv2-suggest-cite .wv2-suggest-title { flex: 1 1 auto; }
+.wv2-suggest-source { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wv2-fg-muted); font-size: 12px; }
 .wv2-badge { flex: none; padding: 1px 6px; border-radius: 10px; font-size: 11px; }
 .wv2-badge-high { background: var(--wv2-badge-high-bg); color: var(--wv2-badge-high-fg); }
 .wv2-badge-mid { background: var(--wv2-badge-mid-bg); color: var(--wv2-badge-mid-fg); }
@@ -1334,6 +1347,35 @@ ${WV.SECTION_ICON_CSS}
 .wv2-compare { overflow: auto; padding: 12px 16px; background: var(--wv2-bg); color: var(--wv2-fg); }
 .wv2-supplement-notes { margin: 0 0 12px; padding: 0 0 0 20px; list-style: disc; }
 .wv2-compare table.diff { width: 100%; }
+/* 출처 찾기 (59-cite.js) */
+.wv2-cite { max-width: 860px; padding: 24px 32px 48px; line-height: 1.6; }
+.wv2-cite h1 { margin: 0 0 4px; font-size: 20px; font-weight: 400; border: 0; font-family: inherit; color: var(--wv2-fg); }
+.wv2-cite h2 { margin: 20px 0 4px; font-size: 14px; font-weight: 600; border: 0; font-family: inherit; color: var(--wv2-fg); }
+.wv2-cite p { margin: 4px 0; }
+.wv2-cite a { color: var(--wv2-link); }
+.wv2-cite-intro, .wv2-cite-count, .wv2-cite-section, .wv2-cite-note { color: var(--wv2-fg-muted); }
+.wv2-cite-section { font-size: 12px; }
+.wv2-cite-note { font-size: 13px; }
+.wv2-cite-error { color: var(--wv2-danger); }
+.wv2-cite-quota { padding: 0 6px; font-size: 12px; color: var(--wv2-fg-muted); white-space: nowrap; }
+.wv2-cite-status { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 12px 0; }
+/* (the bar above the text it belongs to) */
+.wv2-cite-status .wv2-loadbar { flex: 1 0 100%; }
+.wv2-cite-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0; }
+.wv2-cite-pick { display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px; border-radius: var(--wv2-radius); cursor: pointer; }
+.wv2-cite-pick:hover { background: var(--wv2-hover-bg); }
+.wv2-cite-pick input, .wv2-cite-footnote input { flex: none; margin: 5px 0 0; }
+.wv2-cite-pick .wv2-badge { margin-left: 6px; }
+.wv2-cite-plain { background: var(--wv2-hover-bg); color: var(--wv2-fg-muted); }
+.wv2-cite-card { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--wv2-border); border-radius: var(--wv2-radius); }
+.wv2-cite-card.wv2-cite-adopted { border-color: var(--wv2-accent); }
+.wv2-cite-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.wv2-cite .wv2-cite-sentence { margin: 6px 0; font-size: 15px; }
+.wv2-cite-evidence { margin: 8px 0; padding: 0 0 0 12px; border-left: 2px solid var(--wv2-border); }
+.wv2-cite-evidence blockquote { margin: 0; padding: 0; border: 0; font-size: 13px; }
+.wv2-cite-footnote { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; overflow-wrap: anywhere; }
+.wv2-cite-done { display: inline-flex; align-items: center; gap: 4px; color: var(--wv2-plus); }
+
 .wv2-page-banner .wv2-supplement-notes { margin: 4px 0 0; max-height: 9em; overflow: auto; }
 
 /* Shown on the blank page after the UI is closed */

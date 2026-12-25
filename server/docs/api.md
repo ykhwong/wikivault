@@ -64,6 +64,38 @@ All public. The files behind each script are listed in [`frontend/README.md`](..
 
 `total` is every page in the main namespace of Korean Wikipedia; `nonRedirects` leaves out redirects. Both include pages without links. See [database.md](./database.md#article-counts-wiki-replicas) for where they are counted.
 
+### Finding Sources
+
+Footnotes of the English Wikipedia article for sentences of the Korean one (see [README](../README.md#finding-sources)). All but `suggestions` need a login, even with `OAUTH_ENFORCE=false`.
+
+| Endpoint | Body | Response |
+| --- | --- | --- |
+| `GET /api/v2/cite/suggestions` | | `{ pages: [{ title, source }] }`: up to 500 of the better known Korean articles in `분류:출처가 필요한 글` whose English article (`source`) uses a citation template. Older than an hour, the list is renewed for the next request; 503 while there is none |
+| `GET /api/v2/cite/quota` | | As `/api/translate/quota`, for searches |
+| `POST /api/v2/cite/find` | `{ title, source: { host, title }, sentences: [{ id, text, section }] }` | Event stream, see below |
+| `POST /api/v2/cite/saved` | `{ run_id, saved }` | `{ status }`; how many footnotes of a search were saved, for the statistics |
+
+`find` takes 1 to 30 sentences, as plain text, and `source.host` can only be `en.wikipedia.org`. One request is one search of the daily limit. Its events (`event:` and `data:` lines, the data as JSON):
+
+| Event | Data | When |
+| --- | --- | --- |
+| `source` | `{ run_id, host, title, revid, url }` | The article has been read; `url` leads to that version |
+| `quick` | `{ results, footnotes }` | After about 3 to 7 seconds; left out if the quick check failed |
+| `deep` | `{ status, results, footnotes }` | After about 10 to 25 seconds. Replaces `quick`. `status`: `ok`, `partial` or `failed`, by how many sentences had the deep check |
+| `error` | `{ code }` | Instead of `deep`: `ai_failed` or `server_error` |
+| `end` | `{}` | Always last |
+
+- **results**, one for each sentence: `{ id, verdict, unsure, checked, note, missing, evidence }`
+  - `verdict`: `match`, `partial`, `conflict` (the English article says something else), `none`, or `unchecked` when no model answered.
+  - `unsure`: `true` if only one model found it. `checked`: whether the deep check covered the sentence.
+  - `note`: in Korean, what is missing or differs. `missing`: numbers of the Korean sentence that the English ones do not have.
+  - `evidence`: English sentences, `{ text, section, place, footnotes }`. `footnotes` holds ids. `place` is `sentence` if they are in that sentence, `paragraph` if they come later in its paragraph and may not cover it, `null` without any.
+- **footnotes**: `{ id, name, wikitext, problem, title, author, work, date, page, url }`
+  - `wikitext`: `<ref>…</ref>` for the Korean Wikipedia, without parameters its templates do not know. `name`: its name in the English article, or `''`.
+  - `problem`: why `wikitext` is `null`. `short`: it names a book only in short, and the book was not found; `template`: the Korean Wikipedia lacks one of its templates.
+
+Errors before the first event have an HTTP status and a `code`, and do not count: `bad_request`, `unsupported_source` (400), `auth_required` (401), `blocked` (403), `source_missing` (404), `no_footnotes` (422), `used_up`, `not_allowed`, `too_many_requests` (429), `source_unavailable` (502), `quota_unavailable` (503).
+
 ### Cloud Files
 
 Each wiki user's private `.wiki` files. All are `POST` with a JSON body, and need a login.
@@ -87,6 +119,7 @@ Every endpoint below needs a login.
 | --- | --- | --- |
 | `GET /api/stats/me` | any | `{ username, role }`; `role` is `null` without access |
 | `GET /api/stats/dashboard?from&to&tz&unit&user&title` | viewer | Summary, previous period, time series, heatmap, top 20 users and titles |
+| `GET /api/stats/cite?from&to&tz&unit&user&title` | viewer | The same for finding sources: searches, how far they got, verdicts by sentence, saved footnotes, tokens; no heatmap |
 | `GET /api/stats/live?after_id&limit&user&window` | viewer | `{ events, hasMore, active }`, polled by the live tab |
 | `GET /api/stats/events?before_id&limit&user` | viewer | Older events, newest first |
 | `GET /api/stats/access` | admin | `{ users, log }` |
@@ -100,6 +133,6 @@ Roles:
 
 Parameters:
 
-- **dashboard**: `from` and `to` are local dates (`YYYY-MM-DD`, inclusive; omit both for all time). `tz` is `KST` (default) or `UTC`. `unit` is `day`, `week` or `month`. Results are cached for 30 seconds.
+- **dashboard**, **cite**: `from` and `to` are local dates (`YYYY-MM-DD`, inclusive; omit both for all time). `tz` is `KST` (default) or `UTC`. `unit` is `day`, `week` or `month`. Results are cached for 30 seconds.
 - **live**: without `after_id`, returns the newest `limit` events (10, 50 or 100); with it, up to 100 events with a larger id. `active` lists users with a request in the last `window` minutes (15, 60 or 1440).
 - Events are followed by id, not time, so events stored late (see [database.md](./database.md#when-the-database-is-unreachable)) are not missed.

@@ -102,6 +102,20 @@ Footnotes are not sent to the model (`src/utils/refMarkers.js`). Each run of `<r
 - If the model leaves markers out, their footnotes are listed in a comment at the end of the translation. A named footnote used again later moves to its next use instead.
 - `{{sfn}}` includes `{{sfnp}}`, `{{sfnm}}`, `{{sfnmp}}` and their redirects (`SFN_TEMPLATES`). One with a long explanation in `ps=` is still sent. `{{efn}}` and `{{harvnb}}` always are: they hold text of their own.
 
+## Finding sources
+
+`/api/v2/cite` looks for sources of Korean sentences in the footnotes of the English article (`src/services/citeService.js`). The result is a suggestion: the user has to open the source and check it.
+
+- The English article is split into sentences (`src/utils/citeSentences.js`). The models only name the sentences that say the same, with a verdict (`src/utils/citeMatch.js`); the footnotes are copied from the article, so a model cannot invent one.
+- **Quick check**: two models at once. A sentence is a `match` only if both agree.
+- **Deep check**: runs at the same time, with thinking, and corrects the quick one. It finds about twice as many contradictions. If it fails, the quick result stays.
+- Shortened footnotes (`{{sfn}}`, `{{harvnb}}`) are written out with the book from the article's bibliography. Templates and links get their Korean names; links without a Korean page become text.
+- English footnotes that are long plain text without a template are not found: they look like explanations (see [Footnotes](#footnotes)).
+
+The models are set in `CONFIG.CITE`, or with `CITE_QUICK_MODEL`, `CITE_SECOND_MODEL` and `CITE_DEEP_MODEL`.
+
+Searches are counted apart from translations, in `cite_usage.json`. A tier in CheckPageJSON can set `max_cite_calls_per_day`, and the settings `default_max_cite_calls_per_day`; without them, the number for translations applies.
+
 ## Tests
 
 No `npm install` needed; checked with Node.js 22:

@@ -4,6 +4,7 @@ const { serverLogger } = require('./config/logger');
 const { corsMiddleware, originCheckMiddleware, securityHeadersMiddleware } = require('./middleware/cors');
 const { authenticate, requireUser } = require('./middleware/auth');
 const { fetchSuggestedPages } = require('./services/wikiService');
+const { getCiteSuggestions } = require('./services/citeSuggestService');
 
 // Routes
 const initRoutes = require('./routes/init');
@@ -14,6 +15,7 @@ const oauthRoutes = require('./routes/oauth');
 const statsRoutes = require('./routes/stats');
 const v2Routes = require('./routes/v2');
 const cloudRoutes = require('./routes/cloud');
+const citeRoutes = require('./routes/cite');
 
 const app = express();
 
@@ -47,6 +49,8 @@ app.use('/api/stats', statsRoutes);
 app.use('/api/v2', v2Routes);
 // v2 cloud space: private files per wiki user (needs a session token)
 app.use('/api/v2/cloud', cloudRoutes);
+// v2 출처 찾기: uses GEMINI_API_KEY, so every route needs a session token
+app.use('/api/v2/cite', citeRoutes);
 
 // Global error handler
 app.use((err, req, res, next) => {
@@ -62,6 +66,9 @@ fetchSuggestedPages().then(() =>
 ).catch(e =>
   serverLogger.error('Initial suggested pages fetch failed:', e)
 );
+
+// Takes about ten seconds the first time; brought up to date when somebody asks
+getCiteSuggestions();
 
 // Periodic update
 setInterval(fetchSuggestedPages, CONFIG.UPDATE_INTERVAL);

@@ -130,21 +130,24 @@ WV.translate = {
 		});
 	},
 
-	/** The WikiVault login, for the AI translation (/api/translate) only */
-	async ensureLogin() {
+	/**
+	 * The WikiVault login, for what uses the AI: /api/translate, and 출처 찾기 (59-cite.js),
+	 * which names itself in the messages.
+	 */
+	async ensureLogin({ title = '번역', use = 'AI 번역을', topic = '번역은' } = {}) {
 		if (await WV.auth.whenVerified()) return true;
 		if (!mw.config.get('wgUserName')) {
-			await WV.dialog.alert('AI 번역을 쓰려면 먼저 위키백과에 로그인해야 합니다.', { title: '번역' });
+			await WV.dialog.alert(use + ' 쓰려면 먼저 위키백과에 로그인해야 합니다.', { title });
 			return false;
 		}
-		const ok = await WV.dialog.confirm('번역은 WikiVault 서버의 AI를 씁니다. 위키백과 계정으로 WikiVault에 로그인할까요?', {
-			title: '번역', okLabel: '로그인'
+		const ok = await WV.dialog.confirm(topic + ' WikiVault 서버의 AI를 씁니다. 위키백과 계정으로 WikiVault에 로그인할까요?', {
+			title, okLabel: '로그인'
 		});
 		if (!ok) return false;
 		try {
 			await WV.auth.login();
 		} catch (e) {
-			await WV.dialog.alert('로그인하지 못했습니다: ' + ((e && e.message) || e), { title: '번역' });
+			await WV.dialog.alert('로그인하지 못했습니다: ' + ((e && e.message) || e), { title });
 			return false;
 		}
 		return WV.auth.hasSession();

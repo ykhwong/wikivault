@@ -22,6 +22,7 @@
  * 27-file-spaces.js Local space (a folder of this computer), cloud space (WikiVault server)
  * 29-category-sort.js  Category member groups (first letters) and count lines (pure; tested)
  * 29-category-text.js  Category links in wikitext: find, take out, change, add; edit summaries (pure; tested)
+ * 29-cite-text.js   Sentences without a source in a Korean page, putting footnotes behind them (pure; tested)
  * 29-recent-changes.js  Rows of the 최근 바뀜 sidebar, most viewed articles (pure; tested)
  * 29-short-desc-text.js  {{Short description}} in wikitext, edit summaries (pure; tested)
  * 29-supplement-text.js  Putting translated additions into a Korean page: places, footnotes, categories (pure; tested)
@@ -52,6 +53,7 @@
  * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
+ * 59-cite.js        출처 찾기 tab: footnotes of the linked English article for sentences without a source
  * 59-supplement.js  기존 한국어 문서 보강: only what a Korean page lacks is translated and added to it
  * 59-translate-quota.js  AI translations left today (status bar)
  * 59-translate.js   Translation of other Wikipedias' pages into Korean (server AI, streamed into an untitled tab)
@@ -89,14 +91,15 @@ WV.CONST = {
 		TRANSLATE_QUOTA: '/api/translate/quota',
 		// v1's legacy machine translation (Google): 제목 번역하기 and 고속 번역 (59-translate.js)
 		FAST_TRANSLATE: '/api/fast-translate',
+		CITE: '/api/v2/cite/', // 출처 찾기 (59-cite.js)
 		STATS_SCRIPT: '/api/stats/app.js'
 	},
 	// 환영합니다 → 유용한 링크 (as in v1): kowiki's most viewed articles of last month
 	TOP_VIEWED_URL: 'https://stats.wikimedia.org/#/ko.wikipedia.org/reading/top-viewed-articles/normal|table|last-month|(access)~desktop*mobile-app*mobile-web|daily',
 	// Texts to read: page text (read mode, both previews, fetched special pages), lists of
-	// special pages, search results, a translation being written, 비교. They can be selected
+	// special pages, search results, a translation being written, 비교, 출처 찾기. They can be selected
 	// (30-styles.js) and have 복사 in the context menu (46-context-menu.js).
-	READABLE: '.wv2-wiki-page, .wv2-special-body, .wv2-search-page, .wv2-untitled-stream, .wv2-compare',
+	READABLE: '.wv2-wiki-page, .wv2-special-body, .wv2-search-page, .wv2-untitled-stream, .wv2-compare, .wv2-cite',
 	// The tool runs on kowiki only; other wikis are opened in tabs.
 	HOME_WIKI: 'kowiki',
 	// Statistics page of WikiVault on the home wiki (drawn by gadget.js there). In v2 it

@@ -7,6 +7,7 @@
  *
  * Views: login -> (no access | error) -> app with tabs
  *   dashboard  KPIs, time series, heatmap, top users/titles (/api/stats/dashboard)
+ *   cite       출처 찾기: searches, verdicts, saved footnotes (/api/stats/cite)
  *   live       active users + newest events, polled (/api/stats/live, /api/stats/events)
  *   access     admin only: grant, change, revoke, history
  */
@@ -166,7 +167,7 @@ const initStatsStyles = () => {
 		#wikivault-stats .wvs-chip button { border: 0; background: none; cursor: pointer; color: var(--color-subtle, #54595d); padding: 0 4px; font: inherit; }
 		#wikivault-stats .wvs-dash-body { transition: opacity 0.15s; }
 		#wikivault-stats .wvs-dash-body.is-loading { opacity: 0.5; }
-		#wikivault-stats .wvs-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+		#wikivault-stats .wvs-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
 		#wikivault-stats .wvs-kpi { padding: 12px 16px; border: 1px solid var(--border-color-subtle, #c8ccd1); border-radius: 2px; }
 		#wikivault-stats .wvs-kpi-label { color: var(--color-subtle, #54595d); font-size: 90%; }
 		#wikivault-stats .wvs-kpi-value { font-size: 1.8em; font-weight: bold; line-height: 1.3; font-variant-numeric: tabular-nums; }
@@ -269,21 +270,22 @@ const renderError = (message) => {
 //#region App shell (tabs, timezone)
 
 const TABS = [
-	{ key: 'dashboard', label: '대시보드', role: 'viewer', render: (panel) => renderDashboard(panel) },
+	{ key: 'dashboard', label: '대시보드', role: 'viewer', render: (panel) => dashboard.render(panel) },
+	{ key: 'cite', label: '출처 찾기', role: 'viewer', render: (panel) => citeReport.render(panel) },
 	{ key: 'live', label: '실시간', role: 'viewer', render: (panel) => renderLive(panel) },
 	{ key: 'access', label: '권한 관리', role: 'admin', render: (panel) => renderAccess(panel) }
 ];
 
 const visibleTabs = () => TABS.filter((t) => t.role === 'viewer' || statsState.me.role === 'admin');
 
-// The URL hash keeps the open tab and the dashboard filters, so a reload or a
+// The URL hash keeps the open tab and its filters, so a reload or a
 // shared link shows the same view: #tab=dashboard&range=30d&unit=day&user=...
 const readHash = () => new URLSearchParams(window.location.hash.replace(/^#/, ''));
 
 const writeHash = () => {
 	const params = new URLSearchParams();
 	params.set('tab', statsState.tab);
-	if (statsState.tab === 'dashboard') dashboardHashParams(params);
+	if (REPORTS[statsState.tab]) REPORTS[statsState.tab].hashParams(params);
 	if (statsState.tab === 'live') liveHashParams(params);
 	history.replaceState(null, '', '#' + params.toString());
 };
@@ -329,7 +331,7 @@ const renderApp = () => {
 //#endregion
 
 
-//#region Tab: dashboard
+//#region Tabs: dashboard and 출처 찾기 (reports)
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일']; // Monday first, as the server sends
@@ -347,47 +349,6 @@ const UNIT_OPTIONS = [
 	{ key: 'month', label: '월' }
 ];
 
-statsState.dash = {
-	range: '30d',
-	from: null, // custom range only, 'YYYY-MM-DD'
-	to: null,
-	unit: 'day',
-	user: null,
-	title: null
-};
-// Last response and the request that is in flight (older responses are ignored)
-let dashData = null;
-let dashRequestId = 0;
-
-const readDashboardHash = (hash) => {
-	const d = statsState.dash;
-	if (RANGE_PRESETS.some((r) => r.key === hash.get('range'))) d.range = hash.get('range');
-	if (UNIT_OPTIONS.some((u) => u.key === hash.get('unit'))) d.unit = hash.get('unit');
-	const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
-	if (d.range === 'custom') {
-		if (isDate(hash.get('from')) && isDate(hash.get('to'))) {
-			d.from = hash.get('from');
-			d.to = hash.get('to');
-		} else {
-			d.range = '30d';
-		}
-	}
-	d.user = hash.get('user') || null;
-	d.title = hash.get('title') || null;
-};
-
-const dashboardHashParams = (params) => {
-	const d = statsState.dash;
-	params.set('range', d.range);
-	params.set('unit', d.unit);
-	if (d.range === 'custom') {
-		params.set('from', d.from);
-		params.set('to', d.to);
-	}
-	if (d.user) params.set('user', d.user);
-	if (d.title) params.set('title', d.title);
-};
-
 // Today's date in the chosen zone, as wall-clock ms at midnight (read as UTC)
 const zoneToday = () => {
 	const wall = Date.now() + STATS.TIMEZONES[statsState.tz].offsetMinutes * 60 * 1000;
@@ -395,20 +356,6 @@ const zoneToday = () => {
 };
 
 const isoDate = (ms) => new Date(ms).toISOString().slice(0, 10);
-
-// { from, to } local dates for the API, or {} for all time
-const dashboardRange = () => {
-	const d = statsState.dash;
-	const today = zoneToday();
-	if (d.range === 'all') return {};
-	if (d.range === 'custom') return { from: d.from, to: d.to };
-	if (d.range === 'year') {
-		const y = new Date(today).getUTCFullYear();
-		return { from: y + '-01-01', to: isoDate(today) };
-	}
-	const preset = RANGE_PRESETS.find((r) => r.key === d.range);
-	return { from: isoDate(today - (preset.days - 1) * DAY_MS), to: isoDate(today) };
-};
 
 const fmtNum = (n) => Number(n).toLocaleString('ko-KR');
 
@@ -602,7 +549,7 @@ const heatmapChart = (grid) => {
 
 //#endregion
 
-//#region Dashboard view
+//#region Report: filters, loading
 
 const kpiTile = (label, value, deltaNode) => el('div', { class: 'wvs-kpi' }, [
 	el('div', { class: 'wvs-kpi-label' }, [label]),
@@ -614,103 +561,164 @@ const segmented = (options, current, onPick, label) => el('span', { class: 'wvs-
 	options.map((o) => el('button', { type: 'button', class: o.key === current ? 'is-active' : '', 'aria-pressed': String(o.key === current) }, [o.label])
 		.on('click', () => onPick(o.key))));
 
-const setDash = (changes) => {
-	Object.assign(statsState.dash, changes);
-	writeHash();
-	loadDashboard();
-};
-
-let $dash = null; // { controls, body, status }
-
-const renderDashboard = (panel) => {
-	$dash = {
-		controls: el('div', { class: 'wvs-controls' }),
-		status: el('span', { class: 'wvs-muted wvs-status' }),
-		body: el('div', { class: 'wvs-dash-body' })
+/**
+ * A tab with a report for a period: the filters above it, loading, and the URL hash.
+ * path: of the statistics API, which takes from, to, tz, unit, user and title.
+ * draw(data, report): fills the report from the answer. titleChip(title): the title filter's text.
+ */
+const createReport = ({ path, draw, titleChip }) => {
+	const filters = {
+		range: '30d',
+		from: null, // custom range only, 'YYYY-MM-DD'
+		to: null,
+		unit: 'day',
+		user: null,
+		title: null
 	};
-	panel.append($dash.controls, $dash.body);
-	renderDashboardControls();
-	if (dashData && dashData.params.tz === statsState.tz) drawDashboard(dashData);
-	loadDashboard();
-};
+	let ui = null; // { controls, body, status }
+	// Last response and the request that is in flight (older responses are ignored)
+	let last = null;
+	let requestId = 0;
 
-const renderDashboardControls = () => {
-	const d = statsState.dash;
-	const rangeSeg = segmented(RANGE_PRESETS, d.range, (key) => {
-		if (key === 'custom') {
-			const r = dashboardRange();
-			const today = isoDate(zoneToday());
-			setDash({ range: 'custom', from: r.from || isoDate(zoneToday() - 29 * DAY_MS), to: r.to || today });
-			renderDashboardControls();
-			return;
+	const readHash = (hash) => {
+		if (RANGE_PRESETS.some((r) => r.key === hash.get('range'))) filters.range = hash.get('range');
+		if (UNIT_OPTIONS.some((u) => u.key === hash.get('unit'))) filters.unit = hash.get('unit');
+		const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+		if (filters.range === 'custom') {
+			if (isDate(hash.get('from')) && isDate(hash.get('to'))) {
+				filters.from = hash.get('from');
+				filters.to = hash.get('to');
+			} else {
+				filters.range = '30d';
+			}
 		}
-		// A day per column over all time is usually too many columns
-		setDash({ range: key, unit: key === 'all' && d.unit === 'day' ? 'week' : d.unit });
-		renderDashboardControls();
-	}, '기간');
+		filters.user = hash.get('user') || null;
+		filters.title = hash.get('title') || null;
+	};
 
-	let custom = null;
-	if (d.range === 'custom') {
-		const fromInput = el('input', { type: 'date', value: d.from, 'aria-label': '시작일' });
-		const toInput = el('input', { type: 'date', value: d.to, 'aria-label': '종료일' });
-		const apply = el('button', { type: 'button', class: 'wvs-btn' }, ['적용']).on('click', () => {
-			const from = fromInput.val();
-			const to = toInput.val();
-			if (!from || !to || from > to) {
-				mw.notify('시작일이 종료일보다 늦을 수 없습니다.', { type: 'error' });
+	const hashParams = (params) => {
+		params.set('range', filters.range);
+		params.set('unit', filters.unit);
+		if (filters.range === 'custom') {
+			params.set('from', filters.from);
+			params.set('to', filters.to);
+		}
+		if (filters.user) params.set('user', filters.user);
+		if (filters.title) params.set('title', filters.title);
+	};
+
+	// { from, to } local dates for the API, or {} for all time
+	const dates = () => {
+		const today = zoneToday();
+		if (filters.range === 'all') return {};
+		if (filters.range === 'custom') return { from: filters.from, to: filters.to };
+		if (filters.range === 'year') {
+			const y = new Date(today).getUTCFullYear();
+			return { from: y + '-01-01', to: isoDate(today) };
+		}
+		const preset = RANGE_PRESETS.find((r) => r.key === filters.range);
+		return { from: isoDate(today - (preset.days - 1) * DAY_MS), to: isoDate(today) };
+	};
+
+	const load = () => {
+		const params = new URLSearchParams(Object.assign({ tz: statsState.tz, unit: filters.unit }, dates()));
+		if (filters.user) params.set('user', filters.user);
+		if (filters.title) params.set('title', filters.title);
+		const id = ++requestId;
+		// Refetch keeps the frame: the old render stays, dimmed
+		ui.body.addClass('is-loading');
+		ui.status.removeClass('wvs-error').text('불러오는 중…');
+		statsApi(path + '?' + params.toString()).then((data) => {
+			if (id !== requestId) return;
+			last = data;
+			draw(data, report);
+			const t = new Date(data.generatedAt);
+			ui.status.text('갱신 ' + formatTs(t.toISOString().slice(0, 19).replace('T', ' ')).slice(11));
+		}).catch((err) => {
+			if (id !== requestId) return;
+			ui.status.addClass('wvs-error').text('불러오지 못했습니다: ' + err.message);
+		}).then(() => {
+			if (id === requestId) ui.body.removeClass('is-loading');
+		});
+	};
+
+	const set = (changes) => {
+		Object.assign(filters, changes);
+		writeHash();
+		load();
+		renderControls();
+	};
+
+	const renderControls = () => {
+		const rangeSeg = segmented(RANGE_PRESETS, filters.range, (key) => {
+			if (key === 'custom') {
+				const r = dates();
+				const today = isoDate(zoneToday());
+				set({ range: 'custom', from: r.from || isoDate(zoneToday() - 29 * DAY_MS), to: r.to || today });
 				return;
 			}
-			setDash({ from, to });
-		});
-		custom = el('span', { class: 'wvs-form' }, [fromInput, '~', toInput, apply]);
-	}
+			// A day per column over all time is usually too many columns
+			set({ range: key, unit: key === 'all' && filters.unit === 'day' ? 'week' : filters.unit });
+		}, '기간');
 
-	const unitSeg = segmented(UNIT_OPTIONS, d.unit, (key) => {
-		setDash({ unit: key });
-		renderDashboardControls();
-	}, '단위');
+		let custom = null;
+		if (filters.range === 'custom') {
+			const fromInput = el('input', { type: 'date', value: filters.from, 'aria-label': '시작일' });
+			const toInput = el('input', { type: 'date', value: filters.to, 'aria-label': '종료일' });
+			const apply = el('button', { type: 'button', class: 'wvs-btn' }, ['적용']).on('click', () => {
+				const from = fromInput.val();
+				const to = toInput.val();
+				if (!from || !to || from > to) {
+					mw.notify('시작일이 종료일보다 늦을 수 없습니다.', { type: 'error' });
+					return;
+				}
+				set({ from, to });
+			});
+			custom = el('span', { class: 'wvs-form' }, [fromInput, '~', toInput, apply]);
+		}
 
-	// display: what to show for the value (default: the value itself)
-	const chip = (label, value, key, display) => (value ? el('span', { class: 'wvs-chip' }, [
-		label + ': ',
-		el('strong', {}, [display || value]),
-		el('button', { type: 'button', 'aria-label': label + ' 필터 해제', title: '필터 해제' }, ['✕']).on('click', () => {
-			setDash({ [key]: null });
-			renderDashboardControls();
-		})
-	]) : null);
+		const unitSeg = segmented(UNIT_OPTIONS, filters.unit, (key) => set({ unit: key }), '단위');
 
-	const refresh = el('button', { type: 'button', class: 'wvs-btn' }, ['새로고침']).on('click', () => loadDashboard(true));
+		// display: what to show for the value (default: the value itself)
+		const chip = (label, value, key, display) => (value ? el('span', { class: 'wvs-chip' }, [
+			label + ': ',
+			el('strong', {}, [display || value]),
+			el('button', { type: 'button', 'aria-label': label + ' 필터 해제', title: '필터 해제' }, ['✕'])
+				.on('click', () => set({ [key]: null }))
+		]) : null);
 
-	$dash.controls.empty().append(
-		rangeSeg, custom, unitSeg,
-		chip('사용자', d.user, 'user'), chip('문서', d.title, 'title', d.title ? titleLabel(d.title) : null),
-		el('span', { class: 'wvs-spacer' }), $dash.status, refresh
-	);
-};
+		const refresh = el('button', { type: 'button', class: 'wvs-btn' }, ['새로고침']).on('click', load);
 
-const loadDashboard = () => {
-	if (!$dash) return;
-	const d = statsState.dash;
-	const params = new URLSearchParams(Object.assign({ tz: statsState.tz, unit: d.unit }, dashboardRange()));
-	if (d.user) params.set('user', d.user);
-	if (d.title) params.set('title', d.title);
-	const id = ++dashRequestId;
-	// Refetch keeps the frame: the old render stays, dimmed
-	$dash.body.addClass('is-loading');
-	$dash.status.removeClass('wvs-error').text('불러오는 중…');
-	statsApi('/dashboard?' + params.toString()).then((data) => {
-		if (id !== dashRequestId) return;
-		dashData = data;
-		drawDashboard(data);
-		const t = new Date(data.generatedAt);
-		$dash.status.text('갱신 ' + formatTs(t.toISOString().slice(0, 19).replace('T', ' ')).slice(11));
-	}).catch((err) => {
-		if (id !== dashRequestId) return;
-		$dash.status.addClass('wvs-error').text('불러오지 못했습니다: ' + err.message);
-	}).then(() => {
-		if (id === dashRequestId) $dash.body.removeClass('is-loading');
-	});
+		ui.controls.empty().append(
+			rangeSeg, custom, unitSeg,
+			chip('사용자', filters.user, 'user'),
+			chip('문서', filters.title, 'title', filters.title && titleChip ? titleChip(filters.title) : null),
+			el('span', { class: 'wvs-spacer' }), ui.status, refresh
+		);
+	};
+
+	const render = (panel) => {
+		ui = {
+			controls: el('div', { class: 'wvs-controls' }),
+			status: el('span', { class: 'wvs-muted wvs-status' }),
+			body: el('div', { class: 'wvs-dash-body' })
+		};
+		panel.append(ui.controls, ui.body);
+		renderControls();
+		if (last && last.params.tz === statsState.tz) draw(last, report);
+		load();
+	};
+
+	const report = {
+		readHash,
+		hashParams,
+		render,
+		set,
+		body: () => ui.body,
+		// Charts at the new width (data is kept)
+		redraw: () => { if (ui && last && $.contains(document, ui.body[0])) draw(last, report); }
+	};
+	return report;
 };
 
 const card = (title, children, extra) => el('section', { class: 'wvs-panel' }, [
@@ -720,19 +728,40 @@ const card = (title, children, extra) => el('section', { class: 'wvs-panel' }, [
 const legend = (items) => el('div', { class: 'wvs-legend' }, items.map((i) =>
 	el('span', {}, [el('span', { class: 'wvs-key wvs-key-box', style: 'background:' + i.color }), i.label])));
 
-const drawDashboard = (data) => {
+//#endregion
+
+//#region Dashboard
+
+const seriesColors = () => {
+	const css = getComputedStyle($root[0]);
+	return [css.getPropertyValue('--wvs-series-1').trim() || '#257de0', css.getPropertyValue('--wvs-series-2').trim() || '#f47230'];
+};
+
+const UNIT_LABELS = { day: '일별', week: '주별', month: '월별' };
+
+// Change against the previous period of the same length (none for "all time")
+const deltaOf = (data) => (value, prev) => (data.previous && prev !== null && prev !== undefined ? deltaLine(value, prev, '이전 기간 대비') : null);
+
+const chartBox = (chart) => el('div', { class: 'wvs-chart-wrap' }, [chart]);
+
+// The numbers of a time chart. columns: [{ label, value(row) }]
+const seriesTable = (rows, unit, columns) => el('details', { class: 'wvs-table-view' }, [
+	el('summary', {}, ['표로 보기']),
+	el('table', { class: 'wikitable' }, [
+		el('thead', {}, [el('tr', {}, ['기간'].concat(columns.map((c) => c.label)).map((h) => el('th', {}, [h])))]),
+		el('tbody', {}, rows.map((r) => el('tr', {}, [el('td', {}, [fmtBucket(r.bucket, unit, true)])]
+			.concat(columns.map((c) => el('td', {}, [fmtNum(c.value(r))]))))))
+	])
+]);
+
+const drawDashboard = (data, report) => {
 	const s = data.summary;
 	const p = data.previous;
-	const prevLabel = data.previousRange ? '이전 기간 대비' : '';
 	const avg = s.users ? s.requests / s.users : 0;
 	const prevAvg = p ? (p.users ? p.requests / p.users : 0) : null;
 	const unit = data.params.unit;
-	const css = getComputedStyle($root[0]);
-	const c1 = css.getPropertyValue('--wvs-series-1').trim() || '#257de0';
-	const c2 = css.getPropertyValue('--wvs-series-2').trim() || '#f47230';
-
-	// Change against the previous period of the same length (none for "all time")
-	const delta = (value, prev) => (p && prev !== null && prev !== undefined ? deltaLine(value, prev, prevLabel) : null);
+	const [c1, c2] = seriesColors();
+	const delta = deltaOf(data);
 	const kpis = el('div', { class: 'wvs-kpis' }, [
 		kpiTile('번역 요청', fmtNum(s.requests), delta(s.requests, p && p.requests)),
 		kpiTile('사용자', fmtNum(s.users), delta(s.users, p && p.users)),
@@ -742,38 +771,29 @@ const drawDashboard = (data) => {
 	]);
 
 	const rows = data.timeseries.map((r) => Object.assign({}, r, { returning: r.users - r.newUsers }));
-	const seriesTable = el('details', { class: 'wvs-table-view' }, [
-		el('summary', {}, ['표로 보기']),
-		el('table', { class: 'wikitable' }, [
-			el('thead', {}, [el('tr', {}, ['기간', '요청', '활성 사용자', '신규', '재방문'].map((h) => el('th', {}, [h])))]),
-			el('tbody', {}, rows.map((r) => el('tr', {}, [
-				el('td', {}, [fmtBucket(r.bucket, unit, true)]),
-				el('td', {}, [fmtNum(r.requests)]),
-				el('td', {}, [fmtNum(r.users)]),
-				el('td', {}, [fmtNum(r.newUsers)]),
-				el('td', {}, [fmtNum(r.returning)])
-			])))
-		])
-	]);
-
-	const unitLabel = { day: '일별', week: '주별', month: '월별' }[unit];
+	const unitLabel = UNIT_LABELS[unit];
 	const empty = !s.requests;
-	$dash.body.empty().append(
+	report.body().empty().append(
 		kpis,
 		empty ? el('div', { class: 'wvs-panel wvs-muted' }, ['이 기간에 기록된 번역 요청이 없습니다.']) : [
-			card(unitLabel + ' 번역 요청', [el('div', { class: 'wvs-chart-wrap' }, [columnChart(rows, [{ key: 'requests', label: '요청', color: c1 }], unit)])]),
+			card(unitLabel + ' 번역 요청', [chartBox(columnChart(rows, [{ key: 'requests', label: '요청', color: c1 }], unit))]),
 			card(unitLabel + ' 활성 사용자', [
-				el('div', { class: 'wvs-chart-wrap' }, [columnChart(rows, [
+				chartBox(columnChart(rows, [
 					{ key: 'returning', label: '재방문', color: c1 },
 					{ key: 'newUsers', label: '신규', color: c2 }
-				], unit, '활성 사용자')]),
+				], unit, '활성 사용자')),
 				el('p', { class: 'wvs-muted wvs-note' }, ['신규: 그 기간에 처음으로 번역을 요청한 사용자']),
-				seriesTable
+				seriesTable(rows, unit, [
+					{ label: '요청', value: (r) => r.requests },
+					{ label: '활성 사용자', value: (r) => r.users },
+					{ label: '신규', value: (r) => r.newUsers },
+					{ label: '재방문', value: (r) => r.returning }
+				])
 			], legend([{ label: '재방문', color: c1 }, { label: '신규', color: c2 }])),
-			card('요일 × 시간 (' + STATS.TIMEZONES[statsState.tz].label + ')', [el('div', { class: 'wvs-chart-wrap' }, [heatmapChart(data.heatmap)])]),
+			card('요일 × 시간 (' + STATS.TIMEZONES[statsState.tz].label + ')', [chartBox(heatmapChart(data.heatmap))]),
 			el('div', { class: 'wvs-grid2' }, [
-				card('상위 사용자', [topUsersTable(data.topUsers, s.requests)]),
-				card('상위 문서', [topTitlesTable(data.topTitles)])
+				card('상위 사용자', [topUsersTable(data.topUsers, s.requests, report)]),
+				card('상위 문서', [topTitlesTable(data.topTitles, report)])
 			])
 		]
 	);
@@ -796,7 +816,19 @@ const filterLink = (text, onClick, title) => el('a', { href: '#', title: title |
 	onClick();
 });
 
-const topUsersTable = (users, total) => {
+// A user name that filters the report, and the link to the user page
+const userFilterCell = (username, report) => el('td', { class: 'wvs-nowrap' }, [
+	filterLink(username, () => report.set({ user: username })),
+	' ',
+	el('a', { href: mw.util.getUrl('User:' + username), target: '_blank', rel: 'noopener', class: 'wvs-ext', title: '사용자 문서' }, ['↗'])
+]);
+
+// width: of the bar (0 to 1); share: the number beside it
+const shareCell = (width, share) => el('td', { class: 'wvs-nowrap' }, [el('span', { class: 'wvs-share' }, [
+	el('span', { class: 'wvs-share-bar', style: 'width:' + (width * 100).toFixed(1) + '%' })
+]), ' ' + (share * 100).toFixed(1) + '%']);
+
+const topUsersTable = (users, total, report) => {
 	if (!users.length) return el('p', { class: 'wvs-muted' }, ['없음']);
 	return el('table', { class: 'wikitable wvs-rank' }, [
 		el('thead', {}, [el('tr', {}, ['#', '사용자', '요청', '비율', '문서', '최근'].map((h) => el('th', {}, [h])))]),
@@ -806,15 +838,9 @@ const topUsersTable = (users, total) => {
 			const barWidth = users[0].requests ? u.requests / users[0].requests : 0;
 			return el('tr', {}, [
 				el('td', {}, [i + 1]),
-				el('td', { class: 'wvs-nowrap' }, [
-					filterLink(u.username, () => { setDash({ user: u.username }); renderDashboardControls(); }),
-					' ',
-					el('a', { href: mw.util.getUrl('User:' + u.username), target: '_blank', rel: 'noopener', class: 'wvs-ext', title: '사용자 문서' }, ['↗'])
-				]),
+				userFilterCell(u.username, report),
 				el('td', { class: 'wvs-num' }, [fmtNum(u.requests)]),
-				el('td', { class: 'wvs-nowrap' }, [el('span', { class: 'wvs-share' }, [
-					el('span', { class: 'wvs-share-bar', style: 'width:' + (barWidth * 100).toFixed(1) + '%' })
-				]), ' ' + (share * 100).toFixed(1) + '%']),
+				shareCell(barWidth, share),
 				el('td', { class: 'wvs-num' }, [fmtNum(u.titles)]),
 				tsCell(u.lastTs)
 			]);
@@ -822,7 +848,7 @@ const topUsersTable = (users, total) => {
 	]);
 };
 
-const topTitlesTable = (titles) => {
+const topTitlesTable = (titles, report) => {
 	if (!titles.length) return el('p', { class: 'wvs-muted' }, ['없음']);
 	return el('table', { class: 'wikitable wvs-rank' }, [
 		el('thead', {}, [el('tr', {}, ['#', '문서', '요청', '사용자', '최근'].map((h) => el('th', {}, [h])))]),
@@ -831,7 +857,7 @@ const topTitlesTable = (titles) => {
 			el('td', {}, [t.title === null
 				? el('span', { class: 'wvs-muted' }, ['(제목 없음)'])
 				// The filter keeps the recorded title (with its language code)
-				: titleLabel(t.title, (shown) => filterLink(shown, () => { setDash({ title: t.title }); renderDashboardControls(); }))]),
+				: titleLabel(t.title, (shown) => filterLink(shown, () => report.set({ title: t.title })))]),
 			el('td', { class: 'wvs-num' }, [fmtNum(t.requests)]),
 			el('td', { class: 'wvs-num' }, [fmtNum(t.users)]),
 			tsCell(t.lastTs)
@@ -839,16 +865,129 @@ const topTitlesTable = (titles) => {
 	]);
 };
 
-// Redraw charts at the new width (data is kept)
-let dashResizeTimer = null;
-$(window).on('resize', () => {
-	clearTimeout(dashResizeTimer);
-	dashResizeTimer = setTimeout(() => {
-		if (statsState.tab === 'dashboard' && $dash && dashData && $.contains(document, $dash.body[0])) drawDashboard(dashData);
-	}, 200);
-});
+const dashboard = createReport({ path: '/dashboard', draw: drawDashboard, titleChip: (title) => titleLabel(title) });
 
 //#endregion
+
+//#region 출처 찾기
+
+// How far a search got (status of cite_events)
+const CITE_STATUSES = [
+	{ key: 'ok', label: '정밀 확인까지 완료' },
+	{ key: 'partial', label: '일부 문장만 정밀 확인' },
+	{ key: 'quick_only', label: '빠른 확인만 완료' },
+	{ key: 'failed', label: '실패 (AI 응답 없음)' }
+];
+// The same words as in the tab of v2 (WV.cite.VERDICTS)
+const CITE_VERDICTS = [
+	{ key: 'match', label: '내용 일치' },
+	{ key: 'partial', label: '일부만 일치' },
+	{ key: 'conflict', label: '내용이 다름' },
+	{ key: 'none', label: '찾지 못함' }
+];
+
+const fmtSeconds = (ms) => (ms / 1000).toFixed(1) + '초';
+
+// Parts of a whole, in a fixed order. rows: [{ key, label }]
+const partsTable = (heads, rows, counts) => {
+	const total = rows.reduce((sum, r) => sum + counts[r.key], 0);
+	return el('table', { class: 'wikitable wvs-rank' }, [
+		el('thead', {}, [el('tr', {}, heads.map((h) => el('th', {}, [h])))]),
+		el('tbody', {}, rows.map((r) => {
+			const share = total ? counts[r.key] / total : 0;
+			return el('tr', {}, [el('td', {}, [r.label]), el('td', { class: 'wvs-num' }, [fmtNum(counts[r.key])]), shareCell(share, share)]);
+		}))
+	]);
+};
+
+const citeRankTable = (heads, rows, nameCell, others) => {
+	if (!rows.length) return el('p', { class: 'wvs-muted' }, ['없음']);
+	return el('table', { class: 'wikitable wvs-rank' }, [
+		el('thead', {}, [el('tr', {}, ['#'].concat(heads, '최근').map((h) => el('th', {}, [h])))]),
+		el('tbody', {}, rows.map((r, i) => el('tr', {}, [
+			el('td', {}, [i + 1]),
+			nameCell(r),
+			el('td', { class: 'wvs-num' }, [fmtNum(r.searches)]),
+			el('td', { class: 'wvs-num' }, [fmtNum(r.savedRefs)]),
+			el('td', { class: 'wvs-num' }, [fmtNum(others(r))]),
+			tsCell(r.lastTs)
+		])))
+	]);
+};
+
+const drawCite = (data, report) => {
+	const s = data.summary;
+	const p = data.previous;
+	const unit = data.params.unit;
+	const [c1] = seriesColors();
+	const delta = deltaOf(data);
+	const adoptedShare = (x) => (x.searches ? (x.adopted / x.searches) * 100 : 0);
+	const kpis = el('div', { class: 'wvs-kpis' }, [
+		kpiTile('검색', fmtNum(s.searches), delta(s.searches, p && p.searches)),
+		kpiTile('사용자', fmtNum(s.users), delta(s.users, p && p.users)),
+		kpiTile('고유 문서', fmtNum(s.titles), delta(s.titles, p && p.titles)),
+		kpiTile('저장된 각주', fmtNum(s.savedRefs), delta(s.savedRefs, p && p.savedRefs)),
+		kpiTile('각주 저장률', s.searches ? adoptedShare(s).toFixed(1) + '%' : '—',
+			s.searches ? el('div', { class: 'wvs-kpi-delta wvs-muted' }, [fmtNum(s.searches) + '건 중 ' + fmtNum(s.adopted) + '건']) : null),
+		kpiTile('평균 소요 시간', s.durationMs === null ? '—' : fmtSeconds(s.durationMs),
+			s.durationMs === null ? null : delta(s.durationMs, p && p.durationMs))
+	]);
+
+	if (!s.searches && !s.savedRefs) {
+		report.body().empty().append(kpis, el('div', { class: 'wvs-panel wvs-muted' }, ['이 기간에 기록된 출처 찾기가 없습니다.']));
+		return;
+	}
+	const rows = data.timeseries;
+	report.body().empty().append(
+		kpis,
+		card(UNIT_LABELS[unit] + ' 검색', [
+			chartBox(columnChart(rows, [{ key: 'searches', label: '검색', color: c1 }], unit)),
+			seriesTable(rows, unit, [
+				{ label: '검색', value: (r) => r.searches },
+				{ label: '사용자', value: (r) => r.users },
+				{ label: '저장된 각주', value: (r) => r.savedRefs }
+			])
+		]),
+		card(UNIT_LABELS[unit] + ' 저장된 각주', [
+			chartBox(columnChart(rows, [{ key: 'savedRefs', label: '저장된 각주', color: c1 }], unit)),
+			el('p', { class: 'wvs-muted wvs-note' }, ['문서를 저장한 날짜를 기준으로 셉니다. 검색한 날과 다를 수 있습니다.'])
+		]),
+		el('div', { class: 'wvs-grid2' }, [
+			card('문장별 판정', [
+				partsTable(['판정', '문장', '비율'], CITE_VERDICTS, s.verdicts),
+				el('p', { class: 'wvs-muted wvs-note' }, ['실패한 검색을 뺀 문장 ' + fmtNum(s.sentences) + '개 기준. 확인하지 못한 문장은 \'찾지 못함\'에 들어갑니다.'])
+			]),
+			card('검색 결과', [
+				partsTable(['결과', '검색', '비율'], CITE_STATUSES, s.statuses),
+				el('p', { class: 'wvs-muted wvs-note' }, ['AI 토큰: 입력 ' + fmtNum(s.tokens.in) + ' · 출력 ' + fmtNum(s.tokens.out)])
+			])
+		]),
+		el('div', { class: 'wvs-grid2' }, [
+			card('상위 사용자', [citeRankTable(['사용자', '검색', '저장된 각주', '문서'], data.topUsers,
+				(u) => userFilterCell(u.username, report), (u) => u.titles)]),
+			card('상위 문서', [citeRankTable(['문서', '검색', '저장된 각주', '사용자'], data.topTitles,
+				(t) => el('td', {}, [
+					filterLink(t.title, () => report.set({ title: t.title })), ' ',
+					el('a', { href: mw.util.getUrl(t.title), target: '_blank', rel: 'noopener', class: 'wvs-ext', title: '문서 열기' }, ['↗'])
+				]), (t) => t.users)])
+		])
+	);
+};
+
+const citeReport = createReport({ path: '/cite', draw: drawCite });
+
+//#endregion
+
+// By key of their tab
+const REPORTS = { dashboard, cite: citeReport };
+
+let reportResizeTimer = null;
+$(window).on('resize', () => {
+	clearTimeout(reportResizeTimer);
+	reportResizeTimer = setTimeout(() => {
+		if (REPORTS[statsState.tab]) REPORTS[statsState.tab].redraw();
+	}, 200);
+});
 
 //#endregion
 
@@ -1309,7 +1448,7 @@ mw.loader.using(['mediawiki.util', 'mediawiki.api']).then(() => {
 	const hash = readHash();
 	statsState.tab = hash.get('tab') || statsState.tab;
 	// Filters in the hash belong to the tab named there
-	if (statsState.tab === 'dashboard') readDashboardHash(hash);
+	if (REPORTS[statsState.tab]) REPORTS[statsState.tab].readHash(hash);
 	if (statsState.tab === 'live') readLiveHash(hash);
 	initStatsStyles();
 	$('#mw-content-text').empty().append($root);

@@ -7,6 +7,7 @@ The server creates the tables itself:
 | Table | Contents | Created |
 | --- | --- | --- |
 | `translate_events` | One row per `/api/translate` request that passed the limit checks | At startup |
+| `cite_events` | One row per search for sources (`kind` = `find`), and per report of footnotes saved from one (`save`, same `run_id`) | At startup |
 | `stats_access`, `stats_access_log` | Who may see the statistics, and every change to that | On first use |
 | `cloud_entries` | Files and folders of the v2 cloud space, private to each wiki user | On first use |
 
@@ -46,9 +47,9 @@ DB_NAME=wikivault
 
 The server still starts, and translations still run. Statistics and cloud files answer 503 until the database is back.
 
-Translation events that could not be stored wait in `translate_events.pending.jsonl` (up to 100,000 lines). They are inserted after the next successful insert, or by a retry every 60 seconds. Warnings go to `log/server.log`.
+Events that could not be stored wait in `translate_events.pending.jsonl` and `cite_events.pending.jsonl` (up to 100,000 lines each). They are inserted after the next successful insert, or by a retry every 60 seconds. Warnings go to `log/server.log`.
 
-Do not delete `translate_events.pending.jsonl` or `translate_events.pending.jsonl.flushing` while the server is running.
+Do not delete these files, or those ending in `.flushing`, while the server is running.
 
 ## Article Counts (Wiki Replicas)
 

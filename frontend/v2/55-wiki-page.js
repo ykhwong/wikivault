@@ -28,7 +28,8 @@
 // they go into the draft a moment after the last one (keepVisual).
 //
 // A draft with an origin holds additions translated from another Wikipedia (59-supplement.js):
-// { summary: goes in front of the edit summary, source: the translated page, notes: [text] }.
+// { summary: goes in front of the edit summary, source: the translated page, notes: [text] };
+// or footnotes of 출처 찾기 (59-cite.js): source is null then, and cite says where they are from.
 
 WV.PROTECTION_LABELS = {
 	autoconfirmed: '준보호',
@@ -98,6 +99,13 @@ WV.WikiPageView = class {
 			disabled: true,
 			onclick: () => WV.translate.start(this)
 		}, WV.icon('translate'), '번역') : '';
+		// 출처 찾기 (59-cite.js): in the same place on articles of the Korean one
+		this.citeButton = WV.cite.supports(this.wiki) ? WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action',
+			hidden: true,
+			onclick: () => WV.cite.open(this)
+		}, WV.icon('search'), '출처 찾기') : '';
 		// 일반 문서로 게시 (73-publish.js): kowiki translations outside the article
 		// namespace that still have {{WikiVault 번역 검토 필요}}
 		this.publishButton = WV.h('button', {
@@ -137,6 +145,7 @@ WV.WikiPageView = class {
 			this.previewButton,
 			this.saveButton,
 			this.translateButton,
+			this.citeButton,
 			this.publishButton,
 			this.langsEl,
 			// The history and the pages linking here as tabs (특수:역사/문서, 특수:가리키는문서/문서;
@@ -351,6 +360,12 @@ WV.WikiPageView = class {
 		if (this.translateButton) {
 			this.translateButton.disabled = !doc.exists || doc.contentModel !== 'wikitext';
 			this.translateButton.title = doc.exists ? '한국어로 번역해 새 탭(제목 없음)에 넣기' : '없는 문서는 번역할 수 없습니다';
+		}
+		if (this.citeButton) {
+			this.citeButton.hidden = !doc.exists || doc.ns !== 0 || doc.redirect || doc.contentModel !== 'wikitext';
+			this.citeButton.disabled = !this.canEdit();
+			this.citeButton.title = this.canEdit() ? '출처가 없는 문장의 출처를 영어 위키백과 문서의 각주에서 찾기'
+				: '편집 권한이 없는 문서에는 출처를 넣을 수 없습니다';
 		}
 		this.shortDesc.render(); // may it be edited? (enwiki: a matter of the page)
 		this.ctx.refresh();
@@ -1145,7 +1160,7 @@ WV.WikiPageView = class {
 		const origin = draft.origin;
 		this.banner.replaceChildren(
 			WV.h('span', null,
-				(origin ? '번역으로 보강한 내용입니다. 아직 저장하지 않았습니다. 확인한 뒤 저장해 주세요.'
+				(origin ? (origin.source || !origin.cite ? '번역으로 보강한 내용입니다.' : '출처를 추가한 내용입니다.') + ' 아직 저장하지 않았습니다. 확인한 뒤 저장해 주세요.'
 					: '저장하지 않은 임시 저장본(' + when + ')을 불러왔습니다.') +
 				(changed ? ' 그 뒤에 문서가 바뀌었으므로, 저장할 때 편집 충돌로 알려 드립니다.' : ''),
 				origin && origin.notes.length ? WV.supplement.noteList(origin.notes) : null),
@@ -1270,15 +1285,19 @@ WV.WikiPageView = class {
 		}
 	}
 
-	/** An edit summary with the source of the additions in front of it (59-supplement.js) */
+	/** An edit summary with the source of the additions in front of it (59-supplement.js, 59-cite.js) */
 	withOrigin(summary) {
 		return this.origin ? [this.origin.summary, summary].filter(Boolean).join(' ') : summary;
 	}
 
-	/** The additions are in the page now: 토론 문서에 번역된 문서 틀 부착 (72-preferences.js) */
-	originSaved() {
+	/**
+	 * The additions are in the page now: 토론 문서에 번역된 문서 틀 부착 (72-preferences.js), and
+	 * for the statistics, which footnotes of 출처 찾기 (59-cite.js). text: as saved, null: not known
+	 */
+	originSaved(text) {
 		const origin = this.origin;
 		this.origin = null;
+		if (origin && origin.cite) WV.cite.reportSaved(origin.cite, text);
 		if (origin && origin.source) WV.preferences.attachTemplate(this.uri, origin.source);
 	}
 
@@ -1318,7 +1337,7 @@ WV.WikiPageView = class {
 
 	async afterSave(text, result) {
 		await WV.drafts.remove(this.uri);
-		this.originSaved();
+		this.originSaved(text);
 		clearTimeout(this.draftTimer);
 		this.banner.hidden = true;
 		this.baseText = text;
@@ -1434,7 +1453,7 @@ WV.WikiPageView = class {
 	/** After a save in the visual editor: go on from the new revision */
 	async readSaved(revid) {
 		await WV.drafts.remove(this.uri);
-		this.originSaved();
+		this.originSaved(null);
 		this.banner.hidden = true;
 		try {
 			for (let i = 0; i < 4; i++) {

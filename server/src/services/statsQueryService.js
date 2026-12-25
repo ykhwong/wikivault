@@ -228,13 +228,14 @@ async function queryActiveNow() {
  * @param {number} startLocal
  * @param {number} endLocal inclusive local date
  * @param {string} unit
+ * @param {object} [zeros] the counts of a bucket without rows
  */
-function fillBuckets(rows, startLocal, endLocal, unit) {
+function fillBuckets(rows, startLocal, endLocal, unit, zeros = { requests: 0, users: 0, newUsers: 0 }) {
   const byBucket = new Map(rows.map((r) => [r.bucket, r]));
   const out = [];
   for (let b = bucketStart(startLocal, unit); b <= endLocal; b = nextBucket(b, unit)) {
     const key = formatDate(b);
-    out.push(byBucket.get(key) || { bucket: key, requests: 0, users: 0, newUsers: 0 });
+    out.push(byBucket.get(key) || { bucket: key, ...zeros });
     if (out.length > MAX_BUCKETS) {
       throw new StatsQueryError('Too many points for this range; choose a larger unit.', 'too_many_buckets');
     }
@@ -248,80 +249,85 @@ function utcTextToLocalDate(text, offset) {
   return ms - (ms % DAY_MS);
 }
 
-const cache = new Map();
+/** Every bucket of the range, or of all time from the first to the last event */
+function fullSeries(p, range, summary, rows, zeros) {
+  if (range) return fillBuckets(rows, range.from, range.to, p.unit, zeros);
+  if (!summary.firstTs) return [];
+  return fillBuckets(rows, utcTextToLocalDate(summary.firstTs, p.offset), utcTextToLocalDate(summary.lastTs, p.offset),
+    p.unit, zeros);
+}
 
 /**
- * Everything the dashboard shows, for one range and filter set.
- * @param {Record<string, unknown>} query request query string
+ * A report for one range and filter set, kept for CACHE_TTL_MS: what load() gives, with
+ * the parameters it is for.
+ * @param {(p: object, range: object|null, previousRange: object|null) => Promise<object>} load
+ *   previousRange: the period of the same length right before the range (null for all time)
+ * @returns {(query: Record<string, unknown>) => Promise<object>} takes the request query string
  */
-async function getDashboard(query) {
-  const p = parseParams(query);
-  const key = JSON.stringify(p);
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.data;
+function createReport(load) {
+  const cache = new Map();
+  return async (query) => {
+    const p = parseParams(query);
+    const key = JSON.stringify(p);
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.data;
 
-  const range = p.from !== null ? { from: p.from, to: p.to } : null;
+    const range = p.from !== null ? { from: p.from, to: p.to } : null;
+    let previousRange = null;
+    if (range) {
+      const days = Math.round((range.to - range.from) / DAY_MS) + 1;
+      previousRange = { from: range.from - days * DAY_MS, to: range.from - DAY_MS };
+    }
+    const report = await load(p, range, previousRange);
+    const data = {
+      params: {
+        tz: p.tz,
+        unit: p.unit,
+        from: range ? formatDate(range.from) : null,
+        to: range ? formatDate(range.to) : null,
+        user: p.user,
+        title: p.title
+      },
+      previousRange: previousRange ? { from: formatDate(previousRange.from), to: formatDate(previousRange.to) } : null,
+      ...report,
+      generatedAt: new Date().toISOString()
+    };
+
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+    cache.set(key, { at: Date.now(), data });
+    return data;
+  };
+}
+
+/** Everything the dashboard shows */
+const getDashboard = createReport(async (p, range, previousRange) => {
   const where = buildWhere(p, range);
-
-  // Previous period of the same length, right before the range
-  let previousRange = null;
-  if (range) {
-    const days = Math.round((range.to - range.from) / DAY_MS) + 1;
-    previousRange = { from: range.from - days * DAY_MS, to: range.from - DAY_MS };
-  }
-
   // The pool has 2 connections; the rest wait in its queue
-  const [summary, previous, rawSeries, heatmap, topUsers, topTitles, activeNow] = await Promise.all([
+  const [summary, previous, series, heatmap, topUsers, topTitles, activeNow] = await Promise.all([
     querySummary(where),
-    previousRange ? querySummary(buildWhere(p, previousRange)) : Promise.resolve(null),
+    previousRange ? querySummary(buildWhere(p, previousRange)) : null,
     queryTimeseries(p, range),
     queryHeatmap(p, where),
     queryTopUsers(where),
     queryTopTitles(where),
     queryActiveNow()
   ]);
-
-  let timeseries = [];
-  if (range) {
-    timeseries = fillBuckets(rawSeries, range.from, range.to, p.unit);
-  } else if (summary.firstTs) {
-    timeseries = fillBuckets(rawSeries, utcTextToLocalDate(summary.firstTs, p.offset),
-      utcTextToLocalDate(summary.lastTs, p.offset), p.unit);
-  }
-
-  const data = {
-    params: {
-      tz: p.tz,
-      unit: p.unit,
-      from: range ? formatDate(range.from) : null,
-      to: range ? formatDate(range.to) : null,
-      user: p.user,
-      title: p.title
-    },
-    previousRange: previousRange ? { from: formatDate(previousRange.from), to: formatDate(previousRange.to) } : null,
-    summary,
-    previous,
-    activeNow,
-    timeseries,
-    heatmap,
-    topUsers,
-    topTitles,
-    generatedAt: new Date().toISOString()
-  };
-
-  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
-  cache.set(key, { at: Date.now(), data });
-  return data;
-}
+  return { summary, previous, activeNow, timeseries: fullSeries(p, range, summary, series), heatmap, topUsers, topTitles };
+});
 
 module.exports = {
   TIMEZONES,
   UNITS,
   StatsQueryError,
+  TOP_LIMIT,
   getDashboard,
+  // for the other reports (statsCiteService.js)
+  createReport,
+  buildWhere,
+  bucketExpr,
+  fullSeries,
+  num,
   // exported for tests
   parseParams,
-  buildWhere,
-  fillBuckets,
-  bucketExpr
+  fillBuckets
 };

@@ -10,7 +10,7 @@ Only `gadget.js`, a small loader, is installed on the wiki. It downloads everyth
 | --- | --- | --- |
 | **v2** (default) | `Special:BlankPage/WikiVault` | Full-screen workspace in the style of VS Code |
 | **v1** | A window over the current page | The original interface; translates from English Wikipedia only |
-| **Statistics** | `Special:BlankPage/WikiVault/Statistics` | Translation statistics, for users who were given access |
+| **Statistics** | `Special:BlankPage/WikiVault/Statistics` | Statistics of translations and of finding sources, for users who were given access |
 
 The floating button on every wiki page opens v2. Use "v1으로 전환" in v2 and "v2로 전환" in v1 to change which one it opens; the choice is kept per browser.
 
@@ -18,6 +18,7 @@ Main features of v2:
 
 - **Pages in tabs**: read, edit (source or visual), move, protect and delete pages, with your own wiki account and rights
 - **Translation**: any other Wikipedia into Korean, as a whole page or one section, opened as an unsaved tab to review. When a Korean page exists, it can be supplemented instead: only what it lacks is translated and added, and the changes are shown before they go to its edit tab. The status bar shows how many AI translations you have left today; the fast (machine) translation is not counted
+- **Finding sources** (출처 찾기, in the toolbar of a Korean article): for sentences without a footnote, an AI looks for the same statement in the linked English article and offers its footnotes. You check the source and adopt it; the footnotes then go to the article's edit tab, unsaved. It has its own daily limit, shown in its tab. The welcome tab suggests articles tagged as needing sources (출처 제안)
 - **Spaces**: wiki pages, a folder on your computer (Chrome or Edge), and private cloud files on the WikiVault server
 - **Explorer, outline, search and terminal**: type `help` in the terminal to list its commands
 
@@ -40,7 +41,7 @@ You need a running WikiVault server, reachable over HTTPS. See [`server/README.m
 
 5. Reload any page. The floating button appears at the right edge; drag it to move it.
 
-AI translation, cloud files and statistics also need a WikiVault login, which opens a Wikimedia OAuth popup. Allow popups for `ko.wikipedia.org`. Wiki edits use your normal wiki session instead.
+AI translation, finding sources, cloud files and statistics also need a WikiVault login, which opens a Wikimedia OAuth popup. Allow popups for `ko.wikipedia.org`. Wiki edits use your normal wiki session instead.
 
 ## Project Structure
 

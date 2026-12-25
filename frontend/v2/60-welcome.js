@@ -3,15 +3,23 @@
 WV.WELCOME_URI = WV.uri.internal('welcome');
 
 WV.WelcomeView = class {
+	/** 출처 제안 shown at a time, out of the few hundred that the server lists */
+	static CITE_COUNT = 30;
+
 	constructor() {
 		this.title = '환영합니다';
 		this.breadcrumb = 'WikiVault';
-		this.abort = null;
+		this.abort = new AbortController(); // of both lists
 	}
 
 	render(panel) {
 		this.listEl = WV.h('ul', { class: 'wv2-suggest-list', 'aria-label': '번역 제안 문서' },
 			WV.h('li', { class: 'wv2-suggest-status' }, WV.loading.bar('번역 제안을 불러오는 중…')));
+		this.citeListEl = WV.h('ul', { class: 'wv2-suggest-list', 'aria-label': '출처 제안 문서' },
+			WV.h('li', { class: 'wv2-suggest-status' }, WV.loading.bar('출처 제안을 불러오는 중…')));
+		this.citeMoreButton = WV.h('button', {
+			type: 'button', class: 'wv2-link-button', hidden: true, onclick: () => this.showCiteSuggestions()
+		}, '다른 문서 보기');
 
 		const link = (icon, label, title, note) => WV.h('li', null, WV.icon(icon),
 			WV.tabLink(WV.uri.wiki('kowiki', title), WV.wikiUrl('kowiki', title), null, label),
@@ -38,18 +46,26 @@ WV.WelcomeView = class {
 						link('page', '문서 작성 요청', '위키백과:문서 작성 요청')
 					)
 				),
-				WV.h('section', null,
-					WV.h('h2', null, '번역 제안 (영어 위키백과)'),
-					this.listEl,
-					WV.h('p', { class: 'wv2-suggest-hint' }, '항목을 누르면 영어 위키백과 문서가 새 탭으로 열립니다.')
+				WV.h('div', { class: 'wv2-suggest-columns' },
+					WV.h('section', null,
+						WV.h('h2', null, '번역 제안 (영어 위키백과)'),
+						this.listEl,
+						WV.h('p', { class: 'wv2-suggest-hint' }, '항목을 누르면 영어 위키백과 문서가 새 탭으로 열립니다.')
+					),
+					WV.h('section', null,
+						WV.h('div', { class: 'wv2-suggest-head' }, WV.h('h2', null, '출처 제안 (한국어 위키백과)'), this.citeMoreButton),
+						this.citeListEl,
+						WV.h('p', { class: 'wv2-suggest-hint' },
+							"'출처가 필요한 글'로 분류되고 영어 문서에 출처가 있는 문서입니다. 항목을 누르면 출처 찾기 탭이 열립니다.")
+					)
 				)
 			)
 		));
 		this.loadSuggestions();
+		this.loadCiteSuggestions();
 	}
 
 	async loadSuggestions() {
-		this.abort = new AbortController();
 		let data;
 		try {
 			const res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.SUGGESTED_PAGES, { signal: this.abort.signal });
@@ -111,12 +127,54 @@ WV.WelcomeView = class {
 		}
 	}
 
-	showStatus(text) {
-		this.listEl.replaceChildren(WV.h('li', { class: 'wv2-suggest-status' }, text));
+	/** 출처 제안: articles tagged as needing sources, whose English article has some */
+	async loadCiteSuggestions() {
+		let pages;
+		try {
+			const res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.CITE + 'suggestions', { signal: this.abort.signal });
+			if (!res.ok) throw new Error('HTTP ' + res.status);
+			pages = (await res.json()).pages;
+		} catch (e) {
+			if (e.name === 'AbortError') return;
+			console.warn('WikiVault v2: failed to load source suggestions', e);
+			this.showStatus('출처 제안을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.', this.citeListEl);
+			return;
+		}
+		if (!pages.length) {
+			this.showStatus('지금은 출처 제안이 없습니다.', this.citeListEl);
+			return;
+		}
+		// In random order, or everybody would be sent to the same few articles
+		for (let i = pages.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[pages[i], pages[j]] = [pages[j], pages[i]];
+		}
+		this.citePages = pages;
+		this.citeMoreButton.hidden = pages.length <= WV.WelcomeView.CITE_COUNT;
+		this.showCiteSuggestions();
+	}
+
+	/** The next ones; those shown go to the end */
+	showCiteSuggestions() {
+		const shown = this.citePages.splice(0, WV.WelcomeView.CITE_COUNT);
+		this.citePages.push(...shown);
+		this.citeListEl.replaceChildren(...shown.map(({ title, source }) => WV.h('li', { class: 'wv2-suggest-row wv2-suggest-cite' },
+			WV.h('button', {
+				type: 'button',
+				class: 'wv2-suggest-item',
+				onclick: (e) => WV.tabs.openLink(WV.cite.uri(title), e.currentTarget, false)
+			},
+			WV.h('span', { class: 'wv2-suggest-title' }, title),
+			WV.h('span', { class: 'wv2-suggest-source', lang: 'en' }, source)))));
+		this.citeListEl.scrollTop = 0;
+	}
+
+	showStatus(text, listEl = this.listEl) {
+		listEl.replaceChildren(WV.h('li', { class: 'wv2-suggest-status' }, text));
 	}
 
 	dispose() {
-		if (this.abort) this.abort.abort();
+		this.abort.abort();
 	}
 };
 
