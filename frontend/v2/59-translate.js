@@ -350,6 +350,8 @@ WV.translate = {
 					text += '\n' + this.reviewTemplate(job.wiki, job.title) + '\n';
 					text = this.appendCategories(text, await categories);
 				}
+				// Last: the removals of cleanup() and what is appended leave blank lines too
+				text = text.replace(/\n{3,}/g, '\n\n');
 			}
 			await view.endStream(text, message);
 		};
