@@ -23,17 +23,18 @@
 // The dialog has many checkboxes, so this one is there only when such footnotes are.
 //
 // From v1's translation options (번역 dialog): 제목 번역하기 beside 한국어 제목 fills it with
-// the title through the legacy model (POST /api/fast-translate), and 고속 번역: 레거시 모델
-// 사용 (whole pages only) translates as v1's fast mode did: the page's extract
-// (prop=extracts) through /api/fast-translate, with 한국어 제목 and 추가 요청 disabled.
+// the title through the legacy model (POST /api/fast-translate). 고속 번역: 레거시 모델 사용
+// (whole pages only) translates the page's wikitext with that model: the server keeps the
+// markup out of its way (machineTranslation.js), so templates, images, footnotes, links and
+// tables stay as in the AI translation. It reads no 한국어 제목 and 추가 요청: they are disabled.
 //
 // 한국어 위키백과에 없는 틀 제거 (checked by default): the server takes those templates out
 // before translating, and leaves the text that a template shows within a sentence
 // (missingTemplateService.js). 한국어 위키백과에 없는 미디어 제거 (checked too): the same for
 // files that neither kowiki nor Commons has (missingMediaService.js). 정보상자 파라미터를 한국어
 // 위키백과에 맞추기 (checked too): the parameters of infoboxes get the names that the Korean
-// template has, and go when it has none (infoboxParamService.js). Not for 고속 번역, whose
-// extract has none of these.
+// template has, and go when it has none (infoboxParamService.js); not for 고속 번역, because the
+// AI finds those names and needs the login. The other two work for both.
 //
 // 기존 한국어 문서 보강 (whole pages with a Korean counterpart): only what the Korean page
 // does not say is translated and added to it (59-supplement.js).
@@ -125,7 +126,7 @@ WV.translate = {
 				source,
 				translation: { state: 'running' }
 			},
-			job: (tab) => (options.fast ? this.runFast(tab, job) : this.run(tab, job, options))
+			job: (tab) => (options.fast ? this.runFast(tab, job, options) : this.run(tab, job, options))
 		});
 	},
 
@@ -166,8 +167,8 @@ WV.translate = {
 	 *   정보상자 파라미터를 한국어 위키백과에 맞추기 (checked by default)
 	 *   빠진 각주 채우기 (parts of a page that name footnotes defined elsewhere; off by default)
 	 *   기존 한국어 문서 보강 (whole pages with a Korean counterpart): 59-supplement.js
-	 *   고속 번역: 레거시 모델 사용 (whole pages only): v1's fast translation; the fields above
-	 *   are disabled then, because that model reads none of them
+	 *   고속 번역: 레거시 모델 사용 (whole pages only): the legacy model; what only the AI reads is
+	 *   disabled then (all of the above but the removal of templates and media)
 	 * @param {Object} [previous] what this returned before, to fill the fields with
 	 * @returns {Promise<{koTitle: string, request: string, removeMissing: boolean, removeMedia: boolean, matchParams: boolean, fillRefs: boolean, supplement: boolean, fast: boolean}|null>}
 	 */
@@ -209,11 +210,11 @@ WV.translate = {
 			}
 		});
 		const koLabel = $('<span>').append('한국어 제목', ' ', titleLink);
-		// 고속 번역 reads none of the other fields; a supplemented page keeps its title
+		// 고속 번역 uses no AI; a supplemented page keeps its title
 		const updateFields = () => {
 			const fast = !!(fastInput && fastInput.isSelected());
 			koInput.setDisabled(fast || supplementing());
-			[requestInput, removeMissingInput, removeMediaInput, matchParamsInput].forEach((input) => input.setDisabled(fast));
+			[requestInput, matchParamsInput].forEach((input) => input.setDisabled(fast));
 			if (supplementInput) supplementInput.setDisabled(fast);
 			if (fastInput) fastInput.setDisabled(supplementing());
 			if (!titleBusy) setLinkEnabled(!fast && !supplementing());
@@ -273,7 +274,13 @@ WV.translate = {
 		});
 		const data = await Promise.resolve(win.closed);
 		if (!data || data.action !== 'accept') return null;
-		if (fastInput && fastInput.isSelected()) return { koTitle: '', request: '', removeMissing: false, removeMedia: false, matchParams: false, fillRefs: false, supplement: false, fast: true };
+		if (fastInput && fastInput.isSelected()) {
+			return {
+				koTitle: '', request: '', matchParams: false, fillRefs: false, supplement: false, fast: true,
+				removeMissing: removeMissingInput.isSelected(),
+				removeMedia: removeMediaInput.isSelected()
+			};
+		}
 		return {
 			koTitle: koInput.getValue().trim(),
 			request: requestInput.getValue().trim(),
@@ -287,18 +294,19 @@ WV.translate = {
 	},
 
 	/**
-	 * v1's legacy machine translation (POST /api/fast-translate, Google on the server):
+	 * The legacy machine translation (POST /api/fast-translate, Google on the server):
 	 * plain text or HTML in, Korean text out. source: its language code (guessed if left out).
+	 * page: more fields of the body, for the wikitext of a page (runFast).
 	 * No WikiVault login: the session token is left out, because the server answers 401 to
 	 * an expired one even here.
 	 */
-	async fastTranslate(prompt, signal, source) {
+	async fastTranslate(prompt, signal, source, page = {}) {
 		let res;
 		try {
 			res = await fetch(WV.CONST.MAIN_URI + WV.CONST.API.FAST_TRANSLATE, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ username: mw.config.get('wgUserName'), prompt, source }),
+				body: JSON.stringify({ username: mw.config.get('wgUserName'), prompt, source, ...page }),
 				signal
 			});
 		} catch (e) {
@@ -318,25 +326,6 @@ WV.translate = {
 	/** 제목 번역하기: the page title through the legacy model (v1's translateTitle) */
 	async translateTitle(title) {
 		return (await this.fastTranslate(title)).replace(/\s+/g, ' ').trim();
-	},
-
-	/**
-	 * The page as HTML for the legacy model, as v1 sent it: the wiki's plain extract
-	 * (prop=extracts), bold and headings turned into wikitext marks.
-	 */
-	async extractHtml(wiki, title) {
-		const res = await WV.wiki.call(WV.wiki.api(wiki).get({
-			action: 'query', prop: 'extracts', titles: title, formatversion: 2
-		}));
-		const page = ((res.query && res.query.pages) || [])[0] || {};
-		return String(page.extract || '')
-			.replace(/<b>(.*?)<\/b>/mg, "'''$1'''")
-			.replace(/<h2[^>]*>(.*?)<\/h2>/mg, '<h2>== $1 ==</h2>')
-			.replace(/<h3[^>]*>(.*?)<\/h3>/mg, '<h3>=== $1 ===</h3>')
-			.replace(/<h4[^>]*>(.*?)<\/h4>/mg, '<h4>==== $1 ====</h4>')
-			.replace(/<h5[^>]*>(.*?)<\/h5>/mg, '<h5>===== $1 =====</h5>')
-			.replace(/<li>/mg, '<li>*&nbsp;')
-			.replace(/<p>/mg, '<p>\n');
 	},
 
 	reviewTemplate(wiki, title) {
@@ -365,10 +354,10 @@ WV.translate = {
 	},
 
 	/**
-	 * 고속 번역 (legacy model), v1's fast translation: the page's extract through
-	 * /api/fast-translate in one answer (no stream), then the same finish as run().
+	 * 고속 번역 (legacy model): the page's wikitext through /api/fast-translate in one answer
+	 * (no stream), then the same finish as run().
 	 */
-	async runFast(view, job) {
+	async runFast(view, job, options) {
 		const controller = new AbortController();
 		let stopped = false;
 		view.onDispose = () => controller.abort();
@@ -378,14 +367,13 @@ WV.translate = {
 		});
 		const finish = this.finisher(view, job);
 		try {
-			const html = await this.extractHtml(job.wiki, job.title);
-			if (stopped) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
-			if (!html.trim()) {
-				await finish('failed', '고속 번역할 원문 내용(요약문)을 가져오지 못했습니다.');
-				return;
-			}
-			const translated = await this.fastTranslate(html, controller.signal);
-			view.appendStream(translated);
+			view.appendStream(await this.fastTranslate(job.text, controller.signal, undefined, {
+				wikitext: true,
+				title: job.title,
+				source_host: WV.CONST.WIKIS[job.wiki].host,
+				remove_missing_templates: options.removeMissing,
+				remove_missing_media: options.removeMedia
+			}));
 		} catch (e) {
 			await finish('failed', stopped || (e && e.name === 'AbortError') ? '번역을 중지했습니다.'
 				: '고속 번역에 실패했습니다: ' + ((e && e.message) || e));

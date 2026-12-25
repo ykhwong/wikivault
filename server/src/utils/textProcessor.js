@@ -1157,6 +1157,8 @@ const replaceStrForTranslation = function(txt) {
 	];
 		var result = "";
 		txt = txt
+			// Past tense and the like, e.g, 그랬습니다 → 그랬다: every syllable that ends with ㅆ
+			.replace(/([가-힣])습니다(\.|<|\()/g, (all, c, end) => ((c.charCodeAt(0) - 0xac00) % 28 === 20 ? c + '다' + end : all))
 			.replace(/ 그렇습니다(\.|<|\()/g, ' 그렇다$1')
 			.replace(/좁습니다(\.|<|\()/g, '좁다$1')
 			.replace(/넓습니다(\.|<|\()/g, '넓다$1')

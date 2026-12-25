@@ -61,6 +61,24 @@ async function fetchNamespaceNames(apiUrl = CONFIG.API.WIKI_URL) {
   return names;
 }
 
+// Magic words for the options of images (img_thumbnail…) of a wiki: [{ name, aliases }],
+// e.g. dewiki's 'mini' and 'hochkant'. Kept a day per wiki; [] when they cannot be read.
+const fileWordCache = new Map();
+
+async function fetchFileWords(apiUrl = CONFIG.API.WIKI_URL) {
+  const cached = fileWordCache.get(apiUrl);
+  if (cached && Date.now() - cached.time < NAMESPACE_CACHE_MS) return cached.words;
+  try {
+    const { query } = await postWikiApi(apiUrl, { action: 'query', meta: 'siteinfo', siprop: 'magicwords' });
+    const words = query.magicwords.filter(w => w.name.startsWith('img_'));
+    fileWordCache.set(apiUrl, { time: Date.now(), words });
+    return words;
+  } catch (e) {
+    serverLogger.error(`Error fetching magic words of ${apiUrl}:`, { message: e.message, code: e.code });
+    return [];
+  }
+}
+
 async function fetchTemplateLinksForPage(pageTitle, namespace = 10, apiUrl = CONFIG.API.WIKI_URL) {
   try {
     let titles = [], cont = null;
@@ -334,6 +352,7 @@ module.exports = {
   fetchKoTemplateLinks,
   getCachedSuggestedPages,
   fetchNamespaceNames,
+  fetchFileWords,
   postWikiApi,
   isWikipediaHost,
   apiUrlForHost

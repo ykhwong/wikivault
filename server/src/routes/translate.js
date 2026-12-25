@@ -7,28 +7,12 @@ const { requestWithRateLimiting } = require('../utils/rateLimiter');
 const { serverLogger } = require('../config/logger');
 const { recordTranslateEvent } = require('../services/translateEventStore');
 const CONFIG = require('../config');
-const { 
-  removeTemplates, 
-  removeCategories,
-  normalizeFileNamespace,
-  removeItalicsPreserveBold,
-  replaceTemplates,
-  cleanupTemplates,
-  templateMap
-} = require('../utils/textProcessor');
-const { extractRefs, convertRef, linkMap, RefRestorer, RefStream } = require('../utils/refMarkers');
+const { replaceStrForTranslation } = require('../utils/textProcessor');
+const { convertRef, linkMap, RefRestorer, RefStream } = require('../utils/refMarkers');
 const { supplementPrompt } = require('../utils/supplementPrompt');
-const {
-  fetchKoLinks,
-  fetchKoTemplateLinks,
-  fetchNamespaceNames,
-  postWikiApi,
-  isWikipediaHost,
-  apiUrlForHost
-} = require('../services/wikiService');
-const { MaintenanceTemplates } = require('../services/maintenanceTemplateService');
-const { MissingTemplates } = require('../services/missingTemplateService');
-const { MissingMedia } = require('../services/missingMediaService');
+const { isWikipediaHost, apiUrlForHost, fetchFileWords } = require('../services/wikiService');
+const { maintenanceTemplates, prepareSource } = require('../services/translateSourceService');
+const { translateWikitext } = require('../services/fastTranslateService');
 const { InfoboxParams } = require('../services/infoboxParamService');
 const {
   fetchCheckPageJSON,
@@ -40,12 +24,9 @@ const {
 
 const router = express.Router();
 
-const maintenanceTemplates = new MaintenanceTemplates({
-  request: postWikiApi,
-  onError: (message, e) => serverLogger.error(message, { message: e.message, code: e.code, status: e.response?.status })
-});
-const missingTemplates = new MissingTemplates({ wiki: maintenanceTemplates });
-const missingMedia = new MissingMedia({ wiki: maintenanceTemplates });
+// MediaWiki's limit for a page
+const MAX_PAGE_BYTES = 2 * 1024 * 1024;
+
 const infoboxParams = new InfoboxParams({ wiki: maintenanceTemplates, askModel: askForJson });
 
 const SAFETY_SETTINGS = [
@@ -151,38 +132,16 @@ router.post('/translate', async (req, res) => {
     // Titles from other Wikipedias carry their language, e.g. 'fr:Paris'
     recordTranslateEvent({ username, title: isEnglish ? title : sourceLang + ':' + title });
 
-    // Preprocessing. Maintenance templates are recognized on every Wikipedia
-    // (maintenanceTemplateService). TEMPLATES_TO_CLEANUP is English Wikipedia's; other
-    // Wikipedias rely on the interlanguage links of their templates (replaceTemplates below).
-    const nsNames = await fetchNamespaceNames(sourceApiUrl);
-    prompt = removeTemplates(prompt, await maintenanceTemplates.decide(prompt, sourceApiUrl, sourceLang));
-    // Before the templates, which may get names the source wiki does not know
-    if (remove_missing_media === true) {
-      prompt = await missingMedia.clean(prompt, sourceApiUrl, nsNames);
-    }
-    if (remove_missing_templates === true) {
-      prompt = await missingTemplates.clean(prompt, sourceApiUrl, templateMap([], isEnglish ? CONFIG.TEMPLATES_TO_CLEANUP : []));
-    }
-    if (match_infobox_params === true) {
-      prompt = await infoboxParams.clean(prompt, sourceApiUrl);
-    }
-    prompt = removeCategories(prompt, nsNames.category);
-    prompt = prompt.replace(/\[\[\s*Image\s*:/ig, '[[File:');
-    prompt = normalizeFileNamespace(prompt, nsNames.file);
-    // Footnotes stay here, except those with sentences to translate: the model gets markers,
-    // and they are put back into its answer below (refMarkers). Before the italics are
-    // removed, which footnotes keep (book titles).
-    const refs = extractRefs(prompt, sourceLang);
-    prompt = refs.text;
-    prompt = removeItalicsPreserveBold(prompt);
-    if (isEnglish) {
-      prompt = cleanupTemplates(prompt, CONFIG.TEMPLATES_TO_CLEANUP);
-    }
-    let templates = await fetchKoTemplateLinks(title, sourceApiUrl);
-    if (templates.length) {
-      prompt = replaceTemplates(prompt, templates);
-    }
-    const koLinks = await fetchKoLinks(title, sourceApiUrl);
+    const source = await prepareSource(prompt, {
+      title,
+      apiUrl: sourceApiUrl,
+      lang: sourceLang,
+      removeMissingTemplates: remove_missing_templates === true,
+      removeMissingMedia: remove_missing_media === true,
+      fitInfoboxes: match_infobox_params === true ? text => infoboxParams.clean(text, sourceApiUrl) : null
+    });
+    prompt = source.text;
+    const { refs, koLinks } = source;
 
     let input_data = '';
     let request_data = '';
@@ -335,9 +294,8 @@ ${isEnglish ? `3. If section names exist, please convert them as follows:
       )
     );
 
-    const refTemplates = templateMap(templates, isEnglish ? CONFIG.TEMPLATES_TO_CLEANUP : []);
     const refLinks = linkMap(koLinks);
-    const refStream = new RefStream(new RefRestorer(refs, raw => convertRef(raw, refTemplates, refLinks)));
+    const refStream = new RefStream(new RefRestorer(refs, raw => convertRef(raw, source.refTemplates, refLinks)));
 
     response.data.on('data', chunk => {
       const txt = refStream.push(decoder.write(chunk));
@@ -405,7 +363,12 @@ ${isEnglish ? `3. If section names exist, please convert them as follows:
   }
 });
 
-// Fast translation (GOOGLE_API_KEY): no WikiVault login needed
+// Fast translation (GOOGLE_API_KEY): no WikiVault login needed, so nothing here may use Gemini
+// (match_infobox_params of /translate).
+// prompt: plain text or HTML, of which only the text comes back (titles, v1).
+// With wikitext: true it is the wikitext of a page, whose markup is kept: templates, images,
+// footnotes, links and tables (machineTranslation.js). It then takes title, source_host,
+// remove_missing_templates and remove_missing_media, as /translate does (v2).
 router.post('/fast-translate', async (req, res) => {
   let { prompt, source = 'auto', dest = 'ko' } = req.body;
   // For the error log only; not verified when the request has no session token
@@ -417,6 +380,28 @@ router.post('/fast-translate', async (req, res) => {
 
     if (!process.env.GOOGLE_API_KEY)
       throw new APIError("Google API key not configured", 500);
+
+    if (req.body.wikitext === true) {
+      const { title, source_host, remove_missing_templates, remove_missing_media } = req.body;
+      const host = String(source_host || '').toLowerCase();
+      if (typeof prompt !== 'string' || typeof title !== 'string' || !title)
+        throw new APIError("Missing required field", 400);
+      if (!isWikipediaHost(host))
+        throw new APIError("Invalid source wiki", 400);
+      if (Buffer.byteLength(prompt) > MAX_PAGE_BYTES)
+        throw new APIError("Page too large", 413);
+      const apiUrl = apiUrlForHost(host);
+      const lang = host.split('.')[0];
+      source = lang;   // for the error log
+      const page = await prepareSource(prompt, {
+        title,
+        apiUrl,
+        lang,
+        removeMissingTemplates: remove_missing_templates === true,
+        removeMissingMedia: remove_missing_media === true
+      });
+      return res.json({ translatedText: await translateWikitext(page, lang, await fetchFileWords(apiUrl)) });
+    }
 
     prompt = prompt.replace(/== *See also *==/i, '== 같이 보기 ==')
     .replace(/== *External links *==/i, '== 외부 링크 ==');
@@ -452,8 +437,6 @@ router.post('/fast-translate', async (req, res) => {
       lines[i] = lines[i].replace(/^\s+|\s+$/g, '');
     }
     wikitext = lines.join('\n');
-
-    const { replaceStrForTranslation } = require('../utils/textProcessor');
 
     res.json({ 
       translatedText: replaceStrForTranslation(wikitext)
