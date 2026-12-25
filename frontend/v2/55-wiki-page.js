@@ -30,6 +30,7 @@
 // A draft with an origin holds additions translated from another Wikipedia (59-supplement.js):
 // { summary: goes in front of the edit summary, source: the translated page, notes: [text] };
 // or footnotes of 출처 찾기 (59-cite.js): source is null then, and cite says where they are from.
+// The edit that saves either gets the change tag 'wikivault' (originTags).
 
 WV.PROTECTION_LABELS = {
 	autoconfirmed: '준보호',
@@ -743,6 +744,7 @@ WV.WikiPageView = class {
 				onSource: () => this.setMode('source'),
 				isLatest: () => this.isLatest(),
 				summary: (text) => this.withOrigin(text),
+				tags: () => this.originTags(),
 				onConflict: () => this.onFrameConflict(),
 				onWholePage: () => this.leaveSection(),
 				onSettled: () => this.keepVisual(),
@@ -1253,19 +1255,20 @@ WV.WikiPageView = class {
 		if (!await this.takeVisual()) return false;
 		const text = this.getText();
 		const summary = this.withOrigin(choice.summary);
+		const tags = this.originTags();
 		const frame = this.mode === 'visual' ? this.frame : null;
 		if (frame) frame.setSaving(true);
 		this.saveButton.disabled = true;
 		try {
 			let result;
 			try {
-				result = await this.space.write(this.uri, text, { summary, minor: choice.minor, base: this.base });
+				result = await this.space.write(this.uri, text, { summary, minor: choice.minor, base: this.base, tags });
 			} catch (e) {
 				if (!(e instanceof WV.ApiError) || !['editconflict', 'pagedeleted', 'articleexists', 'missingtitle'].includes(e.code)) throw e;
 				const latest = await this.space.read(this.uri);
 				if (!await this.confirmOverwrite(e.code, latest)) return false;
 				// Save over the latest revision (still checked: a third edit in between is caught)
-				result = await this.space.write(this.uri, text, { summary, minor: choice.minor, base: latest });
+				result = await this.space.write(this.uri, text, { summary, minor: choice.minor, base: latest, tags });
 			}
 			await this.afterSave(text, result);
 			return true;
@@ -1288,6 +1291,16 @@ WV.WikiPageView = class {
 	/** An edit summary with the source of the additions in front of it (59-supplement.js, 59-cite.js) */
 	withOrigin(summary) {
 		return this.origin ? [this.origin.summary, summary].filter(Boolean).join(' ') : summary;
+	}
+
+	/**
+	 * The change tag of an edit with additions (59-supplement.js, 59-cite.js), null: none. Only
+	 * for registered accounts: IP users and temporary accounts may not add tags, and the wiki
+	 * would refuse their edit.
+	 */
+	originTags() {
+		const user = this.doc && this.doc.user;
+		return this.origin && user && !user.anon && mw.user.isNamed() ? 'wikivault' : null;
 	}
 
 	/**

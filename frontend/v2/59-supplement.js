@@ -9,7 +9,8 @@
 //      changed (비교) and what to check. The merged text can be edited there.
 //   3. 기존 문서에서 열기, once the changes were shown: the text goes to the Korean page's own
 //      tab as an unsaved edit of the revision read in step 1. Saving there is up to the user,
-//      and an edit made by others since then is an edit conflict as always.
+//      and an edit made by others since then is an edit conflict as always. The edit gets the
+//      change tag 'wikivault' (originTags in 55-wiki-page.js).
 // So a supplement may go straight into an article, unlike other translations (WV.isHomeArticle).
 //
 // view.meta.supplement of the untitled tab (kept in its draft, so a reload loses nothing):

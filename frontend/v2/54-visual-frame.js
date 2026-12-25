@@ -17,6 +17,7 @@
 // options.onSource() is called for the editor's own switch to the source editor,
 // options.isLatest() before a save (resolves to false: the page was edited in between),
 // options.summary(text) gives the edit summary to save with for the one typed in the dialog,
+// options.tags() the change tags of the edit (null: none; VisualEditor's own are added by itself),
 // options.onConflict() when a save met an edit conflict.
 //
 // One section: VisualEditor can open a part of a document (the wiki's mobile site does it).
@@ -231,8 +232,12 @@ WV.VisualFrame = class extends WV.FrameEditor {
 		// MediaWiki sees no conflict in edits of the same user (another window), see 26-spaces.js
 		const startSave = target.startSave;
 		target.startSave = async (options) => {
-			if (await this.options.isLatest()) startSave.call(target, { ...options, summary: this.options.summary(options.summary) });
-			else target.editConflict();
+			if (!await this.options.isLatest()) {
+				target.editConflict();
+				return;
+			}
+			const tags = this.options.tags();
+			startSave.call(target, { ...options, summary: this.options.summary(options.summary), ...(tags && { tags }) });
 		};
 		// The wiki resolves conflicts on a page that may not be framed (action=submit)
 		target.editConflict = () => {

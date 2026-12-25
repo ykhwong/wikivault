@@ -13,8 +13,9 @@
 //
 // The draft gets an origin (55-wiki-page.js): { summary, source, notes, cite }. cite says which
 // footnotes came from which search, [{ run, refs }]; after saving, how many of them are in the
-// page is reported for the statistics (reportSaved). source stays null, unless the text was a
-// translation before: nothing was translated, so the talk page gets no template.
+// page is reported for the statistics (reportSaved). The edit gets the change tag 'wikivault'
+// (originTags in 55-wiki-page.js). source stays null, unless the text was a translation before:
+// nothing was translated, so the talk page gets no template.
 //
 // Results are kept in the tab only: closing or reloading it gives them up.
 
