@@ -5,11 +5,14 @@
  * by gadget.js as new Function('WIKIVAULT_MAIN_URI', code)(MAIN_URI).
  * Plain modern JS: no build step.
  *
- * Views: login -> (no access | error) -> app with tabs
- *   dashboard  KPIs, time series, heatmap, top users/titles (/api/stats/dashboard)
- *   cite       출처 찾기: searches, verdicts, saved footnotes (/api/stats/cite)
- *   live       active users + newest events, polled (/api/stats/live, /api/stats/events)
- *   access     admin only: grant, change, revoke, history
+ * Views: login -> (no access | error) -> app with tabs, by key of the view
+ *   번역
+ *     dashboard  기간별 통계: KPIs, time series, heatmap, top users/titles (/api/stats/dashboard)
+ *     live       실시간: active users + newest translations, polled (/api/stats/live, /api/stats/events)
+ *   출처 찾기
+ *     cite       searches, verdicts, saved footnotes (/api/stats/cite)
+ *   권한 관리
+ *     access     admin only: grant, change, revoke, history
  */
 
 /* global WIKIVAULT_MAIN_URI, createWikiVaultAuth */
@@ -212,6 +215,10 @@ const initStatsStyles = () => {
 		#wikivault-stats .wvs-tab { padding: 6px 12px; border: 1px solid transparent; border-radius: 2px; background: none; cursor: pointer; font: inherit; color: var(--color-base, #202122); }
 		#wikivault-stats .wvs-tab:hover { background: var(--background-color-interactive-subtle, #f8f9fa); }
 		#wikivault-stats .wvs-tab.is-active { border-color: var(--border-color-progressive, #36c); color: var(--color-progressive, #36c); font-weight: bold; }
+		#wikivault-stats .wvs-views { display: flex; gap: 16px; margin: -8px 0 16px; padding: 0 12px; }
+		#wikivault-stats .wvs-view { padding: 4px 0; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; font: inherit; color: var(--color-subtle, #54595d); }
+		#wikivault-stats .wvs-view:hover { color: var(--color-base, #202122); border-bottom-color: var(--border-color-base, #a2a9b1); }
+		#wikivault-stats .wvs-view.is-active { color: var(--color-progressive, #36c); border-bottom-color: var(--border-color-progressive, #36c); font-weight: bold; }
 		#wikivault-stats .wvs-seg { display: inline-flex; border: 1px solid var(--border-color-base, #a2a9b1); border-radius: 2px; overflow: hidden; }
 		#wikivault-stats .wvs-seg button { padding: 4px 10px; border: 0; background: var(--background-color-base, #fff); cursor: pointer; font: inherit; color: var(--color-base, #202122); }
 		#wikivault-stats .wvs-seg button.is-active { background: var(--background-color-progressive, #36c); color: var(--color-inverted, #fff); }
@@ -269,11 +276,20 @@ const renderError = (message) => {
 
 //#region App shell (tabs, timezone)
 
+// Two levels: a tab names the subject, its views the ways to look at it. The second row
+// is shown only for a tab with more than one view. statsState.tab is the key of a view;
+// the keys are in shared links (#tab=dashboard, #tab=live): keep them.
 const TABS = [
-	{ key: 'dashboard', label: '대시보드', role: 'viewer', render: (panel) => dashboard.render(panel) },
-	{ key: 'cite', label: '출처 찾기', role: 'viewer', render: (panel) => citeReport.render(panel) },
-	{ key: 'live', label: '실시간', role: 'viewer', render: (panel) => renderLive(panel) },
-	{ key: 'access', label: '권한 관리', role: 'admin', render: (panel) => renderAccess(panel) }
+	{
+		label: '번역',
+		role: 'viewer',
+		views: [
+			{ key: 'dashboard', label: '기간별 통계', render: (panel) => dashboard.render(panel) },
+			{ key: 'live', label: '실시간', render: (panel) => renderLive(panel) }
+		]
+	},
+	{ label: '출처 찾기', role: 'viewer', views: [{ key: 'cite', render: (panel) => citeReport.render(panel) }] },
+	{ label: '권한 관리', role: 'admin', views: [{ key: 'access', render: (panel) => renderAccess(panel) }] }
 ];
 
 const visibleTabs = () => TABS.filter((t) => t.role === 'viewer' || statsState.me.role === 'admin');
@@ -290,23 +306,31 @@ const writeHash = () => {
 	history.replaceState(null, '', '#' + params.toString());
 };
 
+// key: of the view that the button opens
+const tabButton = (cls, label, active, key) => el('button', {
+	class: cls + (active ? ' is-active' : ''),
+	type: 'button',
+	role: 'tab',
+	'aria-selected': String(active)
+}, [label]).on('click', () => {
+	statsState.tab = key;
+	writeHash();
+	renderApp();
+});
+
 const renderApp = () => {
 	stopLive();
 	const tabs = visibleTabs();
-	if (!tabs.some((t) => t.key === statsState.tab)) statsState.tab = tabs[0].key;
+	const tabOf = (key) => tabs.find((t) => t.views.some((v) => v.key === key));
+	if (!tabOf(statsState.tab)) statsState.tab = tabs[0].views[0].key;
+	const tab = tabOf(statsState.tab);
+	const view = tab.views.find((v) => v.key === statsState.tab);
 
-	const tabBar = el('div', { class: 'wvs-tabs', role: 'tablist' }, tabs.map((t) =>
-		el('button', {
-			class: 'wvs-tab' + (t.key === statsState.tab ? ' is-active' : ''),
-			type: 'button',
-			role: 'tab',
-			'aria-selected': String(t.key === statsState.tab)
-		}, [t.label]).on('click', () => {
-			statsState.tab = t.key;
-			writeHash();
-			renderApp();
-		})
-	));
+	// A tab opens its first view
+	const tabBar = el('div', { class: 'wvs-tabs', role: 'tablist' },
+		tabs.map((t) => tabButton('wvs-tab', t.label, t === tab, t.views[0].key)));
+	const viewBar = tab.views.length > 1 ? el('div', { class: 'wvs-views', role: 'tablist', 'aria-label': tab.label + ' 보기' },
+		tab.views.map((v) => tabButton('wvs-view', v.label, v === view, v.key))) : null;
 
 	const tzToggle = el('span', { class: 'wvs-seg', title: '시간대' }, Object.keys(STATS.TIMEZONES).map((tz) =>
 		el('button', { type: 'button', class: tz === statsState.tz ? 'is-active' : '' }, [STATS.TIMEZONES[tz].label])
@@ -324,8 +348,8 @@ const renderApp = () => {
 
 	const panel = el('div', { class: 'wvs-content' });
 	hideTooltip();
-	$root.empty().append(el('div', { class: 'wvs-bar' }, [tabBar, tzToggle, who]), panel, $tooltip);
-	TABS.find((t) => t.key === statsState.tab).render(panel);
+	$root.empty().append(el('div', { class: 'wvs-bar' }, [tabBar, tzToggle, who]), viewBar, panel, $tooltip);
+	view.render(panel);
 };
 
 //#endregion
