@@ -261,10 +261,12 @@ WV.app = {
 
 	// The update times come from the server (GET /api/v2/info: newest modification
 	// time of the backend code and of the v2 script files); they fill in once it answers.
+	// They are shown in KST whatever the browser's own time zone is.
 	showAbout() {
 		const format = (ms) => new Date(ms).toLocaleString('ko-KR', {
-			year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
-		});
+			year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+			timeZone: 'Asia/Seoul'
+		}) + ' (KST)';
 		const backend = $('<span>').append(WV.loading.bar(null, { inline: true }));
 		const frontend = $('<span>').append(WV.loading.bar(null, { inline: true }));
 		fetch(WV.CONST.MAIN_URI + WV.CONST.API.INFO)
