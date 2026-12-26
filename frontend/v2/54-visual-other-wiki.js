@@ -13,6 +13,7 @@
 //   citation templates       {{웹 인용}}
 //   its address              where links lead, and which pasted ones are the wiki's own
 //   the API                  which pages, files and templates exist, and searching for them
+//   sections left alone      외부 링크, 각주: by the checks for external links and missing sources
 // Left out: favourite templates (page ids of kowiki, in the user's preferences) and browsing templates by category (it
 // starts from a category of kowiki).
 
@@ -31,6 +32,7 @@ WV.otherWiki = {
 	TEMPLATE_TABS: ['template-list', 'category-browser'],
 	TOOLS_PAGE: 'MediaWiki:Cite-tool-definition.json',
 	MAP_PAGE: 'MediaWiki:Citoid-template-type-map.json',
+	CHECKS_PAGE: 'MediaWiki:Editcheck-config.json',
 	citationPromises: {},
 
 	/** Does a request made to kowiki by the editor belong to the page's wiki? */
@@ -118,6 +120,48 @@ WV.otherWiki = {
 	},
 
 	/**
+	 * The sections the wiki has the editor's checks leave alone: { externalLink: ['external
+	 * links', …], addReference: […] }. Without those it does not name, or that cannot be read.
+	 */
+	checkSections(wiki) {
+		return WV.wiki.call(WV.wiki.api(wiki).get({
+			action: 'query',
+			titles: this.CHECKS_PAGE,
+			prop: 'revisions',
+			rvprop: 'content',
+			rvslots: 'main',
+			formatversion: 2
+		})).then((res) => {
+			const page = res.query.pages[0];
+			const config = page.missing ? {} : JSON.parse(page.revisions[0].slots.main.content);
+			const sections = {};
+			['externalLink', 'addReference'].forEach((check) => {
+				const names = config[check] && config[check].ignoreSections;
+				if (Array.isArray(names)) sections[check] = names;
+			});
+			return sections;
+		}).catch((e) => {
+			console.warn('WikiVault v2: failed to read the settings of the editor\'s checks', wiki, e);
+			return {};
+		});
+	},
+
+	/**
+	 * Has the checks for external links and missing sources leave alone the sections of the
+	 * page's wiki. With kowiki's, the first would have the links under "External links" moved
+	 * to 외부 링크, the second ask for sources under "References". The rest stays kowiki's.
+	 */
+	useCheckSections(mw, sections) {
+		if (!mw.editcheck) return; // the wiki does not offer checks
+		const { config, editCheckFactory } = mw.editcheck;
+		Object.keys(sections).forEach((check) => {
+			config[check] = Object.assign({}, config[check], { ignoreSections: sections[check] });
+		});
+		// Better none than kowiki's. That for sources is worth having even so
+		if (!sections.externalLink) editCheckFactory.unregister('externalLink');
+	},
+
+	/**
 	 * From now on mw.Api in the frame asks the page's wiki where a request is about it.
 	 * Also for the parts of the editor that are loaded only when they are used (the searches
 	 * for templates and pictures).
@@ -149,7 +193,11 @@ WV.OtherWikiVisualFrame = class extends WV.HostedVisualFrame {
 
 	async start() {
 		// Asked at once, while the editor loads
-		this.settings = Promise.all([WV.wiki.siteinfo(this.wiki), WV.otherWiki.citations(this.wiki)]);
+		this.settings = Promise.all([
+			WV.wiki.siteinfo(this.wiki),
+			WV.otherWiki.citations(this.wiki),
+			WV.otherWiki.checkSections(this.wiki)
+		]);
 		this.settings.catch(() => {}); // reported by adapt()
 		if (!this.wanted.dirty) this.pageData = this.requestPage(this.wanted.base.revision);
 		await super.start();
@@ -178,7 +226,7 @@ WV.OtherWikiVisualFrame = class extends WV.HostedVisualFrame {
 	async adapt() {
 		super.adapt();
 		await this.iframe.contentWindow.mw.loader.using(['mediawiki.ForeignApi']);
-		const [siteinfo, citations] = await this.settings;
+		const [siteinfo, citations, checkSections] = await this.settings;
 		if (!this.target) throw new Error('편집기가 닫혔습니다.');
 		const win = this.iframe.contentWindow;
 		const { mw: frameMw, ve } = win;
@@ -191,6 +239,7 @@ WV.OtherWikiVisualFrame = class extends WV.HostedVisualFrame {
 		frameMw.config.set({ wgArticlePath: root + '/wiki/$1', wgScript: root + '/w/index.php' });
 		Object.assign(frameMw.config.get('wgVisualEditorConfig'), WV.otherWiki.EDITOR_WORDS);
 		WV.otherWiki.useCitations(ve, citations);
+		WV.otherWiki.useCheckSections(frameMw, checkSections);
 
 		const content = new frameMw.ForeignApi(url, { parameters: { formatversion: 2 } });
 		const localApi = WV.otherWiki.redirectApi(frameMw, content);

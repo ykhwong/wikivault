@@ -110,3 +110,49 @@ test('mw.Api asks the page\'s wiki only where it should', () => {
 		['/w/api.php', 'query']
 	]);
 });
+
+const readCheckSections = (answer) => {
+	WV.wiki = { api: () => ({ get: async () => ({ query: { pages: [answer] } }) }), call: (request) => request };
+	return other.checkSections('enwiki');
+};
+
+test('the sections the checks leave alone are read from the wiki\'s own settings', async (t) => {
+	t.mock.method(console, 'warn', () => {});
+	const settings = {
+		externalLink: { ignoreSections: ['external links'] },
+		addReference: { ignoreSections: ['references'], maximumEditCount: 200 },
+		disambiguation: { ignoreSections: ['see also'] }
+	};
+	assert.deepEqual(await readCheckSections(page(other.CHECKS_PAGE, JSON.stringify(settings))),
+		{ externalLink: ['external links'], addReference: ['references'] });
+	assert.deepEqual(await readCheckSections(page(other.CHECKS_PAGE, '{"paste": {}, "addReference": {}}')), {});
+	assert.deepEqual(await readCheckSections(page(other.CHECKS_PAGE, '{')), {});
+	assert.deepEqual(await readCheckSections({ title: other.CHECKS_PAGE, missing: true }), {});
+});
+
+const checks = () => {
+	const dropped = [];
+	const config = {
+		addReference: { ignoreLeadSection: true, ignoreSections: ['각주'] },
+		externalLink: { ignoreSections: ['외부 링크'] }
+	};
+	return { dropped, config, mw: { editcheck: { config, editCheckFactory: { unregister: (name) => dropped.push(name) } } } };
+};
+
+test('the checks get the wiki\'s sections and keep their other settings', () => {
+	const { mw, config, dropped } = checks();
+	other.useCheckSections(mw, { externalLink: ['external links'], addReference: ['references'] });
+	assert.deepEqual(config, {
+		addReference: { ignoreLeadSection: true, ignoreSections: ['references'] },
+		externalLink: { ignoreSections: ['external links'] }
+	});
+	assert.deepEqual(dropped, []);
+});
+
+test('without the wiki\'s sections only the check for external links is dropped', () => {
+	const { mw, config, dropped } = checks();
+	other.useCheckSections(mw, {});
+	assert.deepEqual(dropped, ['externalLink']);
+	assert.deepEqual(config.addReference, checks().config.addReference);
+	other.useCheckSections({}, {}); // no checks at all
+});
