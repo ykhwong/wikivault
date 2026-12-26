@@ -153,9 +153,12 @@ WV.WelcomeView = class {
 		if (!page) return null;
 		const { title, info } = page;
 		const description = page.ko || page.en;
-		const facts = WV.h('p', { class: 'wv2-card-facts' }, info && info.count ? info.count + '개 언어로 읽을 수 있음' : '');
+		const facts = WV.h('p', { class: 'wv2-card-facts' });
+		const addFact = (fact) => { if (fact) facts.append(...(facts.hasChildNodes() ? [' · ', fact] : [fact])); };
+		addFact(WV.welcomeCards.elsewhere(info));
+		addFact(this.langsFact(info, title));
 		WV.suggestions.pageViews(title).then((views) => {
-			if (views) facts.append((facts.textContent ? ' · ' : '') + '영어판 최근 30일 조회 ' + views.toLocaleString('ko-KR') + '회');
+			addFact(views && '영어판 최근 30일 조회 ' + views.toLocaleString('ko-KR') + '회');
 		});
 		return {
 			page: ['enwiki', title],
@@ -171,6 +174,20 @@ WV.WelcomeView = class {
 			].filter(Boolean),
 			actions: this.cardActions('한국어로 옮겨 보기', (button) => WV.suggestions.startTranslate(title, button), '다른 문서', () => this.nextTranslate())
 		};
+	}
+
+	/** The 🌐 count in words; opens the same list of languages (65-explorer.js). Without the English page itself */
+	langsFact(info, title) {
+		if (!info || !info.count) return null;
+		const button = WV.h('button', {
+			type: 'button',
+			class: 'wv2-link-button',
+			title: '클릭해서 언어 목록 보기',
+			'aria-haspopup': 'menu',
+			'data-menu-align': 'start',
+			onclick: () => WV.langLinks.toggle(button, 'enwiki', title)
+		}, '영어 외 ' + info.count + '개 언어로 읽을 수 있음');
+		return button;
 	}
 
 	nextCite() {

@@ -49,6 +49,18 @@ WV.welcomeCards = {
 		return pages.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map(({ p }) => p);
 	},
 
+	/**
+	 * The translation priority of an English page (WV.explorer.priority) as a reason to translate
+	 * it: the badge itself, "중요도 낮음" above all, would talk a visitor out of it.
+	 * @param {Object|null} info WV.explorer.fetchLangs()
+	 * @returns {string} '' when neither Japanese nor Chinese has it, or it is not known
+	 */
+	elsewhere(info) {
+		const langs = (info && info.langs) || {};
+		const names = [langs.ja && '일본어', langs.zh && '중국어'].filter(Boolean);
+		return names.length ? names.join('·') + '판에는 있어요' : '';
+	},
+
 	/** By its title and the categories in its wikitext */
 	sensitive(title, wikitext) {
 		const categories = String(wikitext).match(/\[\[\s*(?:분류|category)\s*:[^\]|]*/gi) || [];

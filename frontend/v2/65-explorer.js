@@ -1280,13 +1280,13 @@ WV.langLinks = {
 		WV.explorer.openRead(WV.uri.wiki(link.db, link.title));
 	},
 
-	/** Under the anchor, kept inside the window */
+	/** Under the anchor, their right edges in line (data-menu-align="start": the left ones), kept inside the window */
 	place() {
 		if (!this.popup || !this.anchor) return;
 		const r = this.anchor.getBoundingClientRect();
 		const width = this.popup.offsetWidth;
 		const height = this.popup.offsetHeight;
-		const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
+		const left = Math.max(8, Math.min(this.anchor.dataset.menuAlign === 'start' ? r.left : r.right - width, window.innerWidth - width - 8));
 		const below = r.bottom + 2;
 		const top = below + height > window.innerHeight - 8 ? Math.max(8, r.top - 2 - height) : below;
 		this.popup.style.left = left + 'px';

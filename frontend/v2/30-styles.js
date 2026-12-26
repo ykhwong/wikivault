@@ -1273,7 +1273,7 @@ ${WV.SECTION_ICON_CSS}
 .wv2-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 20px; border: 1px solid var(--wv2-border); border-radius: var(--wv2-radius); }
 .wv2-welcome .wv2-card-label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--wv2-fg-muted); font-size: 13px; }
 .wv2-card .wv2-link-button { flex: none; font-size: 12px; }
-.wv2-card-body { position: relative; flex: 1; min-height: 290px; }
+.wv2-card-body { position: relative; flex: 1; min-height: 300px; }
 .wv2-card-turning { opacity: 0.5; }
 .wv2-card-picture { display: flex; align-items: center; justify-content: center; height: 180px; margin: 0 0 12px; background: var(--wv2-sidebar-bg); color: var(--wv2-fg-muted); overflow: hidden; }
 .wv2-card-picture img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
@@ -1281,7 +1281,7 @@ ${WV.SECTION_ICON_CSS}
 .wv2-card-body p { margin: 0 0 4px; }
 .wv2-card-body .wv2-card-title { font-size: 18px; font-weight: 600; }
 .wv2-card-text { font-size: 14px; }
-.wv2-card-facts { color: var(--wv2-fg-muted); font-size: 12px; }
+.wv2-card-facts { color: var(--wv2-fg-muted); font-size: 12px; word-break: keep-all; }
 .wv2-card-machine { margin-left: 6px; color: var(--wv2-fg-muted); font-size: 11px; white-space: nowrap; }
 .wv2-card-status { color: var(--wv2-fg-muted); }
 .wv2-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }

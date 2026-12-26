@@ -151,6 +151,49 @@ test('what was finished is not offered again, the others take turns', async () =
 	assert.equal(await s.nextTranslate(), null);
 });
 
+test('the priority as a reason: which of Japanese and Chinese have the page, never that it is low', () => {
+	const said = (ja, zh) => cards.elsewhere({ count: 20, ko: null, langs: { en: true, ja, zh } });
+	assert.equal(said(true, true), '일본어·중국어판에는 있어요');
+	assert.equal(said(true, false), '일본어판에는 있어요');
+	assert.equal(said(false, true), '중국어판에는 있어요');
+	assert.equal(said(false, false), '');
+	assert.equal(cards.elsewhere({ count: 20, ko: null, langs: null }), '');
+	assert.equal(cards.elsewhere(null), '');
+});
+
+test('the facts of a card to translate: reason, languages with their list, views', async () => {
+	const { V, s } = view({ wiki: () => ({}) });
+	V.h = (tag, attrs, ...children) => ({
+		tag, attrs, children: children.flat().filter((c) => c != null),
+		append(...nodes) { this.children.push(...nodes); },
+		hasChildNodes() { return this.children.length > 0; }
+	});
+	V.icon = (name) => name;
+	V.tabLink = (uri, url, attrs, label) => label;
+	V.wikiUrl = () => '';
+	V.uri = { ...V.uri, wiki: (wiki, title) => wiki + ':' + title };
+	const toggled = [];
+	V.langLinks = { toggle: (anchor, wiki, title) => toggled.push([anchor, wiki, title]) };
+	s.pageViews = async () => 12345;
+	const facts = async (info) => {
+		s.nextTranslate = async () => ({ title: 'A', en: 'a thing', info });
+		const { body } = await new V.WelcomeView().translateChoice();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		return body[body.length - 1].children;
+	};
+	const text = (nodes) => nodes.map((n) => (typeof n === 'string' ? n : n.children.join(''))).join('');
+	const views = '영어판 최근 30일 조회 12,345회';
+
+	const all = await facts({ count: 42, ko: null, langs: { en: true, ja: true, zh: true } });
+	assert.equal(text(all), '일본어·중국어판에는 있어요 · 영어 외 42개 언어로 읽을 수 있음 · ' + views);
+	const button = all.find((n) => n.tag === 'button');
+	button.attrs.onclick();
+	assert.deepEqual(toggled, [[button, 'enwiki', 'A']]);
+
+	assert.equal(text(await facts({ count: 17, ko: null, langs: { en: true, ja: false, zh: false } })), '영어 외 17개 언어로 읽을 수 있음 · ' + views);
+	assert.equal(text(await facts(null)), views);
+});
+
 test('back on the tab, only a card of something finished is turned', () => {
 	const { V, s } = view({ wiki: () => ({}) });
 	const v = new V.WelcomeView();
