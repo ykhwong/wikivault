@@ -16,7 +16,7 @@ let backendCache = null; // { at, value }
 
 async function newestMtime(files) {
   const stats = await Promise.all(files.map((f) => fs.stat(f).catch(() => null)));
-  const times = stats.filter(Boolean).map((s) => s.mtimeMs);
+  const times = stats.filter(Boolean).map((s) => s.ctimeMs); // not mtime: upload tools can set that, even hours ahead
   return times.length ? Math.floor(Math.max(...times)) : null;
 }
 
