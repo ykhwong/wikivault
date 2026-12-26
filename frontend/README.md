@@ -22,6 +22,8 @@ Main features of v2:
 - **Welcome tab** (환영합니다): 추천 카드 shows one page to translate and one real sentence without a source, each with a button that starts right away. The page to translate says whether Japanese or Chinese has it, and in how many languages it can be read (click for the list); 전체 목록 shows all suggestions. The one chosen last is remembered. Unsaved drafts are listed under 이어서 하기. Articles on living people, politics, crimes and the like are left out of the cards, but not of the list
 - **What next**: when a translation is moved to an article with 일반 문서로 게시, or a supplement or footnotes of 출처 찾기 are saved in one, a bar over the page offers one more page to translate or sentence without a source, at random. It does not matter how you came to the page; ordinary edits and moves offer nothing. After a new translation is saved for review, the bar says how to publish it instead
 - **Spaces**: wiki pages, a folder on your computer (Chrome or Edge), and private cloud files on the WikiVault server
+- **Link priorities** (링크 중요도, in the toolbar of pages of other Wikipedias): marks the links to articles without a Korean page with their translation priority, all at once. A link to a section of a page that Korean Wikipedia has gets its own mark. The button is remembered
+- **Titles of search results** (제목 목록, in the toolbar of a search tab): the titles one per line, to copy; 모두 가져오기 gets up to 10,000 of them
 - **Explorer, outline, search and terminal**: type `help` in the terminal to list its commands
 
 ## Installation

@@ -66,6 +66,8 @@ WV.WikiPageView = class {
 		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)
 		this.shortDesc = new WV.ShortDesc(this); // under the title in read mode (52-short-desc.js)
 		this.reply = new WV.ReplyBox(this); // [답변] of a comment in read mode (55-reply.js)
+		// 링크 중요도 in read mode of other Wikipedias' pages (55-link-priority.js)
+		this.linkMarks = WV.linkPriority.supports(this.wiki) ? new WV.LinkPriorityMarks(this) : null;
 	}
 
 	// --- Building ---
@@ -149,6 +151,7 @@ WV.WikiPageView = class {
 			this.translateButton,
 			this.citeButton,
 			this.publishButton,
+			this.linkMarks ? this.linkMarks.button : '',
 			this.langsEl,
 			// The history and the pages linking here as tabs (특수:역사/문서, 특수:가리키는문서/문서;
 			// 56-special.js); Ctrl/Shift+click: a browser tab
@@ -669,6 +672,7 @@ WV.WikiPageView = class {
 					}).then((result) => {
 						if (!result) return;
 						this.readReady = true;
+						if (this.linkMarks) this.linkMarks.rendered();
 						this.reply.restore();
 						this.scrollToFragment();
 						this.openPendingReply();
@@ -1046,6 +1050,7 @@ WV.WikiPageView = class {
 		this.previewButton.hidden = this.mode !== 'source' || this.doc.contentModel !== 'wikitext';
 		this.previewButton.classList.toggle('wv2-selected', this.previewVisible);
 		this.saveButton.hidden = !(this.canEdit() && this.mode !== 'read');
+		if (this.linkMarks) this.linkMarks.setVisible(this.mode === 'read' && !!this.doc && this.doc.exists);
 	}
 
 	// --- Source editor and preview ---
@@ -1565,6 +1570,7 @@ WV.WikiPageView = class {
 		this.outline.dispose();
 		this.shortDesc.dispose();
 		this.reply.dispose();
+		if (this.linkMarks) this.linkMarks.dispose();
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);
 		// The tab was closed: unsaved changes were given up (tabs.close asked first)

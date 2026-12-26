@@ -46,12 +46,14 @@
  * 54-visual-frame.js   The visual editor (veaction=edit), sharing its text with the source editor
  * 54-visual-hosted.js  The same for texts that are no page of kowiki (untitled tabs), on an empty page
  * 54-visual-other-wiki.js  … and for pages of another Wikipedia (enwiki): kowiki's editor, that wiki's content
+ * 55-link-priority.js  링크 중요도: links without a Korean page marked in read mode of other Wikipedias' pages
  * 55-new-topic.js   New topic tab (새 주제 links of kowiki): the wiki's new topic tool in an iframe
  * 55-reply.js       [답변] after the comments of discussion pages: the wiki's reply tool in an iframe under the comment
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
  * 56-search.js      Search tab (list=search)
  * 56-special-lists.js  Often used special pages drawn from the API (최근바뀜, 기여, 기록, 알림 …)
  * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
+ * 56-title-list.js 제목 목록: the titles of search results, one per line, to copy
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
  * 59-cite.js        출처 찾기 tab: footnotes of the linked English article for sentences without a source
@@ -184,6 +186,7 @@ WV.CONST = {
 		EXPLORER_VISIBLE: 'wikivault2_explorer_visible',
 		SIDEBAR_WIDTH: 'wikivault2_sidebar_width',
 		SOURCE_PREVIEW: 'wikivault2_source_preview',
+		LINK_PRIORITY: 'wikivault2_link_priority',
 		TERMINAL_HISTORY: 'wikivault2_terminal_history',
 		TERMINAL_HEIGHT: 'wikivault2_terminal_height',
 		UNTITLED_NEXT: 'wikivault2_untitled_next',

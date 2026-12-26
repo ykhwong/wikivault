@@ -13,10 +13,12 @@ WV.SearchView = class {
 		this.breadcrumb = '[' + wiki + '] "' + query + '" 검색 결과';
 		this.offset = 0;
 		this.PAGE = 20;
+		this.titles = null; // of the results shown, null until the first ones are there
+		this.total = null;
 	}
 
 	render(panel, toolbar) {
-		toolbar.append(WV.h('a', {
+		toolbar.append(WV.titleList.button(() => this.titleSource()), WV.h('a', {
 			class: 'wv2-tab-action',
 			href: 'https://' + WV.wiki.host(this.wiki) + '/w/index.php?' + new URLSearchParams({ search: this.query, fulltext: '1' }),
 			target: '_blank',
@@ -29,6 +31,12 @@ WV.SearchView = class {
 			WV.h('h1', null, '"' + this.query + '" 검색 결과'),
 			this.info, this.list, this.more));
 		this.load();
+	}
+
+	/** What 제목 목록 starts with (56-title-list.js) */
+	titleSource() {
+		return this.titles && WV.titleList.apiSource(this.wiki, this.query,
+			{ titles: this.titles, total: this.total, more: this.offset !== null });
 	}
 
 	async load() {
@@ -53,6 +61,7 @@ WV.SearchView = class {
 		const results = (res.query && res.query.search) || [];
 		const info = (res.query && res.query.searchinfo) || {};
 		if (this.offset === 0) {
+			this.total = typeof info.totalhits === 'number' ? info.totalhits : null;
 			this.info.replaceChildren(info.totalhits
 				? '약 ' + info.totalhits.toLocaleString('ko-KR') + '건'
 				: '결과가 없습니다.');
@@ -78,6 +87,7 @@ WV.SearchView = class {
 					Math.round(r.size / 1024 * 10) / 10 + ' KB · ' + new Date(r.timestamp).toLocaleDateString('ko-KR'))
 			));
 		});
+		this.titles = (this.titles || []).concat(results.map((r) => r.title));
 		this.offset = res.continue ? res.continue.sroffset : null;
 		this.more.hidden = this.offset === null;
 		this.more.disabled = false;

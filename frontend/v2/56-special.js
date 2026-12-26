@@ -370,6 +370,13 @@ WV.SpecialView = class {
 			return;
 		}
 		this.inner.render(this.panel, this.toolbar);
+		// 제목 목록 of the search results (56-title-list.js)
+		if (real === 'Search' && this.inner.searchPage) {
+			this.toolbar.prepend(WV.titleList.button(() => {
+				const page = this.inner.searchPage();
+				return page && WV.titleList.pageSource(page.root, page.url);
+			}));
+		}
 	}
 
 	setOpenUrl(url) {
@@ -522,6 +529,12 @@ WV.SpecialFrame = class {
 				WV.tabs.open(WV.special.uri(this.wiki, 'Diff', (oldid ? oldid + '/' : '') + diff));
 			}, true);
 		}
+	}
+
+	/** 특수:검색 as it is shown now, null while it loads (for 제목 목록) */
+	searchPage() {
+		const doc = this.statusEl.hidden ? this.iframe.contentDocument : null;
+		return doc && this.lastUrl ? { root: doc, url: this.lastUrl } : null;
 	}
 
 	// Links of the same page (next results, older diffs) stay in the frame; other
@@ -683,6 +696,12 @@ WV.SpecialHtml = class {
 		this.content.addEventListener('click', (e) => WV.special.onLinkClick(e, this.wiki, (uri) => this.inPlace(uri)));
 		this.content.addEventListener('submit', (e) => this.onSubmit(e));
 		this.load();
+	}
+
+	/** 특수:검색 as it is shown now, null while it loads (for 제목 목록) */
+	searchPage() {
+		return this.content.querySelector('.wv2-special-html')
+			? { root: this.content, url: WV.special.url(this.wiki, this.parts) } : null;
 	}
 
 	/** Shows another page of the same special page here; false: open it as a tab */

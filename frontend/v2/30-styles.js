@@ -860,6 +860,11 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 .wv2-priority.wv2-badge-mid { color: var(--wv2-badge-mid-fg); }
 .wv2-priority.wv2-badge-low { color: var(--wv2-badge-low-fg); }
 .wv2-explorer-item.wv2-selected .wv2-priority { color: inherit; }
+/* 링크 중요도 (55-link-priority.js): the same bars behind the links of a page; not copied with the text */
+.wv2-link-mark { display: inline-flex; width: 11px; height: 11px; margin-left: 2px; vertical-align: baseline; -webkit-user-select: none; user-select: none; }
+.wv2-link-mark .wv2-icon { width: 11px; height: 11px; }
+.wv2-link-mark-section { color: var(--wv2-fg-muted); }
+.wv2-link-priority-button.wv2-busy { animation: wv2-pulse 1.8s ease-in-out infinite; }
 .wv2-explorer-item.wv2-selected .wv2-explorer-meta, .wv2-explorer-item.wv2-selected .wv2-explorer-ko { color: inherit; }
 .wv2-explorer-status { padding: 8px 16px; color: var(--wv2-fg-muted); white-space: normal; }
 .wv2-explorer-pager { display: flex; align-items: center; gap: 6px; }
@@ -910,6 +915,7 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 	.wv2-skeleton-line { animation: none; }
 	.wv2-loadbar-run { animation: none; left: 0; width: 100%; opacity: 0.5; }
 	.wv2-fade-in { animation: none; }
+	.wv2-link-priority-button.wv2-busy { animation: none; opacity: 0.5; }
 	.wv2-article-refresh[aria-busy="true"] .wv2-icon { animation: none; opacity: 0.4; }
 }
 
@@ -1253,6 +1259,12 @@ ${WV.SECTION_ICON_CSS}
 .wv2-search-snippet { margin: 2px 0; font-size: 13px; }
 .wv2-search-snippet .searchmatch { font-weight: 600; }
 .wv2-search-meta { color: var(--wv2-fg-muted); font-size: 12px; }
+
+/* 제목 목록 of search results (56-title-list.js) */
+.wv2-title-list { text-align: left; }
+#wv2-root .wv2-title-list-text { display: block; width: 100%; box-sizing: border-box; padding: 8px; resize: vertical; border: 1px solid var(--wv2-border); border-radius: var(--wv2-radius); background: var(--wv2-bg); color: var(--wv2-fg); font: inherit; font-size: 13px; line-height: 1.5; white-space: pre; overflow: auto; }
+.wv2-title-list-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.wv2-title-list-status { flex: 1; min-width: 0; font-size: 13px; color: var(--wv2-fg-muted); }
 
 /* Placeholder tab */
 .wv2-placeholder { max-width: 640px; margin: 64px auto; padding: 0 24px; }

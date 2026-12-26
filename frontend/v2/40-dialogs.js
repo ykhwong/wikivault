@@ -35,7 +35,7 @@ WV.dialog = {
 
 	/**
 	 * @param {string|jQuery} message
-	 * @param {Object} [options] title, size (OOUI: small, the default, medium, large)
+	 * @param {Object} [options] title, size (OOUI: small, the default, medium, large), okLabel
 	 * @returns {Promise<void>}
 	 */
 	alert(message, options = {}) {
@@ -43,7 +43,7 @@ WV.dialog = {
 			title: options.title || null,
 			size: options.size || 'small',
 			message,
-			actions: [{ action: 'accept', label: '확인', flags: ['primary', 'progressive'] }]
+			actions: [{ action: 'accept', label: options.okLabel || '확인', flags: ['primary', 'progressive'] }]
 		});
 		return Promise.resolve(win.closed).then(() => undefined);
 	},
