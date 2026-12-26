@@ -1,11 +1,14 @@
 // 출처 찾기: for sentences of a Korean article without a footnote, the WikiVault server looks
-// in the linked English article for sentences that say the same, and offers their footnotes
+// in the linked English, Japanese or Chinese article for sentences that say the same, and offers their footnotes
 // (POST /api/v2/cite/find; the AI, needs the WikiVault login). A tab of its own,
 // wv://cite/<title of the Korean page>, opened by 출처 찾기 of an article's tab.
 //
-//   1. 문장 고르기: the sentences without a source (29-cite-text.js), at most 30 for a search
+//   1. 문장 고르기: the sentences without a source (29-cite-text.js), at most 30 for a search,
+//      and which Wikipedia to look in: one for a search, the English one unless there is none
 //   2. 결과: a quick check comes first and a deeper one replaces it some seconds later, so a
 //      verdict can still change until then; who has adopted a footnote by then is told.
+//      Sentences without a usable footnote can be looked for in another Wikipedia. They
+//      keep what was found before when that finds less.
 //   3. 원문 확인함, 채택: the user has read the source and takes the footnote.
 //   4. 문서에 넣기: the footnotes go into the article's own tab as an unsaved edit, on top of
 //      what is unsaved there, and the {{출처}} of their sentences go, unless the source covers
@@ -20,7 +23,7 @@
 // Results are kept in the tab only: closing or reloading it gives them up.
 
 WV.cite = {
-	SOURCE_WIKI: 'enwiki', // the server reads no other
+	SOURCE_WIKIS: ['enwiki', 'jawiki', 'zhwiki'], // in the order offered; the server reads no other
 	MAX_SENTENCES: 30,
 	TIMEOUT_MS: 2 * 60 * 1000,
 	TITLE: '출처 찾기',
@@ -47,13 +50,23 @@ WV.cite = {
 		return WV.categoryText.context(await WV.wiki.table(WV.CONST.HOME_WIKI));
 	},
 
-	/** Title of the English page, or null */
-	async counterpart(title) {
+	/** '영어' of enwiki */
+	language(wiki) {
+		return WV.CONST.WIKIS[wiki].label.replace(/ 위키백과$/, '');
+	},
+
+	/** Titles of the linked pages by wiki, of those in SOURCE_WIKIS that there are */
+	async counterparts(title) {
 		const res = await WV.wiki.call(WV.wiki.api(WV.CONST.HOME_WIKI).get({
-			action: 'query', titles: title, redirects: 1, prop: 'langlinks', lllang: WV.CONST.WIKIS[this.SOURCE_WIKI].lang, formatversion: 2
+			action: 'query', titles: title, redirects: 1, prop: 'langlinks', lllimit: 'max', formatversion: 2
 		}));
 		const page = (res.query && res.query.pages && res.query.pages[0]) || {};
-		return page.langlinks && page.langlinks[0] ? page.langlinks[0].title.replace(/#.*$/, '') : null;
+		const found = {};
+		this.SOURCE_WIKIS.forEach((wiki) => {
+			const link = (page.langlinks || []).find((l) => l.lang === WV.CONST.WIKIS[wiki].lang);
+			if (link) found[wiki] = link.title.replace(/#.*$/, '');
+		});
+		return found;
 	},
 
 	/**
@@ -111,9 +124,9 @@ WV.cite = {
 		blocked: '출처 찾기 사용이 차단된 계정입니다.',
 		auth_required: 'WikiVault 로그인이 필요하거나 만료되었습니다.',
 		too_many_requests: '요청이 너무 많습니다. 진행 중인 검색이 끝난 뒤 다시 해 주세요.',
-		source_missing: '영어 위키백과에 연결된 문서가 없습니다.',
-		no_footnotes: '연결된 영어 문서에 가져올 각주가 없습니다.',
-		source_unavailable: '영어 위키백과 문서를 읽지 못했습니다. 잠시 후 다시 해 주세요.',
+		source_missing: '연결된 문서가 그 위키백과에 없습니다.',
+		no_footnotes: '연결된 문서에 가져올 각주가 없습니다.',
+		source_unavailable: '연결된 문서를 읽지 못했습니다. 잠시 후 다시 해 주세요.',
 		quota_unavailable: '사용 횟수를 확인하지 못했습니다. 잠시 후 다시 해 주세요.',
 		ai_failed: 'AI가 답하지 않았습니다. 잠시 후 다시 해 주세요.',
 		server_error: '서버에서 오류가 났습니다.'
@@ -214,7 +227,8 @@ WV.cite = {
 			if (!entry.refs.includes(inner)) entry.refs.push(inner);
 		}));
 		const notes = [];
-		notes.push('영어 위키백과에서 찾은 각주 ' + result.count + '개를 문장 ' + result.done.length + '개에 넣었습니다.');
+		const languages = [...new Set(items.filter((i) => done.has(i)).map((i) => this.language(i.wiki)))].join('·');
+		notes.push(languages + ' 위키백과에서 찾은 각주 ' + result.count + '개를 문장 ' + result.done.length + '개에 넣었습니다.');
 		if (result.cleared) notes.push('각주를 넣은 문장의 {{출처}} 틀 ' + result.cleared + '개를 지웠습니다.');
 		if (result.kept) notes.push('{{출처}} 틀 ' + result.kept + '개는 출처가 더 필요한 내용이 있어 남겼습니다.');
 		if (result.reflist) notes.push('각주 목록이 없어 {{각주}}를 추가했습니다.');
@@ -231,7 +245,7 @@ WV.cite = {
 
 	/**
 	 * 문서에 넣기: puts adopted footnotes into the article's tab as an unsaved edit.
-	 * @param {Object[]} items { raw, nth, run, summary, footnotes } (WV.citeText.insert)
+	 * @param {Object[]} items { raw, nth, run, wiki, summary, footnotes } (WV.citeText.insert)
 	 * @param {Object[]} [keep] { raw, nth } of sentences whose {{출처}} stays
 	 * @returns {Promise<Object|null>} what insert() did; null: nothing was changed (the user was told)
 	 */
@@ -287,8 +301,10 @@ WV.CiteView = class {
 		this.pageUri = WV.uri.wiki(WV.CONST.HOME_WIKI, title);
 		this.title = '출처 찾기: ' + title;
 		this.breadcrumb = '[' + WV.CONST.HOME_WIKI + '] ' + title + ' › 출처 찾기';
-		this.source = null;     // title of the English page
-		// Of WV.citeText.sentences, with key, id, selected and once searched: run, result, picked, adopted, inserted
+		this.sources = null;    // titles of the linked pages by wiki (WV.cite.counterparts)
+		this.wiki = null;       // the one to look in
+		// Of WV.citeText.sentences, with key, id, selected, tried (the wikis it was looked for in)
+		// and once searched: run, result, picked, adopted, inserted
 		this.sentences = [];
 		this.mode = 'pick';
 		this.running = null;    // { controller, phase: 'quick' | 'deep' }
@@ -337,11 +353,12 @@ WV.CiteView = class {
 		if (first) this.bodyEl.replaceChildren(WV.loading.bar('문서를 읽는 중…'));
 		let fresh;
 		try {
-			const [page, source, ctx] = await Promise.all([
-				WV.cite.current(this.pageUri), this.source || WV.cite.counterpart(this.pageTitle), WV.cite.context()
+			const [page, sources, ctx] = await Promise.all([
+				WV.cite.current(this.pageUri), this.sources || WV.cite.counterparts(this.pageTitle), WV.cite.context()
 			]);
 			if (token !== this.loadToken) return;
-			this.source = source;
+			this.sources = sources;
+			if (!this.wiki) this.wiki = this.wikis()[0] || null;
 			fresh = WV.citeText.sentences(page.text, ctx);
 		} catch (e) {
 			if (token !== this.loadToken) return;
@@ -361,7 +378,7 @@ WV.CiteView = class {
 			keys.add(key);
 			const known = old.get(key);
 			if (known) return Object.assign(known, { cited: s.cited, later: s.later, needed: s.needed, section: s.section });
-			return { ...s, key, id: 's' + this.nextId++, selected: suggested.has(s) };
+			return { ...s, key, id: 's' + this.nextId++, selected: suggested.has(s), tried: new Set() };
 		});
 		// Results of sentences that were changed since: still there to read
 		const gone = this.sentences.filter((s) => s.result && !keys.has(s.key));
@@ -370,8 +387,30 @@ WV.CiteView = class {
 		this.draw();
 	}
 
-	open() {
-		return this.sentences.filter((s) => !s.result && !s.cited);
+	/** The wikis with a linked page */
+	wikis() {
+		return WV.cite.SOURCE_WIKIS.filter((wiki) => this.sources && this.sources[wiki]);
+	}
+
+	/** Those to look for in a wiki: not looked for there yet, and nothing usable was found elsewhere */
+	open(wiki = this.wiki) {
+		return this.sentences.filter((s) => !s.cited && !s.gone && !s.adopted && !s.inserted && !s.tried.has(wiki) &&
+			!(s.result && this.usable(s).length));
+	}
+
+	setWiki(wiki) {
+		if (this.running) return;
+		this.wiki = wiki;
+		this.limitSelection();
+		this.draw();
+	}
+
+	/** 출처를 못 찾은 문장을 …에서 찾기: chooses them; the search, which counts, is started by the user */
+	searchAgain(wiki) {
+		const again = new Set(this.open(wiki).filter((s) => s.result).slice(0, WV.cite.MAX_SENTENCES));
+		this.sentences.forEach((s) => { s.selected = again.has(s); });
+		this.mode = 'pick';
+		this.setWiki(wiki);
 	}
 
 	/** At most 30 at once; when none is left chosen (after a search), the next ones are suggested */
@@ -392,14 +431,15 @@ WV.CiteView = class {
 		this.drawToolbar();
 		this.drawStatus();
 		if (!this.loaded) return;
-		if (!this.source) {
+		if (!this.wiki) {
 			this.introEl.replaceChildren();
-			this.bodyEl.replaceChildren(WV.h('p', null, '이 문서와 연결된 영어 위키백과 문서가 없어 출처를 찾을 수 없습니다. ' +
-				'연결된 영어 문서가 있다면 위키데이터에서 먼저 연결해 주세요.'));
+			this.bodyEl.replaceChildren(WV.h('p', null, '이 문서와 연결된 ' + WV.cite.SOURCE_WIKIS.map((w) => WV.cite.language(w)).join('·') + ' 위키백과 문서가 없어 출처를 찾을 수 없습니다. ' +
+				'해당하는 문서가 있다면 위키데이터에서 먼저 연결해 주세요.'));
 			return;
 		}
-		this.introEl.replaceChildren('연결된 영어 위키백과 문서 ',
-			WV.tabLink(WV.uri.wiki(WV.cite.SOURCE_WIKI, this.source), WV.wikiUrl(WV.cite.SOURCE_WIKI, this.source), null, this.source),
+		const title = this.sources[this.wiki];
+		this.introEl.replaceChildren('연결된 ' + WV.cite.language(this.wiki) + ' 위키백과 문서 ',
+			WV.tabLink(WV.uri.wiki(this.wiki, title), WV.wikiUrl(this.wiki, title), null, title),
 			'에서 같은 내용을 찾아 그 각주를 제안합니다. 결과는 AI가 고른 것이므로, 출처의 원문을 직접 확인한 뒤 채택해 주세요.');
 		if (this.mode === 'pick') this.drawPick();
 		else this.drawResults();
@@ -422,7 +462,7 @@ WV.CiteView = class {
 	drawStatus() {
 		const parts = [];
 		if (this.running) {
-			const text = this.running.phase === 'deep' ? '정밀 확인 중… 아래는 빠른 확인 결과이며, 바뀔 수 있습니다.' : '영어 문서에서 찾는 중…';
+			const text = this.running.phase === 'deep' ? '정밀 확인 중… 아래는 빠른 확인 결과이며, 바뀔 수 있습니다.' : WV.cite.language(this.wiki) + ' 문서에서 찾는 중…';
 			parts.push(WV.loading.bar(text), WV.h('span', null, text),
 				WV.h('button', { type: 'button', class: 'wv2-button', onclick: () => this.stop() }, '중지'));
 		}
@@ -430,11 +470,28 @@ WV.CiteView = class {
 		this.statusEl.replaceChildren(...parts);
 	}
 
+	/** Which Wikipedia to look in; null when there is only one */
+	wikiChoice() {
+		const wikis = this.wikis();
+		if (wikis.length < 2) return null;
+		return WV.h('div', { class: 'wv2-cite-actions', role: 'group', 'aria-label': '출처를 찾을 언어판' },
+			WV.h('span', { class: 'wv2-cite-count' }, '찾을 언어판'),
+			WV.h('div', { class: 'wv2-tab-modes' }, ...wikis.map((wiki) => WV.h('button', {
+				type: 'button',
+				class: 'wv2-tab-action' + (wiki === this.wiki ? ' wv2-selected' : ''),
+				'aria-pressed': String(wiki === this.wiki),
+				disabled: !!this.running,
+				title: this.sources[wiki],
+				onclick: () => this.setWiki(wiki)
+			}, WV.cite.language(wiki)))));
+	}
+
 	drawPick() {
 		const open = this.open();
+		const choice = this.wikiChoice();
 		if (!open.length) {
-			this.bodyEl.replaceChildren(WV.h('p', null, this.sentences.length
-				? '출처가 없는 문장을 모두 찾아보았습니다.' : '본문에서 각주가 없는 문장을 찾지 못했습니다.'));
+			this.bodyEl.replaceChildren(...[choice, WV.h('p', null, this.sentences.length
+				? WV.cite.language(this.wiki) + ' 위키백과에서 더 찾아볼 문장이 없습니다.' : '본문에서 각주가 없는 문장을 찾지 못했습니다.')].filter(Boolean));
 			return;
 		}
 		const max = WV.cite.MAX_SENTENCES;
@@ -466,9 +523,10 @@ WV.CiteView = class {
 			boxes.set(s, box);
 			list.push(WV.h('label', { class: 'wv2-cite-pick' }, box, WV.h('span', null, s.text,
 				s.needed ? WV.h('span', { class: 'wv2-badge wv2-badge-high' }, '출처 필요') : null,
+				s.tried.size ? WV.h('span', { class: 'wv2-badge wv2-cite-plain' }, this.triedLabel(s) + '판에 쓸 출처 없음') : null,
 				s.later ? WV.h('span', { class: 'wv2-badge wv2-badge-low', title: '같은 문단의 뒤 문장에 각주가 있어, 이 문장의 출처를 겸할 수 있습니다' }, '뒤에 각주 있음') : null)));
 		});
-		this.bodyEl.replaceChildren(
+		this.bodyEl.replaceChildren(...(choice ? [choice] : []),
 			WV.h('div', { class: 'wv2-cite-actions' }, start, count,
 				WV.h('button', { type: 'button', class: 'wv2-link-button', onclick: () => choose(WV.citeText.suggest(open, max)) }, '추천 선택'),
 				WV.h('button', { type: 'button', class: 'wv2-link-button', onclick: () => choose([]) }, '모두 해제'),
@@ -477,17 +535,27 @@ WV.CiteView = class {
 		update();
 	}
 
+	/** '영어·일본어' */
+	triedLabel(s) {
+		return WV.cite.SOURCE_WIKIS.filter((wiki) => s.tried.has(wiki)).map((wiki) => WV.cite.language(wiki)).join('·');
+	}
+
 	drawResults() {
 		const found = this.sentences.filter((s) => s.result);
 		const tally = Object.entries(WV.cite.VERDICTS)
 			.map(([verdict, [label]]) => [label, found.filter((s) => s.result.verdict === verdict).length])
 			.filter(([, n]) => n).map(([label, n]) => label + ' ' + n).join(' · ');
 		const useful = found.filter((s) => s.adopted || s.inserted || this.usable(s).length);
+		const again = this.running ? [] : this.wikis()
+			.map((wiki) => [wiki, this.open(wiki).filter((s) => s.result).length]).filter(([, n]) => n);
 		const only = WV.h('input', { type: 'checkbox', onchange: () => { this.usefulOnly = only.checked; this.drawResults(); } });
 		only.checked = !!this.usefulOnly;
 		this.bodyEl.replaceChildren(
 			WV.h('div', { class: 'wv2-cite-actions wv2-cite-count' }, WV.h('span', null, tally),
 				found.length ? WV.h('label', null, only, ' 채택할 수 있는 문장만 보기 (' + useful.length + ')') : null),
+			...(again.length ? [WV.h('div', { class: 'wv2-cite-actions' }, ...again.map(([wiki, n]) => WV.h('button', {
+				type: 'button', class: 'wv2-button', title: '문장 고르기로 가서 그 문장들을 고릅니다. 검색은 직접 시작합니다', onclick: () => this.searchAgain(wiki)
+			}, '출처를 못 찾은 문장 ' + n + '개를 ' + WV.cite.language(wiki) + '판에서 찾기')))] : []),
 			...(this.usefulOnly ? useful : found).map((s) => {
 				s.el = this.card(s);
 				return s.el;
@@ -512,12 +580,13 @@ WV.CiteView = class {
 				WV.h('span', { class: 'wv2-badge ' + badge }, label),
 				result.unsure ? WV.h('span', { class: 'wv2-badge wv2-cite-plain', title: '두 번의 확인 중 한 번만 찾았습니다' }, '확실하지 않음') : null,
 				WV.h('span', { class: 'wv2-cite-section' }, s.section || '도입부'),
+				s.tried.size > 1 ? WV.h('span', { class: 'wv2-cite-section' }, '찾아본 언어판: ' + this.triedLabel(s)) : null,
 				s.gone && !s.inserted ? WV.h('span', { class: 'wv2-cite-section' }, '(그사이 바뀐 문장)') : null),
 			WV.h('p', { class: 'wv2-cite-sentence' }, s.text)
 		];
 		if (result.note) rows.push(WV.h('p', { class: 'wv2-cite-note' }, result.note));
 		if (result.missing && result.missing.length) {
-			rows.push(WV.h('p', { class: 'wv2-cite-note' }, '영어 문장에 없는 숫자: ' + result.missing.join(', ')));
+			rows.push(WV.h('p', { class: 'wv2-cite-note' }, WV.cite.language(s.run.wiki) + ' 문장에 없는 숫자: ' + result.missing.join(', ')));
 		}
 		(result.evidence || []).forEach((e) => rows.push(this.evidence(s, e, usable)));
 		if (warning) rows.push(WV.h('p', { class: 'wv2-cite-error' }, warning));
@@ -542,16 +611,18 @@ WV.CiteView = class {
 
 	evidence(s, e, usable) {
 		const { run } = s;
+		const language = WV.cite.language(run.wiki);
 		// Leads to the sentence itself, in the version that was read (browsers without it: to the page)
 		// (not what is in brackets: pronunciations and the like are not shown the same)
-		const plain = e.text.split(/[()[\]]/).sort((a, b) => b.length - a.length)[0];
+		// (Japanese and Chinese have no spaces: the longest piece between punctuation marks)
+		const plain = e.text.split(/[()[\]（）、。，；：「」『』“”《》]/).sort((a, b) => b.length - a.length)[0];
 		const words = plain.trim().split(/\s+/).slice(0, 8).join(' ').replace(/[,.;:]+$/, '');
 		const href = run.url + '#:~:text=' + encodeURIComponent(words).replace(/-/g, '%2D');
 		return WV.h('div', { class: 'wv2-cite-evidence' },
-			WV.h('blockquote', { lang: 'en' }, e.text),
-			WV.h('div', { class: 'wv2-cite-section' }, '영어판 ' + (e.section || '도입부') + ' · ',
+			WV.h('blockquote', { lang: WV.CONST.WIKIS[run.wiki].lang }, e.text),
+			WV.h('div', { class: 'wv2-cite-section' }, language + '판 ' + (e.section || '도입부') + ' · ',
 				WV.h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, '문장 위치 보기 ↗')),
-			e.footnotes.length ? null : WV.h('p', { class: 'wv2-cite-note' }, '영어판의 이 문장에도 각주가 없습니다.'),
+			e.footnotes.length ? null : WV.h('p', { class: 'wv2-cite-note' }, language + '판의 이 문장에도 각주가 없습니다.'),
 			e.place === 'paragraph' ? WV.h('p', { class: 'wv2-cite-note' }, '같은 문단의 뒤에 있는 각주입니다. 이 문장의 출처가 아닐 수 있습니다.') : null,
 			...e.footnotes.map((id) => run.footnotes.get(id)).filter(Boolean).map((f) => this.footnote(s, f, usable)));
 	}
@@ -560,7 +631,12 @@ WV.CiteView = class {
 		const about = [f.author, f.work, f.date, f.page ? (/^\d/.test(f.page) ? f.page + '쪽' : f.page) : ''].filter(Boolean).join(' · ');
 		const safe = /^https?:\/\//i.test(f.url || '');
 		const name = f.title || f.url || f.author || '제목 없는 출처';
-		const problem = { short: '책 정보를 찾지 못해 가져올 수 없는 각주입니다.', template: '한국어 위키백과에 없는 틀을 쓴 각주라 가져올 수 없습니다.' }[f.problem];
+		const problem = {
+			short: '책 정보를 찾지 못해 가져올 수 없는 각주입니다.',
+			template: '한국어 위키백과에 없는 틀을 쓴 각주라 가져올 수 없습니다.',
+			params: '한국어 위키백과의 틀에서 오류가 나는 각주라 가져올 수 없습니다. 출처를 확인해 직접 넣어 주세요.',
+			unchecked: '한국어 위키백과에서 오류가 나는지 확인하지 못해 가져올 수 없습니다.'
+		}[f.problem];
 		// (or which one was adopted)
 		let box = usable.length > 1 && s.adopted && s.adopted.some((a) => a.key === f.wikitext) ? WV.icon('check', 'wv2-cite-done') : null;
 		if (usable.length > 1 && usable.includes(f) && !s.adopted && !s.inserted) {
@@ -608,13 +684,17 @@ WV.CiteView = class {
 		this.running = running;
 		this.message = null;
 		this.setMode('results');
-		const run = { id: null, url: '', summary: '', footnotes: new Map() };
+		const { wiki } = this;
+		const run = { id: null, wiki, url: '', summary: '', footnotes: new Map() };
+		// What was found in other wikis (receive)
+		const before = new Map(chosen.map((s) => [s, s.result ? { run: s.run, result: s.result } : null]));
 		let deep = null;
+		let received = false;
 		let failed = null;
 		try {
 			await WV.cite.find({
 				title: this.pageTitle,
-				source: { host: WV.CONST.WIKIS[WV.cite.SOURCE_WIKI].host, title: this.source },
+				source: { host: WV.CONST.WIKIS[wiki].host, title: this.sources[wiki] },
 				sentences: chosen.map((s) => ({ id: s.id, text: s.text, section: s.section }))
 			}, controller.signal, (event, data) => {
 				if (this.disposed) return;
@@ -622,12 +702,13 @@ WV.CiteView = class {
 					run.id = data.run_id;
 					WV.citeQuota.refresh(); // counted now
 					run.url = data.url;
-					run.summary = WV.attribution(WV.uri.wiki(WV.cite.SOURCE_WIKI, data.title),
+					run.summary = WV.attribution(WV.uri.wiki(wiki, data.title),
 						{ title: data.title, revision: { id: data.revid } }, WV.CONST.HOME_WIKI, '의 각주로 출처 추가');
 				} else if (event === 'quick' || event === 'deep') {
 					if (event === 'quick') running.phase = 'deep';
 					else deep = data.status;
-					this.receive(run, byId, data);
+					received = true;
+					this.receive(run, byId, data, before);
 				} else if (event === 'error') {
 					failed = WV.cite.REASONS[data.code] || WV.cite.REASONS.server_error;
 				}
@@ -642,7 +723,7 @@ WV.CiteView = class {
 			if (!run.id) WV.citeQuota.refresh(); // refused, or stopped before it was known
 		}
 		if (this.disposed) return;
-		const any = chosen.some((s) => s.result);
+		const any = received;
 		if (failed && controller.signal.aborted && !running.timedOut) {
 			this.message = { text: '중지했습니다.' + (any ? ' 아래는 빠른 확인 결과이므로 더 주의해서 확인해 주세요.' : ''), error: false };
 		} else if (failed) {
@@ -656,14 +737,28 @@ WV.CiteView = class {
 		this.draw();
 	}
 
-	/** Results of the quick check, or of the deep one that replace them */
-	receive(run, byId, data) {
+	/** How much a result is worth: a footnote to adopt, else what it says about the sentence */
+	worth(result, run) {
+		if (this.usable({ result, run }).length) return 5;
+		return ['unchecked', 'none', 'partial', 'match', 'conflict'].indexOf(result.verdict);
+	}
+
+	/**
+	 * Results of the quick check, or of the deep one that replace them.
+	 * before: Map of sentence → { run, result } of an earlier search in another wiki, or null.
+	 *   That stays when it is worth more.
+	 */
+	receive(run, byId, data, before = new Map()) {
 		(data.footnotes || []).forEach((f) => run.footnotes.set(f.id, f));
 		const changed = [];
 		(data.results || []).forEach((result) => {
 			const s = byId.get(result.id);
 			if (!s) return;
-			Object.assign(s, { run, result, selected: false });
+			if (result.verdict !== 'unchecked') s.tried.add(run.wiki); // else it can be tried again
+			const old = before.get(s);
+			const best = old && this.worth(old.result, old.run) > this.worth(result, run) ? old : { run, result };
+			if (s.run !== best.run) s.pickedByUser = false; // the ids of footnotes are those of a run
+			Object.assign(s, best, { selected: false });
 			const usable = this.usable(s);
 			const still = [...(s.picked || [])].filter((id) => usable.some((f) => f.id === id));
 			s.picked = new Set(s.pickedByUser ? still : usable.slice(0, 1).map((f) => f.id));
@@ -695,7 +790,7 @@ WV.CiteView = class {
 		this.inserting = true;
 		this.drawToolbar();
 		try {
-			const items = list.map((s) => ({ raw: s.raw, nth: s.nth, run: s.run.id, summary: s.run.summary, footnotes: s.adopted, sentence: s }));
+			const items = list.map((s) => ({ raw: s.raw, nth: s.nth, run: s.run.id, wiki: s.run.wiki, lang: WV.CONST.WIKIS[s.run.wiki].lang, summary: s.run.summary, footnotes: s.adopted, sentence: s }));
 			// Only a part of these has a source: also those put in before, which may share a template
 			const keep = this.sentences.filter((s) => (s.inserted || list.includes(s)) && s.result.verdict !== 'match');
 			const result = await WV.cite.insert(this.pageUri, items, keep);

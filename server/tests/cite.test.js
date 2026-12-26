@@ -27,6 +27,8 @@ let answers;
 let asked;
 let page;
 let holdDeep;
+let tried;   // what the Korean Wikipedia shows for a footnote: (its text) → html, or null when offline
+let parses;
 const events = [];
 const routes = {};
 const axios = {
@@ -38,6 +40,11 @@ const axios = {
   },
   post: async (url, body, options) => {
     if (body instanceof URLSearchParams) {
+      if (body.get('action') === 'parse') {
+        parses++;
+        if (!tried) throw new Error('offline');
+        return { data: { parse: { text: body.get('text').replace(/(WVBEGIN\d+WV)([\s\S]*?)(?=WVEND)/g, (all, mark, inner) => mark + tried(inner)) } } };
+      }
       if (url.startsWith('https://ko.')) return { data: { query: { pages: body.get('titles').split('|').map((title) => ({ title })) } } };
       if (page === 'offline') throw new Error('offline');
       return { data: { query: { pages: [page === null ? { title: 'A', missing: true } : { title: 'Ada', revisions: [{ revid: 7, slots: { main: { content: page } } }] }] } } };
@@ -80,6 +87,8 @@ test.beforeEach(() => {
   asked = [];
   page = PAGE;
   holdDeep = null;
+  tried = (inner) => inner;
+  parses = 0;
   events.length = 0;
 });
 
@@ -185,6 +194,7 @@ test('what cannot be searched is refused, and not counted', async () => {
   await refused({ ...BODY, sentences: Array.from({ length: 31 }, (_, i) => ({ id: String(i), text: '가.' })) }, 400, 'bad_request');
   await refused({ ...BODY, sentences: [BODY.sentences[0], BODY.sentences[0]] }, 400, 'bad_request');
   await refused({ ...BODY, source: { host: 'evil.example', title: 'A' } }, 400, 'unsupported_source');
+  await refused({ ...BODY, source: { host: 'fr.wikipedia.org', title: 'A' } }, 400, 'unsupported_source');
   await refused(undefined, 400, 'bad_request');
   page = null;
   await refused(BODY, 404, 'source_missing');
@@ -225,4 +235,44 @@ test('saved footnotes are recorded for the user\'s own searches only', async () 
   assert.equal((await call('POST /saved', { body: { run_id, saved: -1 } })).status, 400);
   assert.equal((await call('POST /saved', { body: { run_id, saved: 5000 } })).status, 200);
   assert.deepEqual(events, [{ username: 'Ted', title: '에이다', kind: 'save', run_id, source_lang: 'en', saved_refs: 100 }]);
+});
+
+const JA_PAGE = `エイダは1815年に生まれた。<ref name="a">{{cite web|和書|url=https://a.example|title=人生|accessdate=2020年1月2日}}</ref>覚書を書いた。<ref>{{cite web|url=https://b.example|title=B|謎=1}}</ref>会った。{{sfn|山田|1999}}
+== 参考文献 ==
+* 本`;
+const JA_BODY = { ...BODY, source: { host: 'ja.wikipedia.org', title: 'エイダ' } };
+const problems = (data) => data.footnotes.map((f) => [f.id, f.wikitext, f.problem]);
+
+test('a Japanese page: its footnotes are tried on the Korean Wikipedia, and those with an error held back', async () => {
+  page = JA_PAGE;
+  tried = (inner) => (inner.includes('謎') ? '<cite>B</cite> <span style="display:none" class="error citation-comment">?</span>' : '<cite>A</cite>');
+  const read = (await call('POST /find', { body: JA_BODY })).read();
+  assert.deepEqual(read.map(([name]) => name), ['source', 'quick', 'deep', 'end']);
+  assert.equal(read[1][1].results[1].evidence[0].text, '覚書を書いた。');
+  assert.deepEqual(problems(read[1][1]), [
+    ['f1', '<ref>{{웹 인용|url=https://a.example|title=人生|accessdate=2020-01-02}}</ref>', null], ['f2', null, 'params'], ['f3', null, 'short']
+  ]);
+  assert.equal(parses, 1);
+  assert.equal(events[0].source_lang, 'ja');
+});
+
+test('footnotes that could not be tried are held back, and tried again for the deep check', async () => {
+  page = JA_PAGE;
+  tried = null;
+  let release;
+  holdDeep = new Promise((resolve) => { release = resolve; });
+  const out = await call('POST /find', { body: { ...JA_BODY, leaveOpen: true } });
+  while (out.chunks.length < 2) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(problems(out.read()[1][1]).map((p) => p[2]), ['unchecked', 'unchecked', 'short']);
+  tried = () => '<a href="/x" class="new" title="틀:없음 (없는 문서)">틀:없음</a>';
+  release();
+  await out.done;
+  assert.deepEqual(problems(out.read()[2][1]).map((p) => p[2]), ['template', 'template', 'short']);
+});
+
+test('English footnotes are not held back by it', async () => {
+  tried = null;
+  const read = (await call('POST /find', { body: BODY })).read();
+  assert.deepEqual(problems(read[2][1]).map((p) => p[2]), [null, null, 'short']);
+  assert.equal(parses, 0);
 });

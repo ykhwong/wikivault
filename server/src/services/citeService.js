@@ -5,16 +5,17 @@ const { APIError } = require('../utils/errors');
 const { requestWithRateLimiting } = require('../utils/rateLimiter');
 const { templateMap } = require('../utils/textProcessor');
 const { linkMap, readRef } = require('../utils/refMarkers');
-const { apiUrlForHost, postWikiApi, fetchKoTemplateLinks, fetchLangLinksForBatch2 } = require('./wikiService');
+const { apiUrlForHost, postWikiApi, fetchKoTemplateLinks, fetchLangLinksForBatch2, fetchNamespaceNames } = require('./wikiService');
 const {
   readSource, footnotesOf, readBibliography, expandShort, isIncomplete, describe,
   linkTargets, koreanRef, templateNames
 } = require('../utils/citeSentences');
+const { SOURCE_WIKIS, withoutVariants } = require('../utils/citeLanguages');
 const { ANSWER_SCHEMA, buildPrompt, readAnswer, combine, missingNumbers } = require('../utils/citeMatch');
 
-// 출처 찾기: footnotes of the English article for sentences of the Korean one. The models only
-// say which English sentences state the same (citeMatch.js); the footnotes are read from the
-// page (citeSentences.js). Nothing here is certain enough to be saved without a person
+// 출처 찾기: footnotes of the English, Japanese or Chinese article (SOURCE_WIKIS) for sentences
+// of the Korean one. The models only say which of its sentences state the same (citeMatch.js);
+// the footnotes are read from the page (citeSentences.js). Nothing here is certain enough to be saved without a person
 // having opened the source.
 
 const { CITE } = CONFIG;
@@ -27,10 +28,15 @@ function citeError(message, status, code) {
 
 /**
  * The newest version of a page of another Wikipedia, as sentences with footnotes.
+ * @param {string} host one of SOURCE_WIKIS
  * @throws {APIError} code source_missing, no_footnotes or source_unavailable
  */
 async function readSourcePage(host, title) {
   const apiUrl = apiUrlForHost(host);
+  const wiki = SOURCE_WIKIS.get(host);
+  const isEnglish = wiki.lang === 'en';
+  // Kept a day by wikiService; never fails
+  const namespaces = isEnglish ? null : fetchNamespaceNames(apiUrl);
   let page;
   try {
     const data = await postWikiApi(apiUrl, {
@@ -46,8 +52,9 @@ async function readSourcePage(host, title) {
   if (page.missing || page.invalid || !revision) {
     throw citeError('The source article does not exist.', 404, 'source_missing');
   }
-  const wikitext = revision.slots.main.content;
-  const { sentences, markers } = readSource(wikitext, host.split('.')[0]);
+  const wikitext = withoutVariants(revision.slots.main.content, wiki.lang);
+  const names = await namespaces;
+  const { sentences, markers } = readSource(wikitext, wiki.lang, names ? [...names.file, ...names.category] : undefined);
   if (!sentences.some((s) => s.refs.length)) {
     throw citeError('The source article has no footnotes in its text.', 422, 'no_footnotes');
   }
@@ -58,6 +65,7 @@ async function readSourcePage(host, title) {
   });
   return {
     host,
+    wiki,
     apiUrl,
     title: page.title,
     revid: revision.revid,
@@ -128,20 +136,31 @@ class Footnotes {
   /**
    * problem: why there is no wikitext to add. 'short': it names a book in short, and the
    * book was not found in the page; 'template': the Korean Wikipedia lacks a template of it.
+   * Only for other wikis than the English one, whose templates the Korean ones are made after:
+   * 'params': the Korean templates show an error for it; 'unchecked': whether they do could
+   * not be found out, which is tried again when the footnote is asked for the next time.
    */
   async describe(ids) {
     const wanted = [...this.byRaw.values()].filter((f) => ids.has(f.id));
-    const fresh = wanted.filter((f) => !f.done);
+    const fresh = wanted.filter((f) => !f.done || f.done.problem === 'unchecked');
     if (fresh.length) {
       const templates = await this.templates;
       fresh.forEach((f) => { f.full = expandShort(f.source.raw, this.page.books); });
       await this.lookUpLinks(fresh.flatMap((f) => (f.full ? linkTargets(f.full) : [])));
-      fresh.forEach((f) => { f.korean = f.full && koreanRef(f.full, templates, this.links); });
+      fresh.forEach((f) => { f.korean = f.full && koreanRef(f.full, templates, this.links, this.page.wiki.lang); });
       const missing = await missingOnKowiki(fresh.flatMap((f) => (f.korean ? templateNames(f.korean) : [])));
       fresh.forEach((f) => {
-        const inner = f.korean && readRef(f.korean).inner.trim();
-        const problem = !f.full || isIncomplete(readRef(f.full).inner) ? 'short'
+        f.inner = f.korean && readRef(f.korean).inner.trim();
+        f.problem = !f.full || isIncomplete(readRef(f.full).inner) ? 'short'
           : templateNames(f.korean).some((name) => missing.has(name)) ? 'template' : null;
+      });
+      const open = fresh.filter((f) => !f.problem);
+      if (open.length && this.page.wiki.lang !== 'en') {
+        const problems = await problemsOnKowiki(open.map((f) => f.inner));
+        open.forEach((f, i) => { f.problem = problems[i]; });
+      }
+      fresh.forEach((f) => {
+        const { inner, problem } = f;
         f.done = {
           id: f.id,
           name: f.source.key ? f.source.key.split('\n')[1] : '',
@@ -183,6 +202,34 @@ async function missingOnKowiki(names) {
 }
 
 /**
+ * How the Korean Wikipedia shows footnotes, before anyone puts them there. Its citation
+ * templates mark what they cannot read with the class "error", mostly hidden from readers.
+ * @param {string[]} inners contents of <ref> tags
+ * @returns {Promise<(string|null)[]>} for each: null when all is well, or the problem
+ */
+async function problemsOnKowiki(inners) {
+  try {
+    const text = inners.map((inner, i) => `WVBEGIN${i}WV ${inner} WVEND${i}WV`).join('\n\n');
+    const data = await postWikiApi(CONFIG.API.KO_WIKI_URL, {
+      action: 'parse', title: '연습장', contentmodel: 'wikitext', prop: 'text', disablelimitreport: 1, disableeditsection: 1, text
+    });
+    if (!data.parse) throw new Error(data.error?.info || 'No text in the answer');
+    return inners.map((inner, i) => {
+      const from = data.parse.text.indexOf(`WVBEGIN${i}WV`);
+      const to = data.parse.text.indexOf(`WVEND${i}WV`);
+      // Swallowed by something left open
+      if (from < 0 || to < from) return 'params';
+      const html = data.parse.text.slice(from, to);
+      if (/class="(?:[^"]* )?error[ "]/.test(html)) return 'params';
+      return /class="new" title="틀:/.test(html) ? 'template' : null;
+    });
+  } catch (err) {
+    serverLogger.warn('Cite: footnotes could not be tried on the Korean Wikipedia', { message: err.message, code: err.code });
+    return inners.map(() => 'unchecked');
+  }
+}
+
+/**
  * Compares the sentences in two steps, and sends each as soon as it is there.
  * @param {object} page readSourcePage()
  * @param {{ title: string, sentences: { id: string, text: string, section: string }[] }} korean
@@ -198,7 +245,7 @@ async function findSources(page, korean, send) {
   const batches = [];
   for (let i = 0; i < korean.sentences.length; i += CITE.BATCH_SIZE) {
     const sentences = korean.sentences.slice(i, i + CITE.BATCH_SIZE);
-    const prompt = buildPrompt({ title: korean.title, sourceTitle: page.title, korean: sentences, sentences: page.sentences });
+    const prompt = buildPrompt({ title: korean.title, sourceTitle: page.title, korean: sentences, sentences: page.sentences, wiki: page.wiki });
     const answer = (settings) => ask(settings, prompt, tokens)
       .then((json) => readAnswer(json, sentences.length, page.sentences.length));
     batches.push({ quick: answer(QUICK), second: answer(SECOND), deep: answer(DEEP) });

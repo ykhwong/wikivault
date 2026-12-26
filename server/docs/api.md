@@ -66,7 +66,7 @@ All public. The files behind each script are listed in [`frontend/README.md`](..
 
 ### Finding Sources
 
-Footnotes of the English Wikipedia article for sentences of the Korean one (see [README](../README.md#finding-sources)). All but `suggestions` need a login, even with `OAUTH_ENFORCE=false`.
+Footnotes of the English, Japanese or Chinese Wikipedia article for sentences of the Korean one (see [README](../README.md#finding-sources)). All but `suggestions` need a login, even with `OAUTH_ENFORCE=false`.
 
 | Endpoint | Body | Response |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Footnotes of the English Wikipedia article for sentences of the Korean one (see 
 | `POST /api/v2/cite/find` | `{ title, source: { host, title }, sentences: [{ id, text, section }] }` | Event stream, see below |
 | `POST /api/v2/cite/saved` | `{ run_id, saved }` | `{ status }`; how many footnotes of a search were saved, for the statistics |
 
-`find` takes 1 to 30 sentences, as plain text, and `source.host` can only be `en.wikipedia.org`. One request is one search of the daily limit. Its events (`event:` and `data:` lines, the data as JSON):
+`find` takes 1 to 30 sentences, as plain text, and `source.host` can be `en.wikipedia.org`, `ja.wikipedia.org` or `zh.wikipedia.org`. One request is one search of the daily limit. Its events (`event:` and `data:` lines, the data as JSON):
 
 | Event | Data | When |
 | --- | --- | --- |
@@ -86,13 +86,13 @@ Footnotes of the English Wikipedia article for sentences of the Korean one (see 
 | `end` | `{}` | Always last |
 
 - **results**, one for each sentence: `{ id, verdict, unsure, checked, note, missing, evidence }`
-  - `verdict`: `match`, `partial`, `conflict` (the English article says something else), `none`, or `unchecked` when no model answered.
+  - `verdict`: `match`, `partial`, `conflict` (the source article says something else), `none`, or `unchecked` when no model answered.
   - `unsure`: `true` if only one model found it. `checked`: whether the deep check covered the sentence.
-  - `note`: in Korean, what is missing or differs. `missing`: numbers of the Korean sentence that the English ones do not have.
-  - `evidence`: English sentences, `{ text, section, place, footnotes }`. `footnotes` holds ids. `place` is `sentence` if they are in that sentence, `paragraph` if they come later in its paragraph and may not cover it, `null` without any.
+  - `note`: in Korean, what is missing or differs. `missing`: numbers of the Korean sentence that the source sentences do not have.
+  - `evidence`: sentences of the source article, `{ text, section, place, footnotes }`. `footnotes` holds ids. `place` is `sentence` if they are in that sentence, `paragraph` if they come later in its paragraph and may not cover it, `null` without any.
 - **footnotes**: `{ id, name, wikitext, problem, title, author, work, date, page, url }`
-  - `wikitext`: `<ref>…</ref>` for the Korean Wikipedia, without parameters its templates do not know. `name`: its name in the English article, or `''`.
-  - `problem`: why `wikitext` is `null`. `short`: it names a book only in short, and the book was not found; `template`: the Korean Wikipedia lacks one of its templates.
+  - `wikitext`: `<ref>…</ref>` for the Korean Wikipedia, without parameters its templates do not know. `name`: its name in the source article, or `''`.
+  - `problem`: why `wikitext` is `null`. `short`: it names a book only in short, and the book was not found; `template`: the Korean Wikipedia lacks one of its templates. Not for English articles: `params`: the Korean Wikipedia shows an error for it; `unchecked`: that could not be found out (tried again for `deep`).
 
 Errors before the first event have an HTTP status and a `code`, and do not count: `bad_request`, `unsupported_source` (400), `auth_required` (401), `blocked` (403), `source_missing` (404), `no_footnotes` (422), `used_up`, `not_allowed`, `too_many_requests` (429), `source_unavailable` (502), `quota_unavailable` (503).
 

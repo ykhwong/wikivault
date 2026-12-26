@@ -1,12 +1,11 @@
 const { extractRefs, convertRef } = require('./refMarkers');
 const { parseTemplates, readTemplate, removeTemplates, normalizeTemplateName } = require('./textProcessor');
+const { endSections, isWide, templateText: ownTemplateText, plainCitations } = require('./citeLanguages');
 
 // The source page of 출처 찾기 (citeService) as numbered sentences with their footnotes.
 // Pure functions. The model only ever gets the sentences; which footnotes belong to one is
-// decided here, and their wikitext is copied from the page.
-
-// Sections without sentences to compare
-const END_SECTION_RE = /^(?:see also|references|notes|footnotes|citations|sources|works cited|bibliography|further reading|external links|gallery)\b/i;
+// decided here, and their wikitext is copied from the page. What differs by language is in
+// citeLanguages.js.
 
 // A full stop after these does not end a sentence: initials ("Lyndon B. Johnson"), titles,
 // "No. 31". Not Jr., Inc. or U.S., which often do end one.
@@ -16,9 +15,11 @@ const ABBREVIATION_RE = /(?:^|[\s("“'‘[])(?:[A-Z]|No|Nos|St|Dr|Mr|Mrs|Ms|Pro
 const FIRST = new Set(['nowrap', 'nobr', 'small', 'abbr', 'as of', 'circa', 'c.', 'blockquote', 'quote', 'quotation', 'em', 'strong', 'sic', 'interlanguage link', 'ill', 'illm', 'nihongo']);
 const SECOND = new Set(['lang', 'color', 'convert between']);
 
-function templateText(name, text, params) {
+function templateText(name, text, params, lang) {
   const n = normalizeTemplateName(name);
   const at = (key) => (params.has(key) ? [{ start: params.get(key).start, end: params.get(key).end }] : []);
+  const own = ownTemplateText(lang, n, at);
+  if (own) return own;
   if (n === 'convert' || n === 'cvt') return [...at('1'), ' ', ...at('2')];
   if (SECOND.has(n)) return at('2');
   if (n === 'langx' || n === 'transliteration' || n === 'transl') return params.has('3') ? at('3') : at('2');
@@ -37,13 +38,16 @@ function expandNamedRefs(text) {
   });
 }
 
-/** Wikitext without tables, files, templates and markup; the markers of footnotes stay */
-function plainText(text, markerRe) {
+/**
+ * Wikitext without tables, files, templates and markup; the markers of footnotes stay.
+ * hidden: names of the namespaces whose links show no text there (files, categories)
+ */
+function plainText(text, markerRe, lang, hidden) {
   let out = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '')
     .replace(/<(gallery|math|chem|timeline|syntaxhighlight|imagemap|score)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
     // Notes in sentences (extractRefs leaves them) are no part of the text around them
     .replace(/<ref\b[^>]*\/>|<ref\b[^>]*>[\s\S]*?<\/ref\s*>/gi, (tag) => (tag.search(markerRe) === 0 ? tag : ''));
-  out = removeTemplates(out, (name, node, params) => templateText(name, out, params));
+  out = removeTemplates(out, (name, node, params) => templateText(name, out, params, lang));
   const untilStable = (re) => {
     for (let before = null; before !== out;) {
       before = out;
@@ -52,7 +56,8 @@ function plainText(text, markerRe) {
   };
   untilStable(/^[ \t:]*\{\|(?:(?!^[ \t:]*\{\|)[\s\S])*?^[ \t]*\|\}/gm);
   untilStable(/\{\{[^{}]*\}\}/g);   // what has no name, such as {{{1|}}} or parser functions
-  untilStable(/\[\[\s*(?:File|Image|Category)\s*:(?:[^[\]]|\[\[[^[\]]*\]\]|\[[^[\]]*\])*\]\]/gi);
+  const names = hidden.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ _]+/g, '[ _]+')).join('|');
+  untilStable(new RegExp(`\\[\\[\\s*(?:${names})\\s*:(?:[^[\\]]|\\[\\[[^[\\]]*\\]\\]|\\[[^[\\]]*\\])*\\]\\]`, 'gi'));
   return out.replace(/\[\[(?:[^[\]|]*\|)?([^[\]]*)\]\]/g, '$1')
     .replace(/\[(?:https?:)?\/\/\S+\s*([^\]]*)\]/gi, '$1')
     .replace(/'{2,}/g, '')
@@ -60,6 +65,48 @@ function plainText(text, markerRe) {
     .replace(/<\/?(?!ref\b)[a-z][^<>]*>/gi, '')
     .replace(/&nbsp;|&thinsp;/g, ' ').replace(/&ndash;/g, '–').replace(/&mdash;/g, '—').replace(/&amp;/g, '&')
     .replace(/\(\s*[,;]*\s*\)/g, '');
+}
+
+const OPENING = '「『（(【〔［《〈“‘';
+const CLOSING = '」』）)】〕］》〉”’';
+
+/**
+ * The sentences of a Japanese or Chinese paragraph: they end with 。 and no space. One inside
+ * quotation marks or brackets does not end the sentence around it, unless a footnote follows.
+ */
+function splitWide(paragraph, marker) {
+  const markers = new RegExp(`(?:\\s*${marker})*`, 'y');
+  const isStop = (i) => {
+    const next = paragraph[i + 1] || '';
+    if (paragraph[i] === '。' || paragraph[i] === '｡') return true;
+    if (paragraph[i] === '．') return !/[\d０-９]/.test(next);
+    // Names have these too: 「けいおん！」, モーニング娘！は
+    return /[！？]/.test(paragraph[i]) && !/[！？はがのをにとでもやへ、，,]/.test(next);
+  };
+  const split = (nested) => {
+    const out = [];
+    let from = 0;
+    let depth = 0;
+    for (let i = 0; i < paragraph.length; i++) {
+      const c = paragraph[i];
+      if (nested && OPENING.includes(c)) depth++;
+      const closes = CLOSING.includes(c);
+      if (closes && depth) depth--;
+      const quoted = closes && i > 0 && isStop(i - 1);
+      if (depth || !(quoted || isStop(i))) continue;
+      markers.lastIndex = i + 1;
+      const found = markers.exec(paragraph)[0];
+      if (quoted && !found.trim()) continue;
+      const end = i + 1 + found.length;
+      out.push(paragraph.slice(from, end));
+      from = end;
+      i = end - 1;
+    }
+    if (from < paragraph.length) out.push(paragraph.slice(from));
+    // A bracket that is never closed: as if there were none
+    return depth ? split(false) : out;
+  };
+  return split(true);
 }
 
 /** The sentences of a paragraph, the markers after a full stop included */
@@ -72,33 +119,38 @@ function splitSentences(paragraph, marker) {
   }, []);
 }
 
+const HIDDEN_NAMESPACES = ['File', 'Image', 'Category'];
+
 /**
- * @param {string} wikitext of a page of English Wikipedia
- * @param {string} [lang]
+ * @param {string} wikitext of a page of a Wikipedia (Chinese: after withoutVariants)
+ * @param {string} [lang] of that Wikipedia: 'en', 'ja' or 'zh'
+ * @param {string[]} [hidden] its names of the namespaces of files and categories
  * @returns {{ sentences: { text: string, section: string, paragraph: number, refs: number[] }[],
  *   markers: object[][] }} refs: numbers of markers (extractRefs), from 1
  */
-function readSource(wikitext, lang = 'en') {
+function readSource(wikitext, lang = 'en', hidden = HIDDEN_NAMESPACES) {
   const refs = extractRefs(expandNamedRefs(wikitext), lang);
   const marker = `<ref name="${refs.prefix}\\d+"/>`;
   const number = new RegExp(`<ref name="${refs.prefix}(\\d+)"/>`, 'g');
+  const endSection = endSections(lang);
+  const split = isWide(lang) ? (text) => splitWide(text, marker).flatMap((s) => splitSentences(s, marker)) : (text) => splitSentences(text, marker);
   const sentences = [];
   let section = '';
   let paragraph = 0;
   let skipped = 0;   // level of the heading whose section is left out
-  for (const line of plainText(refs.text, new RegExp(marker)).split('\n')) {
+  for (const line of plainText(refs.text, new RegExp(marker), lang, hidden).split('\n')) {
     const heading = /^(={1,6})\s*(.+?)\s*\1\s*$/.exec(line.trim());
     if (heading) {
       const level = heading[1].length;
       const title = heading[2].replace(number, '').trim();
-      if (!skipped || level <= skipped) skipped = END_SECTION_RE.test(title) ? level : 0;
+      if (!skipped || level <= skipped) skipped = endSection.test(title) ? level : 0;
       section = title;
       continue;
     }
     const text = line.replace(/^[*#:;\s]+/, '').replace(/\s+/g, ' ').trim();
     if (skipped || !text) continue;
     paragraph++;
-    for (const part of splitSentences(text, marker)) {
+    for (const part of split(text)) {
       const found = [...new Set([...part.matchAll(number)].map((m) => Number(m[1])))];
       const plain = part.replace(number, '').replace(/\s+([,.;:)])/g, '$1').replace(/\s+/g, ' ').trim();
       const previous = sentences[sentences.length - 1];
@@ -268,7 +320,7 @@ function expandShort(raw, books) {
 /** A footnote that names a book only in short ("Harvey (1990), p. 3"), which no one can look up without its list of books */
 function isIncomplete(inner) {
   const text = inner.trim();
-  if (/\{\{|https?:\/\/|\bisbn\b|\bdoi\b|''|["“«]/i.test(text)) return false;
+  if (/\{\{|https?:\/\/|\bisbn\b|\bdoi\b|''|["“«『「《]/i.test(text)) return false;
   return unlink(text).length < 80;
 }
 
@@ -330,13 +382,14 @@ function koreanParams(text) {
  * parameters that the Korean templates do not know.
  * @param {Map<string, string>} templates templateMap()
  * @param {Map<string, string>} links linkMap()
+ * @param {string} [lang] of the Wikipedia it is from
  */
-function koreanRef(raw, templates, links) {
+function koreanRef(raw, templates, links, lang = 'en') {
   const has = (target) => {
     const page = pageOf(target);
     return links.has(page.charAt(0).toUpperCase() + page.slice(1));
   };
-  const known = raw
+  const known = plainCitations(raw, lang)
     .replace(LINK_RE, (all, target, label) => (has(target) ? all : label || target))
     .replace(LINK_PARAM_RE, (all, target) => (has(target) ? all : ''));
   return koreanParams(convertRef(known, templates, links));

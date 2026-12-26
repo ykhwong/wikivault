@@ -318,7 +318,7 @@ WV.citeText = {
 
 	/**
 	 * Puts footnotes behind sentences of the page, and takes away their {{출처}} (clear).
-	 * @param {{ raw: string, nth: number, footnotes: { key: string, name: string, author: string,
+	 * @param {{ raw: string, nth: number, lang: string, footnotes: { key: string, name: string, author: string,
 	 *   date: string, title: string, wikitext: string }[] }[]} items key: the same for the same footnote
 	 * @param {{ raw: string, nth: number }[]} [keep] sentences whose {{출처}} stays: the footnotes
 	 *   cover only a part of them
@@ -357,7 +357,8 @@ WV.citeText = {
 			return '<ref name="' + names.get(f.key) + '">' + f.wikitext.replace(/^<ref>/, '');
 		}).join(''));
 		// Names the page has for other footnotes, and footnotes it has already
-		const merged = st.mergeRefs(text, pieces, { lang: 'en' });
+		const langs = new Set(items.map((item) => item.lang || 'en'));
+		const merged = st.mergeRefs(text, pieces, { lang: langs.size === 1 ? [...langs][0] : 'src' });
 		// (mergeRefs also takes over contents from a translation: here the page's stay)
 		const edits = merged.edits.filter((e) => e.text.endsWith(text.slice(e.start + 4, e.end)));
 		const written = merged.pieces.join('');

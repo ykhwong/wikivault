@@ -45,3 +45,17 @@ test('numbers that the English sentences do not have', () => {
   assert.deepEqual(missingNumbers('1312년 9월 8일에 1,300명이 왔다.', ['On 7 October 1312, 1200 people came.']), ['9월', '8일', '1,300']);
   assert.deepEqual(missingNumbers('인구 25만 명, 예산 1,300만 원, 형제 3명, 19세기.', ['About 250,000 people, three brothers, the 19th century.']), []);
 });
+
+test('numbers as Japanese and Chinese sentences write them', () => {
+  assert.deepEqual(missingNumbers('1990년 10월 3일에 1,300명이 모였다.', ['1990年10月3日に1300人が集まった。']), []);
+  assert.deepEqual(missingNumbers('1990년 1월 3일에 모였다.', ['1990年11月3日に集まった。']), ['1월']);
+  assert.deepEqual(missingNumbers('1949년 10월 21일, 19세기, 13,000명, 53명.', ['一九四九年十月二十一日，十九世纪，1万3000人，五十三人。']), []);
+  assert.deepEqual(missingNumbers('1990년 8월에 12,500명이 왔다.', ['１９９０年８月に1.25万人が来た。']), []);
+});
+
+test('the question names the language of the source page', () => {
+  const p = buildPrompt({ title: '가', sourceTitle: 'A', korean: [{ text: '갑.' }], sentences: [{ text: '甲。', section: '', refs: [] }], wiki: { english: 'Japanese', korean: '일본어' } });
+  assert.match(p, /Japanese sentences:\nE1: 甲。/);
+  assert.match(p, /일본어 1967년/);
+  assert.doesNotMatch(p, /English|영어/);
+});

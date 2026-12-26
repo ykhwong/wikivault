@@ -104,13 +104,15 @@ Footnotes are not sent to the model (`src/utils/refMarkers.js`). Each run of `<r
 
 ## Finding sources
 
-`/api/v2/cite` looks for sources of Korean sentences in the footnotes of the English article (`src/services/citeService.js`). The result is a suggestion: the user has to open the source and check it.
+`/api/v2/cite` looks for sources of Korean sentences in the footnotes of the English, Japanese or Chinese article (`src/services/citeService.js`), one of them for each search. The result is a suggestion: the user has to open the source and check it.
 
-- The English article is split into sentences (`src/utils/citeSentences.js`). The models only name the sentences that say the same, with a verdict (`src/utils/citeMatch.js`); the footnotes are copied from the article, so a model cannot invent one.
+- The article is split into sentences (`src/utils/citeSentences.js`). The models only name the sentences that say the same, with a verdict (`src/utils/citeMatch.js`); the footnotes are copied from the article, so a model cannot invent one.
 - **Quick check**: two models at once. A sentence is a `match` only if both agree.
 - **Deep check**: runs at the same time, with thinking, and corrects the quick one. It finds about twice as many contradictions. If it fails, the quick result stays.
 - Shortened footnotes (`{{sfn}}`, `{{harvnb}}`) are written out with the book from the article's bibliography. Templates and links get their Korean names; links without a Korean page become text.
-- English footnotes that are long plain text without a template are not found: they look like explanations (see [Footnotes](#footnotes)).
+- What differs by language is in `src/utils/citeLanguages.js`: how sentences end, which sections are left out, which templates are part of a sentence, and how citations are written (dates, `和書`, `deadurl`).
+- Japanese and Chinese footnotes are rendered on the Korean Wikipedia before they are offered (`problemsOnKowiki`). One that shows an error there, also a hidden one, cannot be adopted; neither can any while the Korean Wikipedia does not answer.
+- Footnotes that are long plain text without a template are not found: they look like explanations (see [Footnotes](#footnotes)).
 
 The models are set in `CONFIG.CITE`, or with `CITE_QUICK_MODEL`, `CITE_SECOND_MODEL` and `CITE_DEEP_MODEL`.
 

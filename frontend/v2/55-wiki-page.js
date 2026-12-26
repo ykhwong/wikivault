@@ -365,7 +365,7 @@ WV.WikiPageView = class {
 		if (this.citeButton) {
 			this.citeButton.hidden = !doc.exists || doc.ns !== 0 || doc.redirect || doc.contentModel !== 'wikitext';
 			this.citeButton.disabled = !this.canEdit();
-			this.citeButton.title = this.canEdit() ? '출처가 없는 문장의 출처를 영어 위키백과 문서의 각주에서 찾기'
+			this.citeButton.title = this.canEdit() ? '출처가 없는 문장의 출처를 ' + WV.cite.SOURCE_WIKIS.map((w) => WV.cite.language(w)).join('·') + ' 위키백과 문서의 각주에서 찾기'
 				: '편집 권한이 없는 문서에는 출처를 넣을 수 없습니다';
 		}
 		this.shortDesc.render(); // may it be edited? (enwiki: a matter of the page)

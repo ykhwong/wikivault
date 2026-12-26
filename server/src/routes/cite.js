@@ -4,6 +4,7 @@ const CONFIG = require('../config');
 const { serverLogger } = require('../config/logger');
 const { hasActiveRequest, startRequest, endRequest, MAX_ACTIVE_REQUESTS_PER_USER } = require('../utils/requestTracker');
 const { citeError, readSourcePage, findSources } = require('../services/citeService');
+const { SOURCE_WIKIS } = require('../utils/citeLanguages');
 const { getCiteSuggestions } = require('../services/citeSuggestService');
 const { recordCiteEvent } = require('../services/citeEventStore');
 const {
@@ -16,7 +17,7 @@ const {
 } = require('../services/translateLimitService');
 
 // Mounted at /api/v2/cite. 출처 찾기: sources for sentences of a Korean article, from the
-// footnotes of the English one. All but suggestions need a WikiVault session token (no
+// footnotes of the English, Japanese or Chinese one. All but suggestions need a WikiVault session token (no
 // OAUTH_ENFORCE=false fallback).
 //   GET  suggestions                              -> { pages: [{ title, source }] }
 //   GET  quota                                    -> as /api/translate/quota
@@ -25,8 +26,6 @@ const {
 //   POST saved { run_id, saved }                  -> { status }
 const router = express.Router();
 
-// The trial covered the English Wikipedia only
-const SOURCE_HOSTS = new Set(['en.wikipedia.org']);
 const MAX_TEXT = 2000;
 
 // Searches of late, so that a footnote can only be reported saved by who searched:
@@ -50,7 +49,7 @@ function readRequest(body) {
   const bad = (what) => citeError(`Invalid ${what}`, 400, 'bad_request');
   if (!isTitle(title)) throw bad('title');
   if (!source || !isTitle(source.title)) throw bad('source title');
-  if (!SOURCE_HOSTS.has(source.host)) throw citeError('This source wiki is not supported.', 400, 'unsupported_source');
+  if (!SOURCE_WIKIS.has(source.host)) throw citeError('This source wiki is not supported.', 400, 'unsupported_source');
   if (!Array.isArray(sentences) || !sentences.length || sentences.length > CONFIG.CITE.MAX_SENTENCES) {
     throw bad(`sentences (1 to ${CONFIG.CITE.MAX_SENTENCES})`);
   }

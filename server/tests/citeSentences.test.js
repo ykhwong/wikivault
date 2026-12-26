@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { readSource, footnotesOf, readBibliography, expandShort, isIncomplete, describe, linkTargets, koreanRef } = require('../src/utils/citeSentences');
 const { linkMap } = require('../src/utils/refMarkers');
 const { templateMap } = require('../src/utils/textProcessor');
+const { withoutVariants, plainCitations } = require('../src/utils/citeLanguages');
 
 const texts = (wikitext) => readSource(wikitext).sentences.map((s) => s.text);
 const refsIn = (wikitext) => {
@@ -88,4 +89,55 @@ test('parameters that the Korean templates do not know are renamed or left out',
   assert.equal(korean('<ref>{{cite book |title=T |orig-date=1868 |quote=Q |trans-quote=One [a] {{nowrap|b|c}} |author-given2=J |page=3}}</ref>'),
     '<ref>{{cite book |title=T |orig-year=1868 |quote=Q |given2=J |page=3}}</ref>');
   assert.equal(korean('<ref>{{cite book|title=T|quote-page=3}}, sbn=1 | medrxiv</ref>'), '<ref>{{cite book|title=T}}, sbn=1 | medrxiv</ref>');
+});
+
+// --- Japanese and Chinese ---
+
+const textsIn = (lang, wikitext, hidden) => readSource(wikitext, lang, hidden).sentences.map((s) => s.text);
+
+test('Japanese sentences end without a space, each with its own footnotes', () => {
+  const { sentences, markers } = readSource('江戸は1603年に開府した。<ref>A</ref>1868年に東京と改称した<ref>B</ref>。人口は多い。<ref>C</ref><ref>D</ref>\n\n次の段落。', 'ja');
+  assert.deepEqual(sentences.map((s) => [s.text, s.refs.flatMap((n) => markers[n - 1].map((r) => r.inner)).join('')]),
+    [['江戸は1603年に開府した。', 'A'], ['1868年に東京と改称した。', 'B'], ['人口は多い。', 'CD'], ['次の段落。', '']]);
+});
+
+test('a sentence in quotation marks does not end the one around it, unless a footnote follows', () => {
+  assert.deepEqual(textsIn('ja', '彼は「行く。すぐ行く。」と言った。「けいおん！」とモーニング娘！は別である。終わり！次。'),
+    ['彼は「行く。すぐ行く。」と言った。', '「けいおん！」とモーニング娘！は別である。', '終わり！', '次。']);
+  assert.deepEqual(textsIn('zh', '他说：“我来了。”<ref>A</ref>然后走了。'), ['他说：“我来了。”', '然后走了。']);
+  assert.deepEqual(textsIn('ja', '閉じない「括弧。次の文。'), ['閉じない「括弧。', '次の文。']);
+});
+
+test('sections, files and templates as Japanese and Chinese pages name them', () => {
+  const ja = "[[ファイル:A.jpg|thumb|説明。]]{{仮リンク|都庁|en|X}}は{{読み仮名|新宿|しんじゅく}}にある{{要出典|date=2020年}}。\n== 歴史 ==\n古い。\n== 脚注・参考文献 ==\n本。\n=== 注釈 ===\n注。\n== 注目点 ==\n残る。\n== 外部リンク ==\n無い。";
+  assert.deepEqual(readSource(ja, 'ja', ['File', 'ファイル']).sentences.map((s) => [s.section, s.text]),
+    [['', '都庁は新宿にある。'], ['歴史', '古い。'], ['注目点', '残る。']]);
+  const zh = '[[檔案:A.jpg|thumb|說明。]]他{{bd|1452年|4月15日|1519年|5月2日}}住在{{link-en|芬奇城|Vinci|芬奇}}與{{tsl|en|Milan|米蘭}}。\n== 參考文獻 ==\n書。\n== 参考资料 ==\n书。\n== 評價 ==\n好。\n== 外部链接 ==\n无。';
+  assert.deepEqual(readSource(zh, 'zh', ['File', '檔案']).sentences.map((s) => [s.section, s.text]),
+    [['', '他1452年4月15日－1519年5月2日住在芬奇與米蘭。'], ['評價', '好。']]);
+});
+
+test('one text stays of the variants on a Chinese page', () => {
+  assert.equal(withoutVariants('用-{zh-hans:内存; zh-hant:記憶體;}-和-{A|zh-cn:软件;zh-tw:軟體}-。-{H|zh-cn:甲;zh-tw:乙}--{T|zh-cn:题}-叫-{里}-。1452年-{{x}}-', 'zh'),
+    '用内存和软件。叫里。1452年-{{x}}-');
+  assert.equal(withoutVariants('-{a}-', 'ja'), '-{a}-');
+});
+
+test('citations of Japanese and Chinese pages lose what the Korean templates do not read', () => {
+  assert.equal(plainCitations('<ref>{{Cite book|和書|author=山田|title=東京史（2018年4月版）|date=1990年|year=1990年|month=4|ncid=BN1|accessdate=2020年1月2日}}</ref>', 'ja'),
+    '<ref>{{Cite book|author=山田|title=東京史（2018年4月版）|date=1990|year=1990}}</ref>');
+  assert.equal(plainCitations('{{cite web |url=https://a.example |title=A |date=2018年4月14日 |accessdate=2022/6/4 |deadurl=yes |archiveurl=https://b.example |archivedate=2019年1月 |url-status-date=2020-01}}', 'zh'),
+    '{{cite web |url=https://a.example |title=A |date=2018-04-14|accessdate=2022-06-04|url-status=dead|archiveurl=https://b.example |archivedate=2019-01}}');
+  assert.equal(plainCitations('{{cite web|url=https://a.example|title=A|deadurl=no}}', 'zh'), '{{cite web|url=https://a.example|title=A}}');
+  assert.equal(plainCitations('<ref>{{de icon}} {{cite web|title=A|url=https://a.example|month={{cite web|title=B|month=5}}|page=2}}</ref>', 'ja'),
+    '<ref> {{cite web|title=A|url=https://a.example|page=2}}</ref>');
+  const other = '{{仮リンク|和書|en|A|date=2018年4月}} {{cite web|url=https://a.example|title=A|date=平成2年}}';
+  assert.equal(plainCitations(other, 'ja'), other);
+  const english = '<ref>{{cite web|url=https://a.example|title=A|deadurl=yes|month=May}}</ref>';
+  assert.equal(plainCitations(english, 'en'), english);
+});
+
+test('a title in Japanese or Chinese marks makes a footnote complete', () => {
+  assert.equal(isIncomplete('山田太郎『東京史』岩波書店、12頁。'), false);
+  assert.equal(isIncomplete('山田 (1990)、12頁'), true);
 });
