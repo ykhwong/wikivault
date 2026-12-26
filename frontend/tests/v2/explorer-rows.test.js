@@ -42,6 +42,7 @@ function setup({ files = {}, folder, create = null } = {}) {
 	WV.searchbox = { creatable: async () => create };
 	new Function('WV', read('65-explorer.js'))(WV);
 	const E = WV.explorer;
+	E.WV = WV;
 	const el = () => WV.h('div', {});
 	Object.assign(E, {
 		listEl: el(), pathEl: el(), upButton: {}, nsSelect: {}, searchInput: {}, fileBar: el(), pager: {}, prevButton: {}, nextButton: {}, pageLabel: {},
@@ -185,4 +186,87 @@ test('search in files: the same, and without such a folder the create row stays 
 	E.showFileItems();
 	assert.deepEqual(show(E), ['create:B', 'folder:AB', 'folder:BA', 'page:B2']);
 	assert.deepEqual(E.items.map((i) => !!i.sepBefore), [false, true, false, false]);
+});
+
+// Right click on a row (el null: beside the rows): the entries of the menu, '-' for a separator
+function menu(E, item, event = {}) {
+	let shown = null;
+	E.WV.editMenu = { openEntries: (entries, at) => { shown = { entries, at }; } };
+	E.items.forEach((it) => {
+		it.el.contains = (node) => node === it.el;
+		it.el.getBoundingClientRect = () => ({ left: 10, bottom: 50 });
+	});
+	E.onListMenu(Object.assign({ target: item ? item.el : E.listEl, button: 2, pointerType: 'mouse' }, event));
+	return shown && {
+		at: shown.at,
+		labels: shown.entries.map((e) => (e ? e.label + (e.enabled === false ? ' (x)' : '') : '-')),
+		run: (label) => shown.entries.find((e) => e && e.label === label).run()
+	};
+}
+
+// What the menus open: [uri, mode] / [uri, '번역'] / [special page, title]
+function record(E) {
+	const log = [];
+	E.WV.tabs = { open: (uri) => ({ view: {
+		requestMode: (mode) => log.push([uri, mode]),
+		requestTranslate: () => log.push([uri, '번역'])
+	} }) };
+	E.WV.special = { openAbout: (wiki, real, title) => log.push([wiki, real, title]) };
+	return log;
+}
+
+test('context menu in files: 읽기 and 원본 편집, only on pages', async () => {
+	const E = setup({ files: FILES });
+	E.load();
+	await settle();
+	const log = record(E);
+	assert.equal(menu(E, E.items[0]), null); // a folder without a page
+	assert.equal(menu(E, E.items[3]), null); // photo.png
+	const shown = menu(E, E.items[1]); // a page with a folder: the page
+	assert.deepEqual(shown.labels, ['읽기', '원본 편집']);
+	assert.equal(E.selected, 1);
+	shown.run('읽기');
+	shown.run('원본 편집');
+	assert.deepEqual(log, [['local:///A.wiki', 'read'], ['local:///A.wiki', 'source']]);
+});
+
+test('context menu: the menu key opens that of the selected row, a click beside the rows none', async () => {
+	const E = setup({ files: FILES });
+	E.load();
+	await settle();
+	assert.equal(menu(E, null, { button: 0 }), null); // nothing selected
+	E.select(2, false);
+	assert.equal(menu(E, null), null);
+	assert.equal(menu(E, null, { button: 0, pointerType: 'touch' }), null);
+	assert.deepEqual(menu(E, null, { button: 0 }).at, { clientX: 34, clientY: 50 });
+});
+
+test('context menu in the wiki space', async () => {
+	const E = setup({ folder: {
+		entries: [{ name: 'Page', title: '사용자:Page', folder: false, redirect: false }], self: null, next: null
+	} });
+	E.load();
+	await settle();
+	const log = record(E);
+	let translates = false;
+	E.WV.translate = { supports: () => translates };
+	const shown = menu(E, E.items[0]);
+	assert.deepEqual(shown.labels, ['읽기', '원본 편집', '시각 편집', '번역 (x)', '-', '역사', '가리키는 문서']);
+	['읽기', '원본 편집', '시각 편집', '역사', '가리키는 문서'].forEach(shown.run);
+	const uri = 'wiki://kowiki/사용자:Page';
+	assert.deepEqual(log, [[uri, 'read'], [uri, 'source'], [uri, 'visual'],
+		['kowiki', 'History', '사용자:Page'], ['kowiki', 'Whatlinkshere', '사용자:Page']]);
+
+	// Another wiki: 번역, and 시각 편집 only in its namespaces
+	translates = true;
+	E.WV.wiki.isHome = () => false;
+	E.state.wiki = 'enwiki';
+	E.items[0].uri = 'wiki://enwiki/사용자:Page';
+	assert.deepEqual(menu(E, E.items[0]).labels.slice(2, 4), ['시각 편집', '번역']);
+	E.state.ns = 10;
+	const template = menu(E, E.items[0]);
+	assert.deepEqual(template.labels.slice(2, 4), ['시각 편집 (x)', '번역']);
+	log.length = 0;
+	template.run('번역');
+	assert.deepEqual(log, [['wiki://enwiki/사용자:Page', '번역']]);
 });

@@ -31,7 +31,7 @@
  * 40-dialogs.js     OOUI dialogs inside the full-screen UI
  * 41-menu.js        Menu bar
  * 45-browser-guards.js  No leaving by the browser's back button, no browser context menu, no dragging of the interface
- * 46-context-menu.js  WikiVault's own context menu: 잘라내기 / 복사 / 붙여넣기, and links; also draws that of the tabs
+ * 46-context-menu.js  WikiVault's own context menu: 잘라내기 / 복사 / 붙여넣기, and links; also draws those of the tabs and the explorer
  *   47-edit-bar.js    편집 in the menu bar: the same, 실행 취소, 찾기, 바꾸기, 모두 선택…
  * 50-tabs.js        Tabs and their context menu, URL hash, beforeunload
  * 51-tab-views.js   Tab contents (placeholder for types not built yet)

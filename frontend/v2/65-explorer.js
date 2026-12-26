@@ -27,6 +27,9 @@
 //   en, ja, zh all there / two of them / fewer; priority()).
 //   Click or Enter: own tab, in read mode; ↑/↓: preview tab (debounced); →: into the
 //   folder; ← or Backspace: the folder above.
+//   Right click (the menu key, a long press on Android) on a page: 읽기, 원본 편집, and in
+//   the wiki space 시각 편집, 번역 (greyed where the wiki has none), 역사, 가리키는 문서.
+//   Rows that are no page (folders only, other files, "X 문서 만들기") have no menu.
 //   Searched name with no page (wiki: the exact title, redirects count as pages) or no
 //   file (local, cloud: the name, case aside) of its own yet: a first row "X 문서 만들기"
 //   opens it as a new page (wiki: source mode, WV.searchbox.createPage; greyed without
@@ -133,7 +136,8 @@ WV.explorer = {
 			role: 'listbox',
 			tabindex: '0',
 			'aria-label': '문서 목록',
-			onkeydown: (e) => this.onListKey(e)
+			onkeydown: (e) => this.onListKey(e),
+			oncontextmenu: (e) => this.onListMenu(e)
 		});
 		this.prevButton = WV.h('button', { type: 'button', class: 'wv2-icon-button', title: '이전', 'aria-label': '이전', onclick: () => this.prevPage() }, '◀');
 		this.nextButton = WV.h('button', { type: 'button', class: 'wv2-icon-button', title: '다음', 'aria-label': '다음', onclick: () => this.nextPage() }, '▶');
@@ -1090,6 +1094,59 @@ WV.explorer = {
 		const existed = !!WV.tabs.findByUri(uri);
 		const tab = WV.tabs.open(uri);
 		if (tab && !existed && tab.view.requestMode) tab.view.requestMode('read');
+	},
+
+	// --- Context menu ---
+
+	/** Right click on a row; the menu key opens the menu of the selected row, under it */
+	onListMenu(e) {
+		let index = this.items.findIndex((it) => it.el && it.el.contains(e.target));
+		let at = e;
+		if (index === -1) {
+			// Beside the rows: only the menu key means the selected one (button 2: the mouse)
+			if (e.target !== this.listEl || e.button === 2 || e.pointerType === 'touch' || !this.items[this.selected]) return;
+			index = this.selected;
+			const rect = this.items[index].el.getBoundingClientRect();
+			at = { clientX: rect.left + 24, clientY: rect.bottom };
+		}
+		const entries = this.menuEntries(this.items[index]);
+		if (!entries) return;
+		clearTimeout(this.previewTimer);
+		this.select(index, false);
+		WV.editMenu.openEntries(entries, at);
+	},
+
+	/** @returns {(Object|null)[]|null} for WV.editMenu.openEntries(); null: no menu (not a page) */
+	menuEntries(item) {
+		if (item.kind !== 'page' && item.kind !== 'both') return null;
+		const { space, wiki, ns } = this.state;
+		const uri = item.uri || WV.uri.wiki(wiki, item.title);
+		const entries = [
+			{ label: '읽기', run: () => this.openMode(uri, 'read') },
+			{ label: '원본 편집', run: () => this.openMode(uri, 'source') }
+		];
+		if (space !== 'wiki') return entries;
+		const visual = WV.wiki.isHome(wiki) || (WV.CONST.WIKIS[wiki].visual || []).includes(ns);
+		return entries.concat([
+			{ label: '시각 편집', enabled: visual, run: () => this.openMode(uri, 'visual') },
+			{
+				label: '번역',
+				enabled: WV.translate.supports(wiki),
+				run: () => {
+					const tab = WV.tabs.open(uri);
+					if (tab && tab.view.requestTranslate) tab.view.requestTranslate();
+				}
+			},
+			null,
+			{ label: '역사', run: () => WV.special.openAbout(wiki, 'History', item.title) },
+			{ label: '가리키는 문서', run: () => WV.special.openAbout(wiki, 'Whatlinkshere', item.title) }
+		]);
+	},
+
+	/** A page in its own tab, in that mode, also when the tab is open already (unsaved changes are kept) */
+	openMode(uri, mode) {
+		const tab = WV.tabs.open(uri);
+		if (tab && tab.view.requestMode) tab.view.requestMode(mode);
 	},
 
 	onListKey(e) {

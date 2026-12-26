@@ -8,7 +8,8 @@
 //   WV.editMenu.forTerminal(term)                              (67-terminal.js)
 //   WV.editMenu.forFrame(iframe)    the wiki's editors and pages in frames
 //                                   (54-frame-editor.js, 56-special.js)
-//   WV.editMenu.openEntries(entries, e)   a menu of other actions: the tabs' (50-tabs.js)
+//   WV.editMenu.openEntries(entries, e)   a menu of other actions: the tabs' (50-tabs.js),
+//                                   the explorer's (65-explorer.js)
 // The menu bar's 편집 works on the same targets: 47-edit-bar.js.
 // On a link in a text to read: open it in a new tab, copy its address.
 //
@@ -233,11 +234,13 @@ WV.editMenu = {
 
 	/**
 	 * A menu of actions that have nothing to do with a text, at the pointer
-	 * @param {Object[]} entries [{ label, enabled?: bool (default true), run() }]
-	 * @param {MouseEvent} e the contextmenu event (of this document, not of a frame's)
+	 * @param {(Object|null)[]} entries [{ label, enabled?: bool (default true), run() }]; null: a separator
+	 * @param {MouseEvent|{clientX, clientY}} e the contextmenu event (of this document, not of a frame's), or a place
 	 */
 	openEntries(entries, e) {
-		this.show(entries.map((item) => this.entry(item.label, null, item.enabled !== false, item.run)), document, e);
+		this.show(entries.map((item) => (item
+			? this.entry(item.label, null, item.enabled !== false, item.run)
+			: WV.h('div', { class: 'wv2-menu-separator', role: 'separator' }))), document, e);
 	},
 
 	entry(label, shortcut, enabled, run) {

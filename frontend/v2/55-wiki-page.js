@@ -195,12 +195,10 @@ WV.WikiPageView = class {
 			class: 'wv2-tab-action',
 			href,
 			title,
-			onclick: async (e) => {
+			onclick: (e) => {
 				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 				e.preventDefault();
-				// The wiki's own name (특수:역사), so the same page is always the same tab
-				await WV.special.aliases(this.wiki).catch(() => {});
-				WV.tabs.open(WV.special.uri(this.wiki, real, this.doc ? this.doc.title : this.pageTitle));
+				WV.special.openAbout(this.wiki, real, this.doc ? this.doc.title : this.pageTitle);
 			}
 		}, label);
 	}
@@ -324,7 +322,12 @@ WV.WikiPageView = class {
 			this.outline.textChanged();
 			if (this.requestedSection) await this.editSection(this.requestedSection);
 		} else if (!this.requestedSection || !await this.editSection(this.requestedSection)) {
-			await this.setMode(this.requestedMode || 'read');
+			let mode = this.requestedMode || 'read';
+			if (mode === 'visual' && !this.hasVisual) {
+				WV.notify(this.title + ': ' + this.noVisualReason() + '.');
+				mode = 'read';
+			}
+			await this.setMode(mode);
 		}
 		this.requestedSection = null;
 	}
@@ -1009,12 +1012,22 @@ WV.WikiPageView = class {
 	}
 
 	/**
-	 * Mode asked for from outside (terminal: open → read, vi → source). Before the
-	 * page has loaded it becomes the first mode; a restored draft stays in source.
+	 * Mode asked for from outside (terminal: open → read, vi → source; the explorer's
+	 * context menu). Before the page has loaded it becomes the first mode; a restored
+	 * draft stays in source. A page without the visual editor stays as it is (read mode
+	 * at first), and the user is told why.
 	 */
 	requestMode(mode) {
-		if (this.doc && this.mode) this.setMode(mode);
-		else this.requestedMode = mode;
+		if (!this.doc || !this.mode) this.requestedMode = mode;
+		else if (mode === 'visual' && !this.hasVisual) WV.notify(this.title + ': ' + this.noVisualReason() + '.');
+		else this.setMode(mode);
+	}
+
+	/** Why the page (loaded, hasVisual false) cannot be edited in the visual editor */
+	noVisualReason() {
+		if (!this.canEdit()) return '편집 권한이 없습니다';
+		return this.doc.contentModel !== 'wikitext' ? '위키텍스트 문서가 아니어서 시각 편집기를 쓸 수 없습니다'
+			: '이 위키에서는 이 이름공간의 문서에 시각 편집기를 쓰지 않습니다';
 	}
 
 	updateModeButtons() {
@@ -1028,9 +1041,7 @@ WV.WikiPageView = class {
 		this.modeButtons.source.textContent = this.canEdit() || !this.doc ? '원본 편집' : '원본 보기';
 		if (this.doc && !this.hasVisual) {
 			this.modeButtons.visual.disabled = true;
-			this.modeButtons.visual.title = !this.canEdit() ? '편집 권한이 없습니다'
-				: this.doc.contentModel !== 'wikitext' ? '위키텍스트 문서가 아니어서 시각 편집기를 쓸 수 없습니다'
-					: '이 위키에서는 이 이름공간의 문서에 시각 편집기를 쓰지 않습니다';
+			this.modeButtons.visual.title = this.noVisualReason();
 		}
 		this.previewButton.hidden = this.mode !== 'source' || this.doc.contentModel !== 'wikitext';
 		this.previewButton.classList.toggle('wv2-selected', this.previewVisible);

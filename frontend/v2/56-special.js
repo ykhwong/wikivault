@@ -125,6 +125,23 @@ WV.special = {
 		return WV.uri.wiki(wiki, this.title(wiki, real, sub, query));
 	},
 
+	/**
+	 * Opens a special page about a page as a tab: real 'History' or 'Whatlinkshere'.
+	 * Special page URIs end the subpage at '?' (split), which would name another page
+	 * (누구? -> 누구): such a title goes in the form's own parameter, or for the history,
+	 * which has none, to a browser tab.
+	 */
+	async openAbout(wiki, real, title) {
+		const question = title.includes('?');
+		if (question && real === 'History') {
+			WV.openExternal(WV.wikiUrl(wiki, title, { action: 'history' }));
+			return;
+		}
+		// The wiki's own name (특수:역사), so the same page is always the same tab
+		await this.aliases(wiki).catch(() => {});
+		WV.tabs.open(question ? this.uri(wiki, real, '', { target: title }) : this.uri(wiki, real, title));
+	},
+
 	/** The page on the wiki itself (for "open in a browser tab") */
 	url(wiki, parts) {
 		const q = new URLSearchParams(parts.query);
