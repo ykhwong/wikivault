@@ -54,6 +54,7 @@ WV.WikiPageView = class {
 		this.started = false;
 		this.hasVisual = false; // can the visual editor be used?
 		this.origin = null;     // where the draft's additions come from (see above)
+		this.onLoaded = [];     // what waits for the page (whenLoaded)
 		this.text = '';         // the text while there is no source editor yet (getText)
 		this.editor = null;     // WV.SourceEditor of the whole text
 		this.section = null;    // the section edited alone (openSection), with its own editor
@@ -174,6 +175,8 @@ WV.WikiPageView = class {
 		this.banner = WV.h('div', { class: 'wv2-page-banner', hidden: true });
 		// "… 섹션만 편집하고 있습니다" over the editors
 		this.sectionNote = WV.h('div', { class: 'wv2-page-banner wv2-section-note', hidden: true });
+		// What to do next, after something was finished here (61-next-card.js)
+		this.nextNote = WV.h('div', { class: 'wv2-page-banner wv2-next-card', role: 'status', hidden: true });
 		this.readEl = WV.h('div', { class: 'wv2-wiki-page wv2-page-surface', hidden: true });
 		this.sourceEl = WV.h('div', { class: 'wv2-source-split wv2-page-surface', hidden: true });
 		this.frameEl = WV.h('div', { class: 'wv2-frame-host wv2-page-surface', hidden: true }); // visual editor
@@ -182,7 +185,7 @@ WV.WikiPageView = class {
 		this.statusEl = WV.h('div', { class: 'wv2-wiki-page' },
 			WV.h('div', { class: 'wv2-wiki-status' }, WV.loading.bar()));
 		panel.classList.add('wv2-page-panel');
-		panel.append(this.redirectNote, this.categoryBar.el, this.banner, this.sectionNote, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
+		panel.append(this.nextNote, this.redirectNote, this.categoryBar.el, this.banner, this.sectionNote, this.statusEl, this.readEl, this.sourceEl, this.frameEl);
 		this.updateModeButtons();
 	}
 
@@ -286,11 +289,13 @@ WV.WikiPageView = class {
 			this.statusEl.hidden = false;
 			this.statusEl.firstChild.textContent = '문서를 불러오지 못했습니다. (' + String((e && e.message) || e) + ')';
 			this.outline.showMessage('문서를 불러오지 못했습니다.');
+			this.onLoaded = [];
 			return;
 		}
 		this.setDoc(doc);
 		this.base = doc;
 		this.baseText = doc.text;
+		this.onLoaded.splice(0).forEach((run) => run());
 		this.showLangs(doc);
 
 		this.text = doc.text;
@@ -487,6 +492,21 @@ WV.WikiPageView = class {
 
 	sectionNotFound(name, title) {
 		return WV.dialog.alert('"' + name + '" 제목을 원본 위키텍스트에서 찾지 못했습니다. 틀이 만든 제목이거나, 그 사이에 바뀌었을 수 있습니다.', { title });
+	}
+
+	/** Runs run() now, or once the page has been read (never, if that fails) */
+	whenLoaded(run) {
+		if (this.doc) run();
+		else this.onLoaded.push(run);
+	}
+
+	/** 번역 asked for from another tab (59-suggestions.js), maybe before this one has loaded */
+	requestTranslate() {
+		this.whenLoaded(() => {
+			// The dialog comes over the page while it is being shown, unless the user went elsewhere
+			const active = WV.tabs.active();
+			if (active && active.view === this) WV.translate.start(this);
+		});
 	}
 
 	/** Asked for from another tab, maybe before this one has loaded (as requestMode) */
@@ -1305,13 +1325,17 @@ WV.WikiPageView = class {
 
 	/**
 	 * The additions are in the page now: 토론 문서에 번역된 문서 틀 부착 (72-preferences.js), and
-	 * for the statistics, which footnotes of 출처 찾기 (59-cite.js). text: as saved, null: not known
+	 * for the statistics, which footnotes of 출처 찾기 (59-cite.js). Then something else to do is
+	 * offered (61-next-card.js). text: as saved, null: not known; changed: is there a new revision?
 	 */
-	originSaved(text) {
+	originSaved(text, changed = true) {
 		const origin = this.origin;
 		this.origin = null;
 		if (origin && origin.cite) WV.cite.reportSaved(origin.cite, text);
 		if (origin && origin.source) WV.preferences.attachTemplate(this.uri, origin.source);
+		if (!origin || !changed || !WV.isHomeArticle(this.uri)) return;
+		if (origin.cite) WV.suggestions.finish(this.wiki, this.pageTitle);
+		WV.nextCard.offer(this, '\'' + this.pageTitle + '\' ' + (origin.source || !origin.cite ? '문서를 보강했습니다.' : '문서에 출처를 더했습니다.'));
 	}
 
 	/** The wiki asks for a CAPTCHA, which only its own save dialog (visual editor) can show */
@@ -1350,7 +1374,7 @@ WV.WikiPageView = class {
 
 	async afterSave(text, result) {
 		await WV.drafts.remove(this.uri);
-		this.originSaved(text);
+		this.originSaved(text, !result.nochange);
 		clearTimeout(this.draftTimer);
 		this.banner.hidden = true;
 		this.baseText = text;

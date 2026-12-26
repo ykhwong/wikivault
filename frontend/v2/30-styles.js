@@ -1037,6 +1037,12 @@ ${WV.wikiNightCss('os')}
 	border-bottom: 1px solid var(--wv2-border);
 }
 .wv2-page-banner > span { flex: 1; }
+/* What to do next, after something was finished on the page (61-next-card.js) */
+.wv2-next-card { flex-wrap: wrap; padding: 10px 12px; background: var(--wv2-current-bg); color: var(--wv2-fg); }
+.wv2-next-card > span { flex: 1 1 260px; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.wv2-next-text { margin-top: 2px; font-size: 14px; }
+.wv2-next-small { color: var(--wv2-fg-muted); font-size: 12px; }
+.wv2-next-picture { flex: none; width: 64px; height: 48px; object-fit: cover; }
 /* "X에서 넘어왔습니다" (a followed redirect) */
 .wv2-redirect-note a { color: inherit; font-weight: 600; text-decoration: underline; }
 .wv2-catbar {
@@ -1255,8 +1261,37 @@ ${WV.SECTION_ICON_CSS}
 
 /* Welcome tab */
 .wv2-welcome { container-type: inline-size; max-width: 1240px; margin: 0 auto; padding: 48px 40px; }
-.wv2-welcome h1 { margin: 0 0 4px; font-size: 28px; font-weight: 400; border: 0; font-family: inherit; color: var(--wv2-fg); }
-.wv2-welcome-sub { margin: 0 0 32px; color: var(--wv2-fg-muted); font-size: 15px; }
+.wv2-welcome h1 { word-break: keep-all; margin: 0 0 4px; font-size: 28px; font-weight: 400; border: 0; font-family: inherit; color: var(--wv2-fg); }
+.wv2-welcome-sub { margin: 0; color: var(--wv2-fg-muted); font-size: 15px; }
+.wv2-welcome-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; margin: 0 0 28px; }
+.wv2-welcome-views { flex: none; }
+.wv2-welcome-views .wv2-seg-button { flex: none; padding: 0 14px; }
+.wv2-welcome [hidden] { display: none; }
+/* 추천 카드. The start of a card is the button in color; its body keeps a height, so that the
+   buttons stay under the pointer when the next one comes */
+.wv2-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 20px; }
+.wv2-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 20px; border: 1px solid var(--wv2-border); border-radius: var(--wv2-radius); }
+.wv2-welcome .wv2-card-label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--wv2-fg-muted); font-size: 13px; }
+.wv2-card .wv2-link-button { flex: none; font-size: 12px; }
+.wv2-card-body { position: relative; flex: 1; min-height: 290px; }
+.wv2-card-turning { opacity: 0.5; }
+.wv2-card-picture { display: flex; align-items: center; justify-content: center; height: 180px; margin: 0 0 12px; background: var(--wv2-sidebar-bg); color: var(--wv2-fg-muted); overflow: hidden; }
+.wv2-card-picture img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+#wv2-root .wv2-card-quote { display: flex; align-items: center; box-sizing: border-box; min-height: 180px; margin: 0 0 12px; padding: 8px 0 8px 16px; border: 0; border-left: 3px solid var(--wv2-accent); color: var(--wv2-fg); font-size: 18px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.wv2-card-body p { margin: 0 0 4px; }
+.wv2-card-body .wv2-card-title { font-size: 18px; font-weight: 600; }
+.wv2-card-text { font-size: 14px; }
+.wv2-card-facts { color: var(--wv2-fg-muted); font-size: 12px; }
+.wv2-card-machine { margin-left: 6px; color: var(--wv2-fg-muted); font-size: 11px; white-space: nowrap; }
+.wv2-card-status { color: var(--wv2-fg-muted); }
+.wv2-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wv2-card-actions .wv2-button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; }
+#wv2-root .wv2-card-start { border-color: var(--wv2-selection-bg); background: var(--wv2-selection-bg); color: var(--wv2-selection-fg); font-weight: 600; }
+#wv2-root .wv2-card-start:not(:disabled):hover { background: var(--wv2-selection-bg); filter: brightness(1.1); }
+.wv2-welcome-drafts { margin-top: 28px; }
+#wv2-root .wv2-draft-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-welcome-drafts .wv2-welcome-note { flex: none; }
+.wv2-welcome .wv2-welcome-footer { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--wv2-border); }
 /* The links beside 번역 제안 and 출처 제안, or above them, so that those two stay side by side */
 .wv2-welcome-columns { display: grid; gap: 32px; }
 .wv2-welcome-columns > section { columns: 240px 2; }

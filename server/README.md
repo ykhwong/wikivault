@@ -21,7 +21,7 @@ Keep `frontend/` next to `server/`: the server reads the frontend scripts from t
    | Setting | Needed for |
    | --- | --- |
    | `GEMINI_API_KEY` | AI translation and drafts |
-   | `GOOGLE_API_KEY` | Fast translation |
+   | `GOOGLE_API_KEY` | Fast translation, descriptions of suggested pages |
    | `OAUTH_CONSUMER_KEY`, `OAUTH_CONSUMER_SECRET`, `OAUTH_CALLBACK_URL` | Login, which AI translation, cloud files and statistics require |
    | `SESSION_SECRET` | Keeping users logged in when the server restarts |
    | `DB_NAME` | Translation history, statistics and cloud files; see [Database](./docs/database.md) |
@@ -117,6 +117,14 @@ Footnotes are not sent to the model (`src/utils/refMarkers.js`). Each run of `<r
 The models are set in `CONFIG.CITE`, or with `CITE_QUICK_MODEL`, `CITE_SECOND_MODEL` and `CITE_DEEP_MODEL`.
 
 Searches are counted apart from translations, in `cite_usage.json`. A tier in CheckPageJSON can set `max_cite_calls_per_day`, and the settings `default_max_cite_calls_per_day`; without them, the number for translations applies.
+
+## Suggested pages
+
+The pages suggested for translation are linked from the English main page and current events, and have no Korean article (`fetchSuggestedPages` in `src/services/wikiService.js`). Every hour the lists are read again, and then what each page is about (`src/services/suggestDescriptionService.js`), for the cards of v2's welcome tab:
+
+- Wikidata's Korean description is used if there is one. Few of these pages have one.
+- Otherwise the English short description is translated by Google (`GOOGLE_API_KEY`), not Gemini. All new ones go in one request (up to 100 descriptions or 8,000 characters each); those translated before are kept in memory, so an hour without new pages needs none.
+- If the translation fails, the English description is shown and it is tried again an hour later. The lists do not wait for any of this.
 
 ## Tests
 

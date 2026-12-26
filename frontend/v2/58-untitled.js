@@ -477,7 +477,9 @@ WV.UntitledView = class {
 		const uri = await WV.saveAs(source.text, source);
 		if (!uri) return false;
 		await this.discard();
-		WV.tabs.open(uri);
+		const tab = WV.tabs.open(uri);
+		// A new translation: how it becomes an article (61-next-card.js)
+		if (this.meta.translation && !this.meta.supplement && tab && tab.view.whenLoaded) WV.nextCard.guide(tab.view);
 		return true;
 	}
 
@@ -668,7 +670,7 @@ WV.saveTo = async (uri, text, options) => {
 		summary = [attribution, choice.summary].filter(Boolean).join(' ');
 		minor = choice.minor;
 	}
-	const result = await space.write(uri, text, { summary, minor, base: doc });
+	const result = await space.write(uri, text, { summary, minor, base: doc, tags: options.noArticle ? 'wikivault' : null });
 	WV.notify(result.nochange ? label + ': 바뀐 내용이 없습니다.' : label + ' 에 저장했습니다.');
 	if (options.afterSave) options.afterSave(uri);
 	return true;

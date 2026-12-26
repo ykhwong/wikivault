@@ -3,7 +3,8 @@ const CONFIG = require('./config');
 const { serverLogger } = require('./config/logger');
 const { corsMiddleware, originCheckMiddleware, securityHeadersMiddleware } = require('./middleware/cors');
 const { authenticate, requireUser } = require('./middleware/auth');
-const { fetchSuggestedPages } = require('./services/wikiService');
+const { fetchSuggestedPages, getCachedSuggestedPages } = require('./services/wikiService');
+const { describeSuggestedPages } = require('./services/suggestDescriptionService');
 const { getCiteSuggestions } = require('./services/citeSuggestService');
 
 // Routes
@@ -60,8 +61,14 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: message });
 });
 
+// The lists first: they can be shown while the descriptions are looked up
+async function updateSuggestedPages() {
+  await fetchSuggestedPages();
+  await describeSuggestedPages(getCachedSuggestedPages());
+}
+
 // Initial data load
-fetchSuggestedPages().then(() =>
+updateSuggestedPages().then(() =>
   serverLogger.info('Initial suggested pages fetch completed')
 ).catch(e =>
   serverLogger.error('Initial suggested pages fetch failed:', e)
@@ -71,6 +78,6 @@ fetchSuggestedPages().then(() =>
 getCiteSuggestions();
 
 // Periodic update
-setInterval(fetchSuggestedPages, CONFIG.UPDATE_INTERVAL);
+setInterval(updateSuggestedPages, CONFIG.UPDATE_INTERVAL);
 
 module.exports = app; 

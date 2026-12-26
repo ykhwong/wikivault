@@ -280,11 +280,14 @@ WV.publish = {
 		const newUri = WV.uri.wiki(view.wiki, newTitle);
 		WV.notify('"' + newTitle + '" 항목으로 게시했습니다.', { type: 'success' });
 		if (result['talkmove-errors']) WV.notify('토론 문서는 옮기지 못했습니다.', { type: 'error' });
-		WV.termCommands.retarget(view.uri, newUri);
+		await WV.termCommands.retarget(view.uri, newUri);
 		if (choice.source) {
 			if (choice.interwiki) await this.linkInterwiki(choice.sourceWiki, choice.source, newTitle);
 			WV.preferences.attachTemplate(newUri, { wiki: choice.sourceWiki, title: choice.source });
+			WV.suggestions.finish(choice.sourceWiki, choice.source);
 		}
+		// Last, behind the messages: something else to do (61-next-card.js)
+		WV.nextCard.offerAt(newUri, '🎉 \'' + newTitle + '\' 문서를 게시했습니다.');
 	},
 
 	/**

@@ -27,7 +27,7 @@ function setup(data, { fail = false, onFetch } = {}) {
 	};
 	const fetch = async () => ({ ok: true, json: async () => data });
 	const quiet = { warn() {} };
-	new Function('WV', 'fetch', 'console', read('60-welcome.js'))(WV, fetch, quiet);
+	new Function('WV', 'fetch', 'console', read('59-suggestions.js') + '\n;\n' + read('60-welcome.js'))(WV, fetch, quiet);
 	const view = new WV.WelcomeView();
 	view.listEl = WV.h('ul');
 	return { WV, view, batches };

@@ -4,18 +4,19 @@ const { APIError } = require('../utils/errors');
 const { getActiveRequests } = require('../utils/requestTracker');
 const { getQueueStatus } = require('../utils/rateLimiter');
 const { getCachedSuggestedPages } = require('../services/wikiService');
+const { getDescriptions } = require('../services/suggestDescriptionService');
 const { getFileData } = require('../services/fileService');
 const { serverLogger } = require('../config/logger');
 
 const router = express.Router();
 
-// Recommended pages
+// Recommended pages, and what they are about (v2 only; v1 reads the lists it knows)
 router.get("/get-suggested-pages", (req, res) => {
   const cachedSuggestedPages = getCachedSuggestedPages();
   if (!cachedSuggestedPages) {
     return res.status(503).json({ error: "Data not ready yet. Please try again later." });
   }
-  res.json(cachedSuggestedPages);
+  res.json({ ...cachedSuggestedPages, descriptions: getDescriptions() });
 });
 
 // JS deployment file content

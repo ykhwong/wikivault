@@ -374,13 +374,11 @@ WV.termCommands = {
 	},
 
 	/** After mv: an open tab of the old name (without unsaved changes) shows the new one */
-	retarget(oldUri, newUri) {
+	async retarget(oldUri, newUri) {
 		const tab = WV.tabs.findByUri(oldUri);
 		if (!tab || tab.dirty) return;
 		const active = WV.tabs.activeId === tab.id;
-		WV.tabs.close(tab.id).then((closed) => {
-			if (closed) WV.tabs.open(newUri, { activate: active });
-		});
+		if (await WV.tabs.close(tab.id)) WV.tabs.open(newUri, { activate: active });
 	},
 
 	async cp(term, args) {

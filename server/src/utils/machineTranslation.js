@@ -833,4 +833,4 @@ function joins(before, next) {
   return ENDING_RE.test(text);
 }
 
-module.exports = { MachineTranslation, fileOptionReader, fitParticle };
+module.exports = { MachineTranslation, fileOptionReader, fitParticle, escapeHtml, decodeHtml };

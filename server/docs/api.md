@@ -26,7 +26,7 @@ OAuth access tokens are not stored.
 | `POST /api/fast-translate` | public | Machine translation (`GOOGLE_API_KEY`) |
 | `POST /api/create` | login | Draft generation, streamed (Gemini) |
 | `POST /api/get-source-info` | login | Page title and final address of an external URL |
-| `GET /api/get-suggested-pages` | public | Suggested pages to translate, refreshed every hour |
+| `GET /api/get-suggested-pages` | public | Suggested pages to translate, refreshed every hour: titles in `bothJaZh`, `eitherJaZh` and `multiLang`, and `descriptions` by title, `{ en, ko?, machine? }` (`machine`: `ko` is a machine translation; see [Suggested pages](../README.md#suggested-pages)). v1 reads only the titles |
 | `GET /api/status` | public | Active requests and Gemini queues |
 
 `source_host` in the body of `/api/translate` names the source Wikipedia, such as `fr.wikipedia.org`. Any Wikipedia except the Korean one works; the default is `en.wikipedia.org`.

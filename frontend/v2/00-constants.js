@@ -26,6 +26,7 @@
  * 29-recent-changes.js  Rows of the 최근 바뀜 sidebar, most viewed articles (pure; tested)
  * 29-short-desc-text.js  {{Short description}} in wikitext, edit summaries (pure; tested)
  * 29-supplement-text.js  Putting translated additions into a Korean page: places, footnotes, categories (pure; tested)
+ * 29-welcome-cards.js  What the cards of the welcome tab show: pages, sentences, drafts (pure; tested)
  * 30-styles.js      CSS
  * 40-dialogs.js     OOUI dialogs inside the full-screen UI
  * 41-menu.js        Menu bar
@@ -54,10 +55,12 @@
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
  * 59-cite.js        출처 찾기 tab: footnotes of the linked English article for sentences without a source
+ * 59-suggestions.js What to do next: pages to translate, sentences without a source (welcome tab, 61-next-card.js)
  * 59-supplement.js  기존 한국어 문서 보강: only what a Korean page lacks is translated and added to it
  * 59-translate-quota.js  AI translations and searches for sources left today (status bar)
  * 59-translate.js   Translation of other Wikipedias' pages into Korean (server AI, streamed into an untitled tab)
- * 60-welcome.js     Welcome tab
+ * 60-welcome.js     Welcome tab: 추천 카드 (one page to translate, one sentence without a source) or 전체 목록
+ * 61-next-card.js   Bar over a page: another suggestion once an article was published, how a saved translation becomes one
  * 64-recent-changes.js  최근 바뀜 sidebar (right): live recent changes of kowiki, most viewed articles
  * 65-explorer.js    Explorer (sidebar)
  * 66-term-fs.js     Terminal paths across spaces (kowiki:/일반/컴퓨터.wiki, local:/...)
@@ -192,6 +195,7 @@ WV.CONST = {
 		CHANGES_WIDTH: 'wikivault2_changes_width',
 		CHANGES_BOTS: 'wikivault2_changes_bots',
 		CHANGES_WIKIDATA: 'wikivault2_changes_wikidata',
+		WELCOME_VIEW: 'wikivault2_welcome_view', // 'cards' | 'list'
 		TOP_ARTICLES: 'wikivault2_top_articles',
 		TOP_ARTICLES_COLLAPSED: 'wikivault2_top_articles_collapsed'
 	},

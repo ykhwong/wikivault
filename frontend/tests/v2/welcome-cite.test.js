@@ -11,7 +11,7 @@ const read = (name) => fs.readFileSync(path.join(__dirname, '../../v2', name), '
 function setup(answer) {
 	const urls = [];
 	const opened = [];
-	const WV = new Function(read('00-constants.js') + '\nreturn WV;')();
+	const WV = new Function(read('00-constants.js') + '\n' + read('29-welcome-cards.js') + '\nreturn WV;')();
 	WV.uri = { internal: (name) => 'wv://' + name };
 	WV.h = (tag, attrs, ...children) => ({
 		tag, attrs, children,
@@ -20,7 +20,7 @@ function setup(answer) {
 	WV.cite = { uri: (title) => 'wv://cite/' + title };
 	WV.tabs = { openLink: (uri) => opened.push(uri) };
 	const fetch = async (url) => { urls.push(url); return answer(); };
-	new Function('WV', 'fetch', 'console', read('60-welcome.js'))(WV, fetch, { warn() {} });
+	new Function('WV', 'fetch', 'console', read('59-suggestions.js') + '\n;\n' + read('60-welcome.js'))(WV, fetch, { warn() {} });
 	const view = new WV.WelcomeView();
 	view.listEl = WV.h('ul');
 	view.citeListEl = WV.h('ul');
