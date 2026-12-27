@@ -23,6 +23,7 @@
  * 29-category-sort.js  Category member groups (first letters) and count lines (pure; tested)
  * 29-category-text.js  Category links in wikitext: find, take out, change, add; edit summaries (pure; tested)
  * 29-cite-text.js   Sentences without a source in a Korean page, putting footnotes behind them (pure; tested)
+ * 29-page-info.js   Lines of 문서 정보, addresses of the XTools API (pure; tested)
  * 29-recent-changes.js  Rows of the 최근 바뀜 sidebar, most viewed articles (pure; tested)
  * 29-short-desc-text.js  {{Short description}} in wikitext, edit summaries (pure; tested)
  * 29-supplement-text.js  Putting translated additions into a Korean page: places, footnotes, categories (pure; tested)
@@ -63,6 +64,7 @@
  * 59-translate.js   Translation of other Wikipedias' pages into Korean (server AI, streamed into an untitled tab)
  * 60-welcome.js     Welcome tab: 추천 카드 (one page to translate, one sentence without a source) or 전체 목록
  * 61-next-card.js   Bar over a page: another suggestion once an article was published, how a saved translation becomes one
+ * 64-page-info.js   문서 정보 at the bottom of the right sidebar: XTools' statistics of the active tab's page
  * 64-recent-changes.js  최근 바뀜 sidebar (right): live recent changes of kowiki, most viewed articles
  * 65-explorer.js    Explorer (sidebar)
  * 66-term-fs.js     Terminal paths across spaces (kowiki:/일반/컴퓨터.wiki, local:/...)
@@ -200,7 +202,8 @@ WV.CONST = {
 		CHANGES_WIKIDATA: 'wikivault2_changes_wikidata',
 		WELCOME_VIEW: 'wikivault2_welcome_view', // 'cards' | 'list'
 		TOP_ARTICLES: 'wikivault2_top_articles',
-		TOP_ARTICLES_COLLAPSED: 'wikivault2_top_articles_collapsed'
+		TOP_ARTICLES_COLLAPSED: 'wikivault2_top_articles_collapsed',
+		PAGE_INFO_COLLAPSED: 'wikivault2_page_info_collapsed'
 	},
 	// 파일 → 최근 항목 열기: as many as VS Code's Open Recent menu shows (MAX_MENU_RECENT_ENTRIES)
 	RECENT_TABS_MAX: 10,

@@ -181,7 +181,7 @@ WV.Emitter = class {
 	}
 };
 
-// App-wide events: 'settings' (key, value), 'tabs' ()
+// App-wide events: 'settings' (key, value), 'tabs' (), 'doc' (page tab's view: it has the page, or a new revision)
 WV.events = new WV.Emitter();
 
 // User settings kept in localStorage (per browser)

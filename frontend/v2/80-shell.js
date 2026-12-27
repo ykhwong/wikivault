@@ -380,6 +380,18 @@ WV.app = {
 						run: () => { WV.settings.recentChangesVisible = !WV.settings.recentChangesVisible; },
 						checked: () => WV.settings.recentChangesVisible
 					},
+					{
+						label: '문서 정보', // in the 최근 바뀜 sidebar, as 개요 is in the explorer's
+						run: () => {
+							if (!WV.settings.recentChangesVisible) {
+								WV.settings.recentChangesVisible = true;
+								WV.pageInfoPanel.setCollapsed(false);
+							} else {
+								WV.pageInfoPanel.setCollapsed(!WV.pageInfoPanel.collapsed);
+							}
+						},
+						checked: () => WV.settings.recentChangesVisible && !WV.pageInfoPanel.collapsed
+					},
 					'-',
 					{
 						label: '다크 모드',

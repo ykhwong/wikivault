@@ -454,7 +454,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-changes-spacer { flex: 1; }
 .wv2-changes-pending { flex: none; height: 20px; padding: 0 8px; border: 0; background: var(--wv2-selection-bg); color: var(--wv2-selection-fg); font-size: 11px; cursor: pointer; }
 .wv2-changes-pending[hidden], .wv2-changes-status[hidden], .wv2-top-list[hidden] { display: none; }
-.wv2-changes-list { flex: 1; min-height: 0; margin: 4px 0 0; padding: 0; overflow-y: auto; overflow-anchor: none; list-style: none; border-top: 1px solid var(--wv2-border); }
+.wv2-changes-list { flex: 1; min-height: 125px; margin: 4px 0 0; padding: 0; overflow-y: auto; overflow-anchor: none; list-style: none; border-top: 1px solid var(--wv2-border); }
 .wv2-change { display: flex; align-items: center; gap: 5px; height: 25px; margin: 0; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 .wv2-change:hover, .wv2-top-list li:hover { background: var(--wv2-hover-bg); }
 .wv2-change .wv2-sp-flag { flex: none; margin: 0; }
@@ -468,8 +468,8 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-flash > .wv2-sidebar-header { animation: wv2-mark 1.5s ease-out; }
 @keyframes wv2-mark { from { background-color: var(--wv2-current-bg); box-shadow: inset 3px 0 0 var(--wv2-accent); } to { background-color: transparent; box-shadow: inset 3px 0 0 transparent; } }
 .wv2-changes-status { flex: none; padding: 6px 12px; font-size: 12px; color: var(--wv2-fg-muted); }
-/* 많이 본 문서: foldable like 개요 */
-.wv2-top { flex: none; display: flex; flex-direction: column; max-height: 45%; border-top: 1px solid var(--wv2-border); }
+/* 많이 본 문서: foldable like 개요. In a low window it gives way first, then 문서 정보, so that some changes stay in view */
+.wv2-top { flex: 0 1000 auto; min-height: 33px; display: flex; flex-direction: column; max-height: 45%; border-top: 1px solid var(--wv2-border); }
 .wv2-top > .wv2-outline-header { flex: none; }
 .wv2-top.wv2-collapsed .wv2-outline-chevron { transform: none; }
 .wv2-top-list { flex: 1; min-height: 0; margin: 0; padding: 0 0 6px; overflow-y: auto; list-style: none; counter-reset: wv2-top; }
@@ -477,6 +477,20 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-top-list li:not(.wv2-top-empty)::before { content: counter(wv2-top); flex: none; width: 22px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--wv2-fg-muted); }
 .wv2-top-list a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv2-top-empty { color: var(--wv2-fg-muted); }
+/* 문서 정보 (64-page-info.js). Fixed height: what is above it keeps its place */
+.wv2-pageinfo { flex: 0 1 auto; min-height: 33px; display: flex; flex-direction: column; border-top: 1px solid var(--wv2-border); }
+.wv2-pageinfo > .wv2-outline-header { flex: none; }
+.wv2-pageinfo.wv2-collapsed .wv2-outline-chevron { transform: none; }
+.wv2-pageinfo-body { flex: 0 1 190px; min-height: 0; overflow-y: auto; font-size: 12px; }
+.wv2-pageinfo-body[hidden] { display: none; }
+.wv2-pageinfo-message { padding: 4px 12px; color: var(--wv2-fg-muted); }
+.wv2-pageinfo-list { margin: 0; }
+.wv2-pageinfo-list > div { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 12px; white-space: nowrap; }
+.wv2-pageinfo-list > div:hover { background: var(--wv2-hover-bg); }
+.wv2-pageinfo-list dt { flex: none; width: 76px; margin: 0; font-weight: normal; color: var(--wv2-fg-muted); }
+.wv2-pageinfo-list dd { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.wv2-pageinfo-foot { display: flex; justify-content: space-between; gap: 8px; padding: 4px 12px 0; white-space: nowrap; color: var(--wv2-fg-muted); }
+.wv2-pageinfo-foot .wv2-link-button { font-size: 12px; }
 
 /* Tab bar. Its bottom line is an inset shadow, so the active tab (the content's own
    background) covers it: the tab, the bar under it and the content are one plane. */

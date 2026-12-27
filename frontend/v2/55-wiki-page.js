@@ -387,6 +387,7 @@ WV.WikiPageView = class {
 		}
 		this.shortDesc.render(); // may it be edited? (enwiki: a matter of the page)
 		this.ctx.refresh();
+		WV.events.emit('doc', this); // 문서 정보 (64-page-info.js)
 	}
 
 	canEdit() {

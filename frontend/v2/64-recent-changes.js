@@ -1,5 +1,5 @@
 // 최근 바뀜 sidebar, right of the tabs: kowiki's recent changes, live, and the most
-// viewed articles of the last day under them. Modelled on kowiki's own
+// viewed articles of the last day under them, then 문서 정보 (64-page-info.js). Modelled on kowiki's own
 // Gadget-RecentChangesSidebar (ykhwong).
 //
 // It is no tab, so it stays in view while pages are edited or translated. 보기 → 최근 바뀜
@@ -101,7 +101,8 @@ WV.changesPanel = {
 				this.pendingButton),
 			this.list,
 			this.status,
-			this.createTop()
+			this.createTop(),
+			WV.pageInfoPanel.create()
 		);
 		this.element.addEventListener('click', (e) => WV.special.onLinkClick(e, wiki));
 		document.addEventListener('visibilitychange', () => this.sync());
@@ -132,6 +133,7 @@ WV.changesPanel = {
 	/** Starts or stops polling: called whenever the sidebar may have come into view or gone */
 	sync() {
 		clearTimeout(this.timer);
+		WV.pageInfoPanel.sync(); // seen and hidden together with the changes
 		if (!this.canBeSeen()) {
 			this.pointerInside = false; // a hidden list gets no pointerleave
 			return;
