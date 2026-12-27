@@ -23,6 +23,7 @@ Main features of v2:
 - **What next**: when a translation is moved to an article with 일반 문서로 게시, or a supplement or footnotes of 출처 찾기 are saved in one, a bar over the page offers one more page to translate or sentence without a source, at random. It does not matter how you came to the page; ordinary edits and moves offer nothing. After a new translation is saved for review, the bar says how to publish it instead
 - **Spaces**: wiki pages, a folder on your computer (Chrome or Edge), and private cloud files on the WikiVault server
 - **Link priorities** (링크 중요도, in the toolbar of pages of other Wikipedias): marks the links to articles without a Korean page with their translation priority, all at once. A link to a section of a page that Korean Wikipedia has gets its own mark. The button is remembered
+- **What links here** (가리키는 문서, in the toolbar of a page and the explorer's menu): the pages linking to a page in a popup: all, those with the link in their own text, redirects, and those that have it only from a template. 제목 복사 copies the titles of the list shown, one per line
 - **Titles of search results** (제목 목록, in the toolbar of a search tab): the titles one per line, to copy; 모두 가져오기 gets up to 10,000 of them
 - **Explorer, outline, search and terminal**: type `help` in the terminal to list its commands
 

@@ -212,6 +212,7 @@ function record(E) {
 		requestTranslate: () => log.push([uri, '번역'])
 	} }) };
 	E.WV.special = { openAbout: (wiki, real, title) => log.push([wiki, real, title]) };
+	E.WV.linksHere = { open: (row, wiki, title) => log.push([wiki, 'links here', title, E.items.some((i) => i.el === row)]) };
 	return log;
 }
 
@@ -255,7 +256,7 @@ test('context menu in the wiki space', async () => {
 	['읽기', '원본 편집', '시각 편집', '역사', '가리키는 문서'].forEach(shown.run);
 	const uri = 'wiki://kowiki/사용자:Page';
 	assert.deepEqual(log, [[uri, 'read'], [uri, 'source'], [uri, 'visual'],
-		['kowiki', 'History', '사용자:Page'], ['kowiki', 'Whatlinkshere', '사용자:Page']]);
+		['kowiki', 'History', '사용자:Page'], ['kowiki', 'links here', '사용자:Page', true]]);
 
 	// Another wiki: 번역, and 시각 편집 only in its namespaces
 	translates = true;

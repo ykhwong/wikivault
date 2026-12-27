@@ -1139,7 +1139,7 @@ WV.explorer = {
 			},
 			null,
 			{ label: '역사', run: () => WV.special.openAbout(wiki, 'History', item.title) },
-			{ label: '가리키는 문서', run: () => WV.special.openAbout(wiki, 'Whatlinkshere', item.title) }
+			{ label: '가리키는 문서', run: () => WV.linksHere.open(item.el, wiki, item.title, { beside: true }) }
 		]);
 	},
 

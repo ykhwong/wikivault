@@ -828,6 +828,21 @@ button.wv2-explorer-langs:hover, button.wv2-explorer-langs.wv2-open { background
 .wv2-lang-code { flex: none; font-size: 11px; color: var(--wv2-fg-muted); font-variant-numeric: tabular-nums; }
 .wv2-menu-entry:hover .wv2-lang-title, .wv2-menu-entry:focus-visible .wv2-lang-title,
 .wv2-menu-entry:hover .wv2-lang-code, .wv2-menu-entry:focus-visible .wv2-lang-code { color: inherit; }
+/* 가리키는 문서 (WV.linksHere, 56-links-here.js): the same popup, wider and always as high */
+.wv2-links-popup { width: 460px; height: min(60vh, 480px); }
+.wv2-links-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-links-views { flex: none; }
+.wv2-links-views .wv2-seg-button { flex: 1 1 auto; padding: 0 6px; white-space: nowrap; }
+.wv2-links-count { font-size: 11px; font-weight: normal; font-variant-numeric: tabular-nums; }
+.wv2-links-list { padding: 4px 0; }
+#wv2-root a.wv2-links-row { box-sizing: border-box; gap: 8px; padding-left: 10px; color: var(--wv2-fg); text-decoration: none; cursor: pointer; }
+#wv2-root a.wv2-links-row:hover, #wv2-root a.wv2-links-row:focus-visible { color: var(--wv2-selection-fg); }
+.wv2-links-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-links-note { flex: 1 1 0; min-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--wv2-fg-muted); }
+.wv2-links-row:hover .wv2-links-note, .wv2-links-row:focus-visible .wv2-links-note { color: inherit; }
+.wv2-links-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 8px 2px; border-top: 1px solid var(--wv2-border); font-size: 12px; }
+.wv2-links-foot .wv2-link-button { font-size: 12px; white-space: nowrap; }
+.wv2-links-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--wv2-fg-muted); }
 /* 🌐 0 → 인터위키 연결 (WV.interwiki, 69-interwiki.js): the same popup, in two steps */
 .wv2-interwiki-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .wv2-interwiki-chosen { flex: none; margin-bottom: 6px; }
