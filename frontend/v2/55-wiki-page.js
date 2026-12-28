@@ -299,6 +299,15 @@ WV.WikiPageView = class {
 			this.onLoaded = [];
 			return;
 		}
+		if (doc.ns === -1) {
+			// A special page after all: the wiki's names were not known when the tab was
+			// opened (a tab of the URL hash, in a browser without the siteinfo cache)
+			await WV.wiki.siteinfo(this.wiki).catch(() => {});
+			if (WV.isSpecialTitle(this.pageTitle, this.wiki)) {
+				WV.tabs.reopen(this.uri);
+				return;
+			}
+		}
 		this.setDoc(doc);
 		this.base = doc;
 		this.baseText = doc.text;
@@ -1699,10 +1708,8 @@ WV.CategoryBar = class {
 	}
 };
 
-WV.isSpecialTitle = (title) => /^(Special|특수|특수기능):/i.test(title);
-
 WV.wikiPageTabType = {
-	test: (parsed) => !!parsed && parsed.scheme === 'wiki' && WV.wiki.exists(parsed.wiki) && !WV.isSpecialTitle(parsed.title),
+	test: (parsed) => !!parsed && parsed.scheme === 'wiki' && WV.wiki.exists(parsed.wiki) && !WV.isSpecialTitle(parsed.title, parsed.wiki),
 	create: (uri, parsed, ctx) => new WV.WikiPageView(uri, parsed, ctx)
 };
 
@@ -1757,7 +1764,7 @@ WV.redirects = {
 	 */
 	async resolve(uri) {
 		const p = WV.uri.parse(uri);
-		if (!p || p.scheme !== 'wiki' || !WV.wiki.exists(p.wiki) || WV.isSpecialTitle(p.title)) return null;
+		if (!p || p.scheme !== 'wiki' || !WV.wiki.exists(p.wiki) || WV.isSpecialTitle(p.title, p.wiki)) return null;
 		// An open tab of a page known not to be a redirect: nothing to ask
 		const open = WV.tabs.findByUri(uri);
 		if (open && open.view.doc && !open.view.doc.redirect) return null;

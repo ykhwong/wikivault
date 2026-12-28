@@ -104,7 +104,7 @@ WV.linkPriority = {
 		if (!a.textContent.trim() || a.matches('.new, .extiw, .external, .mw-selflink') || a.closest('.mw-editsection')) return null;
 		const uri = WV.wikiHtml.uriFromUrl(a.href, wiki);
 		const parsed = uri && WV.uri.parse(uri);
-		return parsed && parsed.title && !WV.isSpecialTitle(parsed.title) ? parsed.title : null;
+		return parsed && parsed.title && !WV.isSpecialTitle(parsed.title, wiki) ? parsed.title : null;
 	}
 };
 

@@ -184,18 +184,18 @@ WV.special = {
 	 * Taken from the full title, not parts.sub: that ends at the first '?', which may
 	 * belong to the page's title (특수:문서편집/누구?), and would edit another page.
 	 */
-	editTarget(parts, fullTitle) {
+	editTarget(wiki, parts, fullTitle) {
 		if (parts.real !== 'EditPage' || !parts.sub) return null;
 		const title = fullTitle.slice(fullTitle.indexOf('/') + 1)
 			.replace(/\?[\w.*%+-]+=[^?]*$/, '')
 			.replace(/_/g, ' ').trim();
-		return title && !WV.isSpecialTitle(title) ? title : null;
+		return title && !WV.isSpecialTitle(title, wiki) ? title : null;
 	},
 
 	/** Is uri (a special page URI of this wiki) the page parts already shows? */
 	samePage(uri, wiki, parts) {
 		const p = WV.uri.parse(uri);
-		if (!p || p.wiki !== wiki || !WV.isSpecialTitle(p.title)) return null;
+		if (!p || p.wiki !== wiki || !WV.isSpecialTitle(p.title, wiki)) return null;
 		const other = this.split(wiki, p.title);
 		if (!other.real || other.real !== parts.real) return null;
 		if (other.sub !== parts.sub && !this.SUB_IS_PARAMETER.includes(parts.real)) return null;
@@ -357,7 +357,7 @@ WV.SpecialView = class {
 			this.openRandom(WV.special.RANDOM[real]);
 			return;
 		}
-		const editTitle = WV.special.editTarget(parts, this.fullTitle);
+		const editTitle = WV.special.editTarget(this.wiki, parts, this.fullTitle);
 		if (editTitle) {
 			this.persist = false;
 			this.replaceWith(WV.uri.wiki(this.wiki, editTitle), 'source');
@@ -787,7 +787,7 @@ WV.SpecialHtml = class {
 		if (res.redirected) {
 			const target = WV.wikiHtml.uriFromUrl(res.url, this.wiki);
 			const p = target && WV.uri.parse(target);
-			if (p && !WV.isSpecialTitle(p.title)) {
+			if (p && !WV.isSpecialTitle(p.title, p.wiki)) {
 				// 특수:내사용자문서 and the like: the page itself, as a page tab
 				this.view.replaceWith(target);
 				return;
@@ -838,6 +838,6 @@ WV.SpecialHtml = class {
 
 // Before the placeholder (which accepts anything)
 WV.specialTabType = {
-	test: (parsed) => !!parsed && parsed.scheme === 'wiki' && WV.wiki.exists(parsed.wiki) && WV.isSpecialTitle(parsed.title),
+	test: (parsed) => !!parsed && parsed.scheme === 'wiki' && WV.wiki.exists(parsed.wiki) && WV.isSpecialTitle(parsed.title, parsed.wiki),
 	create: (uri, parsed, ctx) => new WV.SpecialView(uri, parsed, ctx)
 };

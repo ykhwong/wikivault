@@ -169,7 +169,7 @@ WV.searchbox = {
 	 * @returns {Promise<{title: string, canCreate: boolean}|null>}
 	 */
 	async creatable(wiki, title) {
-		if (!title || WV.isSpecialTitle(title)) return null;
+		if (!title || WV.isSpecialTitle(title, wiki)) return null;
 		let res;
 		try {
 			res = await WV.wiki.call(WV.wiki.api(wiki).get({

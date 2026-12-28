@@ -69,7 +69,7 @@ WV.pageInfoPanel = {
 		let page = WV.uri.parse(tab.uri);
 		if (tab.uri === WV.PREVIEW_URI) page = view.current && view.current.wiki ? view.current : null;
 		else if (!page || page.scheme !== 'wiki') page = null;
-		if (!page || !WV.wiki.exists(page.wiki) || WV.isSpecialTitle(page.title)) return null;
+		if (!page || !WV.wiki.exists(page.wiki) || WV.isSpecialTitle(page.title, page.wiki)) return null;
 		const doc = view instanceof WV.WikiPageView ? view.doc : null;
 		const title = (doc && doc.title) || page.title;
 		return {

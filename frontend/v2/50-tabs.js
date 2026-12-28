@@ -115,6 +115,7 @@ WV.tabs = {
 	 * ignored for a tab with unsaved changes, which stays open.
 	 * 특수:최근바뀜 shows the 최근 바뀜 sidebar instead (64-recent-changes.js), unless
 	 * options.asTab asks for the tab.
+	 * options.again: a new tab even if the URI is open (reopen())
 	 * @returns {Object|null} the tab
 	 */
 	open(uri, options = {}) {
@@ -123,7 +124,7 @@ WV.tabs = {
 			return null;
 		}
 		let activate = options.activate !== false;
-		const existing = this.findByUri(uri);
+		const existing = options.again ? null : this.findByUri(uri);
 		if (existing) {
 			if (!options.restoring) WV.recentTabs.record(uri, existing.view.title);
 			if (activate) this.activate(existing.id);
@@ -217,6 +218,12 @@ WV.tabs = {
 			if (replacing) WV.events.emit('tabs');
 		}
 		return tab;
+	},
+
+	/** Makes the tab of a URI anew, in its place: another tab type may take it now */
+	reopen(uri) {
+		const tab = this.findByUri(uri);
+		if (tab && !tab.dirty) this.open(uri, { again: true, replace: tab.id, activate: false, restoring: true });
 	},
 
 	renderTab(tab) {

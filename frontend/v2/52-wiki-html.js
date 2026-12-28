@@ -354,11 +354,11 @@ WV.wikiHtml = {
 		title = title.replace(/_/g, ' ');
 		const newTopic = WV.newTopic.fromQuery(wiki, title, q);
 		if (newTopic) return newTopic;
-		if (q.get('action') === 'history' && !WV.isSpecialTitle(title)) {
+		if (q.get('action') === 'history' && !WV.isSpecialTitle(title, wiki)) {
 			q.delete('action');
 			return WV.special.uri(wiki, 'History', title, q);
 		}
-		if (WV.isSpecialTitle(title)) {
+		if (WV.isSpecialTitle(title, wiki)) {
 			const s = q.toString();
 			return WV.uri.wiki(wiki, s ? title + '?' + s : title);
 		}

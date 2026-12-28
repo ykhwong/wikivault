@@ -7,6 +7,7 @@ WV.wiki = {
 	apis: {},
 	siteinfoPromises: {},
 	tablePromises: {},
+	specialPrefixes: {}, // wiki -> Set of the names of its Special namespace, once known
 	SITEINFO_TTL_MS: 24 * 60 * 60 * 1000,
 
 	/** A wiki WikiVault can open: configured, or any other Wikipedia (added on first use, 21-wiki-list.js) */
@@ -52,6 +53,7 @@ WV.wiki = {
 				})).then((res) => {
 					const query = { namespaces: res.query.namespaces, namespacealiases: res.query.namespacealiases };
 					WV.storage.set(key, { time: Date.now(), query });
+					this.learnSpecialPrefixes(wiki, query);
 					return query;
 				}, (err) => {
 					delete this.siteinfoPromises[wiki]; // try again next time
@@ -60,6 +62,33 @@ WV.wiki = {
 			}
 		}
 		return this.siteinfoPromises[wiki];
+	},
+
+	/**
+	 * Is this one of the wiki's own names of the Special namespace (jawiki 特別, frwiki
+	 * Spécial, zhwiki's alias 特殊)? Synchronous: from the siteinfo cache, however old;
+	 * false while the wiki's siteinfo was never loaded.
+	 */
+	isSpecialPrefix(wiki, prefix) {
+		if (!this.specialPrefixes[wiki]) {
+			const cached = WV.storage.get('wikivault2_siteinfo_' + wiki, null);
+			this.learnSpecialPrefixes(wiki, cached && cached.query);
+		}
+		const known = this.specialPrefixes[wiki];
+		return !!known && known.has(this.prefixKey(prefix));
+	},
+
+	prefixKey(name) {
+		return String(name).replace(/_/g, ' ').trim().toLowerCase();
+	},
+
+	/** query: that of siteinfo() */
+	learnSpecialPrefixes(wiki, query) {
+		const ns = query && query.namespaces && query.namespaces['-1'];
+		if (!ns) return;
+		this.specialPrefixes[wiki] = new Set([ns.name, ns.canonical]
+			.concat((query.namespacealiases || []).filter((a) => a.id === -1).map((a) => a.alias))
+			.filter(Boolean).map((name) => this.prefixKey(name)));
 	},
 
 	/**
@@ -78,6 +107,16 @@ WV.wiki = {
 		}
 		return this.tablePromises[wiki];
 	}
+};
+
+/**
+ * Is title a special page? The English and Korean names count on every wiki; the
+ * wiki's own (特別:履歴/…) only when wiki is given.
+ */
+WV.isSpecialTitle = (title, wiki) => {
+	const match = /^([^:/?#]+):/.exec(title || '');
+	if (!match) return false;
+	return /^(Special|특수|특수기능)$/i.test(match[1]) || (!!wiki && WV.wiki.isSpecialPrefix(wiki, match[1]));
 };
 
 /**
