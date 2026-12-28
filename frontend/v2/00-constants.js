@@ -55,6 +55,7 @@
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
  * 56-search.js      Search tab (list=search)
  * 56-special-lists.js  Often used special pages drawn from the API (최근바뀜, 기여, 기록, 알림 …)
+ * 56-special-move.js  특수:이동/문서: a form that moves the page through the API
  * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
  * 56-title-list.js 제목 목록: the titles of search results, one per line, to copy
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts

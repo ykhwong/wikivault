@@ -218,21 +218,15 @@ WV.WikiPageView = class {
 		}, label);
 	}
 
-	/**
-	 * The move icon: 특수:이동/문서 as a tab. Other wikis' move page cannot be shown in
-	 * a tab (56-special.js), so there it is a plain link to a new browser tab.
-	 */
+	/** The move icon: 특수:이동/문서 as a tab (56-special-move.js) */
 	movePageLink() {
-		const home = WV.wiki.isHome(this.wiki);
 		return WV.h('a', {
 			class: 'wv2-tab-action wv2-tab-action-icon',
 			href: WV.wikiUrl(this.wiki, 'Special:MovePage/' + this.pageTitle),
-			target: home ? null : '_blank',
-			rel: home ? null : 'noopener',
-			title: home ? '문서 이동' : '문서 이동 (새 브라우저 탭)',
+			title: '문서 이동',
 			'aria-label': '이동',
 			hidden: true,
-			onclick: home ? async (e) => {
+			onclick: async (e) => {
 				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 				e.preventDefault();
 				await WV.special.aliases(this.wiki).catch(() => {});
@@ -242,7 +236,7 @@ WV.WikiPageView = class {
 				WV.tabs.open(title.includes('?')
 					? WV.special.uri(this.wiki, 'Movepage', '', { wpOldTitle: title })
 					: WV.special.uri(this.wiki, 'Movepage', title));
-			} : null
+			}
 		}, WV.icon('move'));
 	}
 

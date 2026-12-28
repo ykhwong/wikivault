@@ -1263,6 +1263,13 @@ ${WV.SECTION_ICON_CSS}
 .wv2-special-controls[hidden] { display: none; }
 .wv2-special-input, .wv2-special-select { height: 26px; padding: 0 6px; border: 1px solid var(--wv2-border); border-radius: var(--wv2-radius); background: var(--wv2-input-bg); color: var(--wv2-fg); font: inherit; font-size: 13px; }
 .wv2-special-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; }
+/* 특수:이동/문서 (56-special-move.js) */
+.wv2-move-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 640px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.wv2-move-field { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 13px; }
+.wv2-move-field :is(.wv2-special-input, .wv2-special-select) { box-sizing: border-box; width: 100%; min-height: 32px; }
+.wv2-move-note { margin: 0; font-size: 13px; color: var(--wv2-fg-muted); }
+.wv2-move-error { margin: 0; font-size: 13px; color: var(--wv2-danger); }
+.wv2-move-error[hidden] { display: none; }
 .wv2-special-day { margin: 16px 0 4px; font-size: 13px; font-weight: 600; border: 0; font-family: inherit; color: var(--wv2-fg-muted); }
 .wv2-special-rows ul { margin: 0; padding: 0 0 0 4px; list-style: none; }
 .wv2-special-rows li { padding: 2px 0; font-size: 13px; line-height: 1.55; }

@@ -1,18 +1,19 @@
 // Special pages in tabs (design §7.1).
 // Most special pages send X-Frame-Options: DENY (survey of every kowiki special
-// page, 2026-12-20), so a special page tab shows its page in one of three ways:
+// page, 2026-12-20), so a special page tab shows its page in one of four ways:
 //   frame  the few that may be framed: 검색, 버전, 추적용분류, 특수문서, 기여/사용자,
 //          차이/…, 고유링크/…, 역사/문서 (shown as action=history). The wiki's own page in
 //          an iframe, skin hidden, no notice — when its headers allow it for this user
 //          (WV.special.frameAllowed); otherwise list or html below.
 //   list   often used ones drawn from the API (56-special-lists.js): 최근바뀜, 새문서,
 //          주시문서목록, 기여, 기록, 편집필터기록, 가리키는문서, 알림
+//   move   이동/문서: a form that moves the page through the API (56-special-move.js)
 //   html   any other one on kowiki: its HTML is fetched (same origin; the header only
 //          stops framing, not reading) and its content put in the tab. The page's own
 //          scripts do not run there.
-// list and html tabs say so at the top, with a link to the full page in a new
-// browser tab. Other wikis are another origin: their lists work through
-// mw.ForeignApi, the rest shows only that link.
+// list, move and html tabs say so at the top, with a link to the full page in a new
+// browser tab. Other wikis are another origin: their lists and the move
+// form work through mw.ForeignApi, the rest shows only that link.
 // Random pages (임의문서, 임의넘겨주기, 임의최상위문서) are picked with list=random
 // and opened as ordinary page tabs.
 // 특수:문서편집/문서 (EditPage) opens that page's own tab in source mode, as the wiki
@@ -190,16 +191,23 @@ WV.special = {
 	},
 
 	/**
+	 * The page a special page's subpage names, without the query; '' when there is none.
+	 * Taken from the full title, not parts.sub: that ends at the first '?', which may
+	 * belong to the page's title (특수:문서편집/누구?), and would name another page.
+	 */
+	wholeSub(fullTitle) {
+		const title = fullTitle.replace(/\?[\w.*%+-]+=[^?]*$/, '');
+		const slash = title.indexOf('/');
+		return slash === -1 ? '' : title.slice(slash + 1).replace(/_/g, ' ').trim();
+	},
+
+	/**
 	 * The page 특수:문서편집/X edits, or null (another special page, or no page given:
 	 * the wiki's own form asks for one). The query is dropped, as the wiki does.
-	 * Taken from the full title, not parts.sub: that ends at the first '?', which may
-	 * belong to the page's title (특수:문서편집/누구?), and would edit another page.
 	 */
 	editTarget(wiki, parts, fullTitle) {
 		if (parts.real !== 'EditPage' || !parts.sub) return null;
-		const title = fullTitle.slice(fullTitle.indexOf('/') + 1)
-			.replace(/\?[\w.*%+-]+=[^?]*$/, '')
-			.replace(/_/g, ' ').trim();
+		const title = this.wholeSub(fullTitle);
 		return title && !WV.isSpecialTitle(title, wiki) ? title : null;
 	},
 
@@ -213,7 +221,7 @@ WV.special = {
 		return other;
 	},
 
-	/** The yellow line at the top of list and html tabs */
+	/** The yellow line at the top of list, move and html tabs */
 	notice(url, text) {
 		return WV.h('div', { class: 'wv2-page-banner wv2-special-notice' },
 			WV.h('span', null,
@@ -317,7 +325,7 @@ WV.special = {
 	}
 };
 
-/** A special page tab: picks frame, list or html once the page's name is known */
+/** A special page tab: picks frame, list, move or html once the page's name is known */
 WV.SpecialView = class {
 	constructor(uri, parsed, ctx) {
 		this.uri = uri;
@@ -374,12 +382,15 @@ WV.SpecialView = class {
 			this.replaceWith(WV.uri.wiki(this.wiki, editTitle), 'source');
 			return;
 		}
+		const move = WV.specialMove.request(parts, this.fullTitle);
 		if (WV.special.isStats(this.wiki, parts)) {
 			this.inner = new WV.StatsFrame(this);
 		} else if (WV.special.canFrame(this.wiki, parts) && await WV.special.frameAllowed(WV.SpecialFrame.url(parts))) {
 			this.inner = new WV.SpecialFrame(this, parts);
 		} else if (real && WV.specialLists && WV.specialLists.accepts(this.wiki, parts)) {
 			this.inner = WV.specialLists.create(this, parts);
+		} else if (move) {
+			this.inner = new WV.SpecialMove(this, move);
 		} else if (WV.wiki.isHome(this.wiki)) {
 			this.inner = new WV.SpecialHtml(this, parts);
 		} else {

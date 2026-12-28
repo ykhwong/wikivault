@@ -134,7 +134,7 @@ WV.WikiSpace = class {
 	 * its revision timestamp and start timestamp let MediaWiki detect an edit made
 	 * in between (editconflict) or a deletion (pagedeleted), and its exists flag
 	 * stops a page created in between from being overwritten (articleexists).
-	 * @param {Object} options summary, minor, base (Document), force (no conflict check)
+	 * @param {Object} options summary, minor, tags (change tags), base (Document), force (no conflict check)
 	 * @returns {Promise<{revid: number, timestamp: string, nochange: boolean}>}
 	 */
 	async write(uri, text, options = {}) {
@@ -148,6 +148,7 @@ WV.WikiSpace = class {
 			formatversion: 2
 		};
 		if (options.minor) params.minor = 1;
+		if (options.tags) params.tags = options.tags;
 		if (!options.force) {
 			if (base.revision) params.basetimestamp = base.revision.timestamp;
 			if (base.startTimestamp) params.starttimestamp = base.startTimestamp;
@@ -533,6 +534,11 @@ WV.WikiSpace = class {
 	/** Reason presets of the wiki's own protect form (MediaWiki:Protect-dropdown) */
 	async protectReasons(uri) {
 		return this.reasonPresets(uri, 'Protect-dropdown');
+	}
+
+	/** Reason presets of the wiki's own move form (MediaWiki:Movepage-reason-dropdown) */
+	async moveReasons(uri) {
+		return this.reasonPresets(uri, 'Movepage-reason-dropdown');
 	}
 
 	/** A '* group / ** reason' dropdown message of the wiki, expanded for the page */
