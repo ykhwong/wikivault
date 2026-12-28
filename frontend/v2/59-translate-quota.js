@@ -1,6 +1,6 @@
 // How many AI translations (/api/translate) and how many searches of 출처 찾기 (59-cite.js)
 // the user has left today. The server counts them apart, and so they are shown apart: both in
-// the status bar (70-statusbar.js), the searches also in their tab. The 번역 dialog stays the
+// the box of the status bar (70-statusbar.js), the searches also in their tab. The 번역 dialog stays the
 // same when none is left, and the server refuses the translation then (59-translate.js says why).
 //
 // A quota: { state: 'ok'|'used_up'|'not_allowed'|'blocked', limit, used, remaining };
@@ -8,6 +8,7 @@
 
 WV.translateQuota = {
 	NAME: 'AI 번역',
+	SHORT: '번역',
 	OBJECT: 'AI 번역을',
 	API: 'TRANSLATE_QUOTA', // of WV.CONST.API
 	EVENT: 'quota',
@@ -15,6 +16,7 @@ WV.translateQuota = {
 	STALE_MS: 60 * 1000,
 
 	current: null,  // the last quota read, null: not known
+	readAt: null,   // when that was (ms since the epoch)
 	lastFetch: 0,
 	request: 0,
 
@@ -47,6 +49,7 @@ WV.translateQuota = {
 		}
 		if (known && request === this.request) {
 			this.current = quota;
+			this.readAt = Date.now();
 			WV.events.emit(this.EVENT, quota);
 		}
 		return quota;
@@ -74,30 +77,34 @@ WV.translateQuota = {
 		return Object.hasOwn(this.REASONS, state) ? this.REASONS[state](limit) : '';
 	},
 
-	/** Text of the status bar: what is left, or for unlimited users what they used today */
-	label(quota) {
-		if (quota.state === 'blocked' || quota.state === 'not_allowed') return this.NAME + ' 사용 불가';
-		if (quota.limit === null) return this.NAME + ' ' + quota.used + '회 (제한 없음)';
-		return this.NAME + ' ' + quota.remaining + '/' + quota.limit + '회 남음';
+	/** What is left, or for unlimited users what they used today */
+	left(quota) {
+		if (quota.state === 'blocked' || quota.state === 'not_allowed') return '사용 불가';
+		if (quota.limit === null) return quota.used + '회 (제한 없음)';
+		return quota.remaining + '/' + quota.limit + '회 남음';
 	},
 
-	// What counts, for the tooltip
+	/** The same with its name */
+	label(quota) {
+		return this.NAME + ' ' + this.left(quota);
+	},
+
+	// What counts, for the box of the status bar
 	NOTE: '문서 전체·섹션·보강 번역이 각각 1회이며, v1에서 한 번역도 포함됩니다. 고속 번역은 세지 않습니다.',
 
-	/** Tooltip of the status bar */
-	tooltip(quota) {
+	/** Lines under the number in the box of the status bar */
+	details(quota) {
 		return [
-			this.reason(quota.state, quota.limit) || '오늘 ' + this.OBJECT + ' ' + quota.used + '회 사용했습니다.',
-			quota.limit ? this.NOTE : null,
-			quota.limit ? '매일 0시(한국 시간)에 초기화됩니다.' : null,
-			'누르면 새로 고칩니다.'
-		].filter(Boolean).join('\n');
+			this.reason(quota.state, quota.limit) || (quota.limit ? '오늘 ' + this.OBJECT + ' ' + quota.used + '회 사용했습니다.' : null),
+			quota.limit ? this.NOTE : null
+		].filter(Boolean);
 	}
 };
 
 WV.citeQuota = {
 	...WV.translateQuota,
 	NAME: 'AI 출처 찾기',
+	SHORT: '출처 찾기',
 	OBJECT: 'AI 출처 찾기를',
 	API: 'CITE_QUOTA',
 	EVENT: 'cite-quota',

@@ -82,7 +82,9 @@ test('labels, and when there is no AI translation', () => {
 	assert.match(quota.reason('used_up', 10), /횟수\(10회\)를 모두 사용했습니다/);
 	assert.equal(quota.reason('ok'), '');
 	assert.equal(quota.reason(undefined), '');
-	assert.doesNotMatch(quota.tooltip(unlimited), /초기화/);
+	assert.equal(quota.left(OK), '7/10회 남음');
+	assert.deepEqual(quota.details(unlimited), []);
+	assert.deepEqual(quota.details(none), [quota.reason('not_allowed')]);
 });
 
 test('searches for sources are read and shown apart from translations', async () => {
@@ -93,9 +95,9 @@ test('searches for sources are read and shown apart from translations', async ()
 	assert.deepEqual(Object.fromEntries(emitted), { quota: OK, 'cite-quota': left });
 	assert.equal(quota.label(OK), 'AI 번역 7/10회 남음');
 	assert.equal(WV.citeQuota.label(left), 'AI 출처 찾기 33/50회 남음');
-	assert.match(quota.tooltip(OK), /^오늘 AI 번역을 3회 사용했습니다/);
-	assert.match(WV.citeQuota.tooltip(left), /^오늘 AI 출처 찾기를 17회 사용했습니다[^]*따로 셉니다/);
-	assert.doesNotMatch(WV.citeQuota.tooltip({ state: 'used_up', limit: 50, used: 50, remaining: 0 }), /고속 번역|섹션/);
+	assert.match(quota.details(OK).join('\n'), /^오늘 AI 번역을 3회 사용했습니다/);
+	assert.match(WV.citeQuota.details(left).join('\n'), /^오늘 AI 출처 찾기를 17회 사용했습니다[^]*따로 셉니다/);
+	assert.doesNotMatch(WV.citeQuota.details({ state: 'used_up', limit: 50, used: 50, remaining: 0 }).join('\n'), /고속 번역|섹션/);
 });
 
 async function refused(status, body) {

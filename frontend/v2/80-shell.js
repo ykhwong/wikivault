@@ -313,9 +313,8 @@ WV.app = {
 
 	/** The end of the ☰ of a phone: what the title bar and the status bar have in wider windows */
 	sheetExtras() {
-		const { quotas, articles, cursorButton } = WV.statusbar;
-		const notes = quotas.map((quota) => quota.button).filter((button) => !button.hidden)
-			.concat(articles).map((el) => WV.h('div', { class: 'wv2-sheet-note' }, el.textContent));
+		const { cursorButton } = WV.statusbar;
+		const notes = WV.statusbar.notes().map((text) => WV.h('div', { class: 'wv2-sheet-note' }, text));
 		return [
 			'-',
 			...(cursorButton.hidden ? [] : [{ label: '줄로 이동', run: () => WV.statusbar.goToLine() }]),

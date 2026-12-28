@@ -75,7 +75,8 @@
  * 69-delete.js      Delete dialog of wiki page tabs: delete now, or request a speedy deletion
  * 69-protect.js     Protect dialog of wiki page tabs (and the terminal's pp)
  * 69-short-desc-langs.js  짧은 설명 from another language's on Wikidata, machine-translated into Korean
- * 70-statusbar.js   Status bar (article counts of kowiki, cursor Ln/Col, AI translations left, notification counts)
+ * 70-status-popup.js  Boxes of the status bar: the box itself, and the one with numbers and a refresh icon
+ * 70-statusbar.js   Status bar (article counts of kowiki, cursor Ln/Col, AI used today, notification counts)
  * 71-notifications.js Notification boxes of the status bar (Echo alerts / notices)
  * 72-preferences.js 파일 → 기본 설정 (AI / 일반 설정, shared with v1)
  * 73-publish.js     일반 문서로 게시 (move a reviewed translation to an article, interwiki)
@@ -116,6 +117,7 @@ WV.CONST = {
 	// opens as a tab (WV.StatsFrame in 56-special.js): the page itself cannot be framed,
 	// so its script runs in a frame of STATS_HOST_PAGE, which can.
 	STATS_PAGE: '특수:빈문서/WikiVault/Statistics',
+	WIKI_STATISTICS_PAGE: '특수:통계', // the wiki's own (status bar)
 	STATS_SUBPAGE: 'WikiVault/Statistics',
 	STATS_HOST_PAGE: '특수:검색',
 	// Wikis that can be opened (explorer, search, terminal spaces, tabs). Every entry:

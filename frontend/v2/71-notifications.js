@@ -7,6 +7,7 @@
 //   footer: 모든 알림 (특수:알림 tab) and 알림 환경 설정 (a browser tab: DENY)
 // Opening a box marks the section seen (action=echomarkseen), as Wikipedia does.
 // Only the home wiki (kowiki) account's local notifications.
+// The box itself (place, closing) is WV.statusPopup (70-status-popup.js).
 
 WV.notifPopup = {
 	LIMIT: 25,
@@ -16,7 +17,6 @@ WV.notifPopup = {
 	},
 	el: null,
 	section: null,
-	anchor: null,
 	token: 0,
 
 	api() {
@@ -34,7 +34,6 @@ WV.notifPopup = {
 	open(section, anchor) {
 		this.close();
 		this.section = section;
-		this.anchor = anchor;
 		const info = this.SECTIONS[section];
 		this.markAllButton = WV.h('button', {
 			type: 'button',
@@ -44,7 +43,14 @@ WV.notifPopup = {
 		}, '모두 읽음으로 표시');
 		this.listEl = WV.h('div', { class: 'wv2-notif-list' },
 			WV.h('div', { class: 'wv2-notif-status' }, WV.loading.bar()));
-		this.el = WV.h('div', { class: 'wv2-notif-popup', role: 'dialog', 'aria-label': info.label },
+		this.el = WV.statusPopup.open(anchor, {
+			label: info.label,
+			onClose: () => {
+				this.token++;
+				this.el = null;
+				this.section = null;
+			}
+		},
 			WV.h('div', { class: 'wv2-notif-head' },
 				WV.h('strong', null, info.label),
 				this.markAllButton),
@@ -68,41 +74,11 @@ WV.notifPopup = {
 					title: '알림 환경 설정 (새 브라우저 탭)',
 					onclick: () => this.close()
 				}, '환경 설정')));
-		(document.getElementById('wv2-root') || document.body).appendChild(this.el);
-		anchor.classList.add('wv2-selected');
-		this.place();
-		this.onDocDown = (e) => {
-			if (!this.el.contains(e.target) && !anchor.contains(e.target)) this.close();
-		};
-		this.onKey = (e) => {
-			if (e.key === 'Escape') this.close();
-		};
-		this.onResize = () => this.place();
-		document.addEventListener('mousedown', this.onDocDown, true);
-		document.addEventListener('keydown', this.onKey, true);
-		window.addEventListener('resize', this.onResize);
 		this.load();
 	},
 
-	// Above the status bar item, right edges together, inside the window
-	place() {
-		if (!this.el || !this.anchor) return;
-		const r = this.anchor.getBoundingClientRect();
-		this.el.style.bottom = Math.max(4, window.innerHeight - r.top + 2) + 'px';
-		this.el.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
-	},
-
 	close() {
-		if (!this.el) return;
-		this.token++;
-		this.el.remove();
-		this.el = null;
-		if (this.anchor) this.anchor.classList.remove('wv2-selected');
-		document.removeEventListener('mousedown', this.onDocDown, true);
-		document.removeEventListener('keydown', this.onKey, true);
-		window.removeEventListener('resize', this.onResize);
-		this.section = null;
-		this.anchor = null;
+		if (this.el) WV.statusPopup.close();
 	},
 
 	async load() {
