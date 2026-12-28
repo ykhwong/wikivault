@@ -126,7 +126,18 @@ WV.special = {
 	},
 
 	/**
-	 * Opens a special page about a page as a tab: real 'History' or 'Whatlinkshere'.
+	 * The user a page belongs to: 'Benutzer:A/B' -> 'A' (user and user talk pages with their
+	 * subpages); null for other pages. ns tells, as the namespaces have another name on every
+	 * wiki, and some wikis have one for each gender (Benutzerin:A).
+	 */
+	userOf(ns, title) {
+		if (ns !== 2 && ns !== 3) return null;
+		return title.slice(title.indexOf(':') + 1).split('/')[0].trim() || null; // names have no '/'
+	},
+
+	/**
+	 * Opens a special page about a page as a tab: real 'History' or 'Whatlinkshere';
+	 * or about a user: 'Contributions', title = the user's name.
 	 * Special page URIs end the subpage at '?' (split), which would name another page
 	 * (누구? -> 누구): such a title goes in the form's own parameter, or for the history,
 	 * which has none, to a browser tab.

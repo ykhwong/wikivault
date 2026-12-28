@@ -19,8 +19,11 @@ const SITEINFO = {
 	}
 };
 const ALIASES = {
-	jawiki: [{ realname: 'History', aliases: ['履歴', 'History'] }, { realname: 'Diff', aliases: ['差分', 'Diff'] }],
-	frwiki: [{ realname: 'History', aliases: ['History'] }]
+	jawiki: [
+		{ realname: 'History', aliases: ['履歴', 'History'] }, { realname: 'Diff', aliases: ['差分', 'Diff'] },
+		{ realname: 'Contributions', aliases: ['投稿記録', 'Contributions', 'Contribs'] }
+	],
+	frwiki: [{ realname: 'History', aliases: ['History'] }, { realname: 'Contributions', aliases: ['Contributions', 'Contribs'] }]
 };
 
 /** stored: the wikis whose siteinfo is in localStorage (from long ago) */
@@ -100,6 +103,38 @@ test('역사 of another wiki opens a special page tab, not a page tab', async ()
 			assert.equal(parts.real, 'History');
 			assert.equal(parts.sub, title);
 		}
+	}
+});
+
+test('the user a page belongs to, whatever the wiki calls the namespace', () => {
+	const { userOf } = setup().special;
+	[
+		[2, '사용자:이름', '이름'],
+		[2, '사용자:이름/연습장/A', '이름'],
+		[3, '사용자토론:이름/보존 1', '이름'],
+		[2, 'Benutzerin:Eva M', 'Eva M'],
+		[3, '利用者‐会話:Name/sub', 'Name'],
+		[2, 'User:2001:DB8:0:0:0:0:0:1/A', '2001:DB8:0:0:0:0:0:1'],
+		[2, 'User:Who?', 'Who?'],
+		[0, 'User guide: A/B', null],
+		[4, '위키백과:사용자/A', null],
+		[null, 'User:A', null]
+	].forEach(([ns, title, user]) => assert.equal(userOf(ns, title), user, title));
+});
+
+test("a user's 기여 opens under the wiki's own names", async () => {
+	for (const [wiki, user, uri, sub, target] of [
+		['jawiki', 'A B', 'wiki://jawiki/特別:投稿記録/A B', 'A B', null],
+		['frwiki', '2001:DB8:0:0:0:0:0:1', 'wiki://frwiki/Spécial:Contributions/2001:DB8:0:0:0:0:0:1', '2001:DB8:0:0:0:0:0:1', null],
+		['jawiki', 'Who?', 'wiki://jawiki/特別:投稿記録?target=Who%3F', '', 'Who?'] // the list reads target
+	]) {
+		const WV = setup();
+		const opened = [];
+		WV.tabs = { open: (u) => opened.push(u) };
+		await WV.special.openAbout(wiki, 'Contributions', user);
+		assert.deepEqual(opened, [uri]);
+		const parts = WV.special.split(wiki, WV.uri.parse(uri).title);
+		assert.deepEqual([parts.real, parts.sub, parts.query.get('target')], ['Contributions', sub, target]);
 	}
 });
 

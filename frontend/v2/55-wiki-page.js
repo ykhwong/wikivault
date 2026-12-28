@@ -138,6 +138,10 @@ WV.WikiPageView = class {
 			hidden: true,
 			onclick: () => WV.protection.open(this)
 		}, WV.icon('lock'));
+		// 특수:기여/사용자 as a tab; shown only on user pages, their talk pages and subpages (setDoc)
+		this.contribsLink = this.specialLink('Contributions', '기여', '', null,
+			() => WV.special.openAbout(this.wiki, 'Contributions', this.pageUser));
+		this.contribsLink.hidden = true;
 		// 특수:이동/문서; shown only for existing pages the user may move
 		this.moveLink = this.movePageLink();
 		// Other-language count and (outside kowiki) the Korean page and the translation
@@ -154,6 +158,7 @@ WV.WikiPageView = class {
 			this.publishButton,
 			this.linkMarks ? this.linkMarks.button : '',
 			this.langsEl,
+			this.contribsLink,
 			// The history as a tab (특수:역사/문서; 56-special.js), the pages linking here as a
 			// popup (56-links-here.js); Ctrl/Shift+click: a browser tab
 			this.specialLink('History', '역사', '문서 역사', WV.wikiUrl(this.wiki, this.pageTitle, { action: 'history' })),
@@ -380,6 +385,12 @@ WV.WikiPageView = class {
 		this.deleteButton.hidden = !doc.exists;
 		this.protectButton.hidden = !(doc.actions && doc.actions.protect);
 		this.moveLink.hidden = !(doc.exists && doc.actions && doc.actions.move);
+		this.pageUser = WV.special.userOf(doc.ns, doc.title);
+		this.contribsLink.hidden = !this.pageUser;
+		if (this.pageUser) {
+			this.contribsLink.href = WV.wikiUrl(this.wiki, 'Special:Contributions/' + this.pageUser);
+			this.contribsLink.title = this.pageUser + ' 사용자의 기여';
+		}
 		// The template, or (사용자:이름/WikiVault/…) v1's publish summary in the history
 		this.publishButton.hidden = true;
 		WV.publish.applies(this).then((shown) => {
