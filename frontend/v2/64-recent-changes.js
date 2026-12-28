@@ -2,7 +2,8 @@
 // viewed articles of the last day under them, then 문서 정보 (64-page-info.js). Modelled on kowiki's own
 // Gadget-RecentChangesSidebar (ykhwong).
 //
-// It is no tab, so it stays in view while pages are edited or translated. 보기 → 최근 바뀜
+// It is no tab, so it stays in view while pages are edited or translated (in a narrow window it
+// is a drawer over the tabs: WV.drawers, 42-narrow.js). 보기 → 최근 바뀜
 // shows and hides it (WV.settings.recentChangesVisible). 특수:최근바뀜 opens it too
 // (WV.tabs.open asks takes()); its 탭으로 보기 opens the list with filters and summaries
 // as a tab (56-special-lists.js). With a query or on another wiki it is always a tab.
@@ -85,7 +86,7 @@ WV.changesPanel = {
 					class: 'wv2-changes-close',
 					title: '최근 바뀜 숨기기 (보기 메뉴에서 다시 표시)',
 					'aria-label': '최근 바뀜 숨기기',
-					onclick: () => { WV.settings.recentChangesVisible = false; }
+					onclick: () => WV.drawers.show('changes', false)
 				}, WV.icon('close'))),
 			WV.h('div', { class: 'wv2-changes-bar' },
 				WV.h('button', {
@@ -118,7 +119,7 @@ WV.changesPanel = {
 
 	/** 특수:최근바뀜 was opened: shows the sidebar, and marks it in case it was there already */
 	reveal() {
-		if (!WV.settings.recentChangesVisible) WV.settings.recentChangesVisible = true;
+		if (!WV.drawers.isShown('changes')) WV.drawers.show('changes', true);
 		this.element.classList.remove('wv2-flash');
 		void this.element.offsetWidth; // restarts the animation
 		this.element.classList.add('wv2-flash');

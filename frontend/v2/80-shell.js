@@ -14,6 +14,7 @@ WV.app = {
 		// Title bar
 		this.menubar = new WV.MenuBar(this.menuDefinition(), null);
 		const titlebar = WV.h('header', { class: 'wv2-titlebar' },
+			this.menubar.sheetButton(() => this.sheetExtras()),
 			WV.h('div', { class: 'wv2-logo', title: 'WikiVault ' + C.VERSION }, WV.icon('logo'), WV.h('span', { class: 'wv2-logo-text' }, 'WikiVault')),
 			this.menubar.element,
 			WV.searchbox.create(),
@@ -67,14 +68,14 @@ WV.app = {
 				}, '환영합니다 탭 열기'))));
 		const editorGroup = WV.h('main', { class: 'wv2-editor-group' },
 			tabbar,
-			WV.h('div', { class: 'wv2-tab-toolbar' }, breadcrumb, actions),
+			WV.h('div', { class: 'wv2-tab-toolbar' }, breadcrumb, actions, WV.toolbarMore.create(actions)),
 			panels,
 			WV.terminalPanel.create() // design §8, under the editors
 		);
 
 		this.root = WV.h('div', { id: 'wv2-root', class: 'wv2' },
 			titlebar,
-			WV.h('div', { class: 'wv2-main' }, this.sidebar, this.sash, editorGroup, this.changesSash, changes),
+			WV.h('div', { class: 'wv2-main' }, this.sidebar, this.sash, editorGroup, this.changesSash, changes, WV.drawers.init(this)),
 			WV.statusbar.create()
 		);
 		this.menubar.root = this.root;
@@ -82,6 +83,8 @@ WV.app = {
 
 		WV.browserGuards.init(this.root);
 		WV.editMenu.init(this.root);
+		WV.longPress.init(this.root);
+		WV.keyboard.init(this.root);
 		WV.editMenu.forMenuBar(this.menubar);
 		WV.dialog.init(this.root);
 		WV.tabs.init(tabbar, breadcrumb, actions, panels);
@@ -134,18 +137,18 @@ WV.app = {
 	// --- Sidebars ---
 
 	applySidebar() {
-		this.applyPane(this.sidebar, this.sash, WV.settings.explorerVisible, WV.CONST.SIDEBAR, WV.CONST.STORAGE_KEYS.SIDEBAR_WIDTH);
+		this.applyPane(this.sidebar, this.sash, WV.drawers.isShown('explorer') || WV.drawers.current === 'outline', WV.CONST.SIDEBAR, WV.CONST.STORAGE_KEYS.SIDEBAR_WIDTH);
 	},
 
 	applyChanges() {
-		this.applyPane(WV.changesPanel.element, this.changesSash, WV.settings.recentChangesVisible, WV.CONST.CHANGES, WV.CONST.STORAGE_KEYS.CHANGES_WIDTH);
+		this.applyPane(WV.changesPanel.element, this.changesSash, WV.drawers.isShown('changes'), WV.CONST.CHANGES, WV.CONST.STORAGE_KEYS.CHANGES_WIDTH);
 		WV.changesPanel.sync();
 	},
 
 	applyPane(pane, sash, visible, limits, widthKey) {
 		const width = Math.min(limits.MAX, Math.max(limits.MIN, WV.storage.get(widthKey, limits.DEFAULT)));
 		pane.hidden = !visible;
-		sash.hidden = !visible;
+		sash.hidden = !visible || WV.narrow.drawers();
 		pane.style.width = width + 'px';
 	},
 
@@ -193,6 +196,7 @@ WV.app = {
 
 	open() {
 		this.setDocumentTitle();
+		WV.viewport.fit();
 		this.root.hidden = false;
 		document.documentElement.classList.add('wv2-open');
 		WV.backGuard.arm();
@@ -248,8 +252,10 @@ WV.app = {
 
 	close() {
 		this.menubar.close();
+		WV.drawers.close();
 		this.root.hidden = true;
 		document.documentElement.classList.remove('wv2-open');
+		WV.viewport.restore();
 		WV.changesPanel.sync();
 		const content = document.getElementById('mw-content-text');
 		if (content && !document.getElementById('wv2-reopen')) {
@@ -303,6 +309,20 @@ WV.app = {
 			run: () => WV.recentTabs.clear(),
 			enabled: () => recent.length > 0
 		});
+	},
+
+	/** The end of the ☰ of a phone: what the title bar and the status bar have in wider windows */
+	sheetExtras() {
+		const { quotas, articles, cursorButton } = WV.statusbar;
+		const notes = quotas.map((quota) => quota.button).filter((button) => !button.hidden)
+			.concat(articles).map((el) => WV.h('div', { class: 'wv2-sheet-note' }, el.textContent));
+		return [
+			'-',
+			...(cursorButton.hidden ? [] : [{ label: '줄로 이동', run: () => WV.statusbar.goToLine() }]),
+			{ label: 'v1으로 전환', run: () => this.switchToV1() },
+			'-',
+			...notes
+		];
 	},
 
 	// --- Menus (design §10.2) ---
@@ -360,37 +380,40 @@ WV.app = {
 				items: [
 					{
 						label: '탐색기',
-						run: () => { WV.settings.explorerVisible = !WV.settings.explorerVisible; },
-						checked: () => WV.settings.explorerVisible
+						run: () => WV.drawers.toggle('explorer'),
+						checked: () => WV.drawers.isShown('explorer')
 					},
 					{
 						label: '개요',
 						run: () => {
-							if (!WV.settings.explorerVisible) {
+							if (WV.narrow.drawers()) {
+								WV.drawers.toggle('outline');
+							} else if (!WV.settings.explorerVisible) {
 								WV.settings.explorerVisible = true;
 								WV.outlinePanel.setCollapsed(false);
 							} else {
 								WV.outlinePanel.setCollapsed(!WV.outlinePanel.collapsed);
 							}
 						},
-						checked: () => WV.settings.explorerVisible && !WV.outlinePanel.collapsed
+						checked: () => (WV.narrow.drawers() ? WV.drawers.isShown('outline')
+							: WV.settings.explorerVisible && !WV.outlinePanel.collapsed)
 					},
 					{
 						label: '최근 바뀜',
-						run: () => { WV.settings.recentChangesVisible = !WV.settings.recentChangesVisible; },
-						checked: () => WV.settings.recentChangesVisible
+						run: () => WV.drawers.toggle('changes'),
+						checked: () => WV.drawers.isShown('changes')
 					},
 					{
 						label: '문서 정보', // in the 최근 바뀜 sidebar, as 개요 is in the explorer's
 						run: () => {
-							if (!WV.settings.recentChangesVisible) {
-								WV.settings.recentChangesVisible = true;
+							if (!WV.drawers.isShown('changes')) {
+								WV.drawers.show('changes', true);
 								WV.pageInfoPanel.setCollapsed(false);
 							} else {
 								WV.pageInfoPanel.setCollapsed(!WV.pageInfoPanel.collapsed);
 							}
 						},
-						checked: () => WV.settings.recentChangesVisible && !WV.pageInfoPanel.collapsed
+						checked: () => WV.drawers.isShown('changes') && !WV.pageInfoPanel.collapsed
 					},
 					'-',
 					{

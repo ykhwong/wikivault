@@ -30,7 +30,7 @@ WV.FilePageView = class {
 		this.started = false;
 		this.editor = null;
 		this.dirty = false;
-		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
+		this.previewVisible = WV.sourcePreview.initial();
 		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)
 		this.onSpace = (scheme) => {
 			if (scheme === this.scheme && this.gated) this.load();
@@ -45,7 +45,7 @@ WV.FilePageView = class {
 		};
 		this.previewButton = WV.h('button', {
 			type: 'button',
-			class: 'wv2-tab-action',
+			class: 'wv2-tab-action wv2-tab-action-preview',
 			title: '원본 옆에 미리 보기 표시',
 			hidden: true,
 			onclick: () => this.togglePreview()
@@ -78,7 +78,7 @@ WV.FilePageView = class {
 			class: 'wv2-tab-action wv2-tab-mode',
 			'aria-pressed': 'false',
 			disabled: true,
-			onclick: () => this.setMode(mode)
+			onclick: () => { if (!WV.sourcePreview.back(this, mode)) this.setMode(mode); }
 		}, label);
 	}
 
@@ -173,6 +173,7 @@ WV.FilePageView = class {
 
 	async setMode(mode) {
 		if (!this.doc) return;
+		WV.sourcePreview.leave(this, mode);
 		this.mode = mode;
 		this.readEl.hidden = mode !== 'read';
 		this.sourceEl.hidden = mode !== 'source';
@@ -225,7 +226,7 @@ WV.FilePageView = class {
 
 	togglePreview() {
 		this.previewVisible = !this.previewVisible;
-		WV.storage.set(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, this.previewVisible);
+		WV.sourcePreview.keep(this.previewVisible);
 		if (this.previewEl) this.previewEl.hidden = !this.previewVisible;
 		if (this.previewVisible) this.refreshPreview();
 		this.updateModeButtons();

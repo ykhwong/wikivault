@@ -428,7 +428,7 @@ WV.linksHere = {
 		s.popup = WV.langLinks.mount(anchor, head, [s.tabsEl, s.listEl, foot], { listEl: s.listEl });
 		s.popup.classList.add('wv2-links-popup');
 		WV.langLinks.place(); // wider now
-		if (options.beside) {
+		if (options.beside && !WV.narrow.phone()) {
 			const row = anchor.getBoundingClientRect();
 			const { offsetWidth: width, offsetHeight: height } = s.popup;
 			s.popup.style.left = Math.max(8, Math.min(row.right + 4, window.innerWidth - width - 8)) + 'px';

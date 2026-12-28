@@ -521,7 +521,7 @@ WV.explorer = {
 	 * and a terminal path (/사용자/이름/연습장).
 	 */
 	async reveal(spaceId, path) {
-		WV.settings.explorerVisible = true;
+		WV.drawers.show('explorer', true);
 		if (WV.wiki.exists(spaceId)) {
 			this.setSpace('wiki');
 			const table = await WV.wiki.table(spaceId);
@@ -1040,7 +1040,8 @@ WV.explorer = {
 
 	// --- Selection ---
 
-	select(index, preview = true) {
+	// (no preview in a narrow window: its tab would close the drawer)
+	select(index, preview = !WV.narrow.drawers()) {
 		if (!this.items.length) return;
 		index = Math.max(0, Math.min(this.items.length - 1, index));
 		if (this.items[this.selected]) {
@@ -1231,7 +1232,8 @@ WV.langLinks = {
 		this.filterEl.hidden = this.links.length <= 10;
 		this.render();
 		this.place();
-		(this.filterEl.hidden ? this.listEl.querySelector('.wv2-menu-entry') : this.filterEl)?.focus();
+		// (a finger is quicker than the keyboard that the box would call up)
+		(this.filterEl.hidden || WV.narrow.touch() ? this.listEl.querySelector('.wv2-menu-entry') : this.filterEl)?.focus();
 	},
 
 	/**
@@ -1340,7 +1342,7 @@ WV.langLinks = {
 	/** Under the anchor, their right edges in line (data-menu-align="start": the left ones), kept inside the window */
 	place() {
 		if (!this.popup || !this.anchor) return;
-		const r = this.anchor.getBoundingClientRect();
+		const r = WV.toolbarMore.anchor(this.anchor).getBoundingClientRect();
 		const width = this.popup.offsetWidth;
 		const height = this.popup.offsetHeight;
 		const left = Math.max(8, Math.min(this.anchor.dataset.menuAlign === 'start' ? r.left : r.right - width, window.innerWidth - width - 8));

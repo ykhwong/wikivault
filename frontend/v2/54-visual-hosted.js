@@ -24,7 +24,7 @@ WV.HostedVisualFrame = class extends WV.VisualFrame {
 		return mw.util.getUrl('User:' + user + '/WikiVault/' + this.wiki, {
 			veaction: 'edit',
 			vehidebetadialog: 1,
-			useskin: 'vector-2022'
+			...WV.CONST.FRAME_PARAMS
 		});
 	}
 

@@ -256,6 +256,7 @@ WV.tabs = {
 		this.toolbar.replaceChildren(tab.toolbarEl);
 		this.refreshBreadcrumb();
 		tab.tabEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		WV.drawers.close(); // in a narrow window it lies over the tab
 		if (tab.view.onActivate) tab.view.onActivate();
 		this.saveToHash();
 		WV.events.emit('tabs');
@@ -383,6 +384,7 @@ WV.tabs = {
 	 */
 	startDrag(tab, e) {
 		if (e.button !== 0 || e.target.closest('.wv2-tab-close')) return;
+		if (e.pointerType === 'touch') return; // a finger scrolls the bar
 		const tabEl = tab.tabEl;
 		const startX = e.clientX;
 		let dragging = false;

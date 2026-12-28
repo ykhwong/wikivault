@@ -246,7 +246,7 @@ WV.outlinePanel = {
 			type: 'button',
 			class: 'wv2-sidebar-header wv2-outline-header',
 			'aria-expanded': 'true',
-			onclick: () => this.setCollapsed(!this.collapsed)
+			onclick: () => { if (!this.alone) this.setCollapsed(!this.collapsed); }
 		}, this.chevron, WV.h('span', null, '개요'));
 		this.body = WV.h('div', { class: 'wv2-outline-body', role: 'tree', 'aria-label': '개요' });
 		this.sash = WV.h('div', { class: 'wv2-outline-sash', role: 'separator', 'aria-orientation': 'horizontal', title: '드래그해서 높이 조절' });
@@ -300,13 +300,22 @@ WV.outlinePanel = {
 		if (!collapsed) this.refresh();
 	},
 
+	/** Alone in its drawer (narrow windows, 42-narrow.js): as high as that, never folded */
+	setAlone(alone) {
+		if (!!this.alone === alone) return;
+		this.alone = alone;
+		this.applyLayout();
+		this.refresh();
+	},
+
 	applyLayout() {
-		this.element.classList.toggle('wv2-collapsed', this.collapsed);
-		this.header.setAttribute('aria-expanded', String(!this.collapsed));
-		this.header.title = this.collapsed ? '개요 펼치기' : '개요 접기';
-		this.body.hidden = this.collapsed;
-		this.sash.hidden = this.collapsed;
-		this.element.style.height = this.collapsed ? '' : this.height + 'px';
+		const collapsed = this.collapsed && !this.alone;
+		this.element.classList.toggle('wv2-collapsed', collapsed);
+		this.header.setAttribute('aria-expanded', String(!collapsed));
+		this.header.title = this.alone ? '' : collapsed ? '개요 펼치기' : '개요 접기';
+		this.body.hidden = collapsed;
+		this.sash.hidden = collapsed || this.alone;
+		this.element.style.height = collapsed || this.alone ? '' : this.height + 'px';
 	},
 
 	setupSash() {
@@ -365,6 +374,7 @@ WV.outlinePanel = {
 				if (!o) return;
 				if (index < 0) o.revealTop();
 				else o.reveal(index);
+				WV.drawers.close();
 			}
 		}, ...label);
 		const translate = translatable ? WV.h('button', {
@@ -373,6 +383,7 @@ WV.outlinePanel = {
 			title: index < 0 ? '도입부(첫 섹션 제목 앞)만 한국어로 번역' : '이 섹션(하위 섹션 포함)만 한국어로 번역',
 			onclick: () => {
 				const tab = WV.tabs.active();
+				WV.drawers.close();
 				if (tab && tab.view.translateFromOutline) tab.view.translateFromOutline(index);
 			}
 		}, '번역') : null;
@@ -380,7 +391,7 @@ WV.outlinePanel = {
 	},
 
 	refresh() {
-		if (!this.element || this.collapsed) return;
+		if (!this.element || (this.collapsed && !this.alone)) return;
 		const outline = this.activeOutline();
 		const items = outline ? outline.items : [];
 		const message = outline === undefined ? '열린 탭이 없습니다.'

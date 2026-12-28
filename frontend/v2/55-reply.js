@@ -129,7 +129,7 @@ WV.ReplyFrame = class extends WV.FrameEditor {
 	}
 
 	url() {
-		return mw.util.getUrl(this.options.title, { useskin: 'vector-2022' });
+		return mw.util.getUrl(this.options.title, WV.CONST.FRAME_PARAMS);
 	}
 
 	open() {

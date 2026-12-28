@@ -62,7 +62,7 @@ WV.WikiPageView = class {
 		this.modeToken = 0;
 		this.dirty = false;
 		this.readStale = true;
-		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
+		this.previewVisible = WV.sourcePreview.initial();
 		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)
 		this.shortDesc = new WV.ShortDesc(this); // under the title in read mode (52-short-desc.js)
 		this.reply = new WV.ReplyBox(this); // [답변] of a comment in read mode (55-reply.js)
@@ -83,7 +83,7 @@ WV.WikiPageView = class {
 		this.modeButtons.visual.hidden = !WV.wiki.isHome(this.wiki) && !WV.CONST.WIKIS[this.wiki].visual;
 		this.previewButton = WV.h('button', {
 			type: 'button',
-			class: 'wv2-tab-action',
+			class: 'wv2-tab-action wv2-tab-action-preview',
 			title: '원본 옆에 미리 보기 표시',
 			hidden: true,
 			onclick: () => this.togglePreview()
@@ -246,7 +246,7 @@ WV.WikiPageView = class {
 			class: 'wv2-tab-action wv2-tab-mode',
 			'aria-pressed': 'false',
 			disabled: true,
-			onclick: () => this.setMode(mode)
+			onclick: () => { if (!WV.sourcePreview.back(this, mode)) this.setMode(mode); }
 		}, label);
 	}
 
@@ -645,6 +645,7 @@ WV.WikiPageView = class {
 	async setMode(mode) {
 		if (!this.doc) return;
 		if (mode === 'visual' && !this.hasVisual) return;
+		WV.sourcePreview.leave(this, mode);
 		const token = ++this.modeToken;
 		if (mode === 'source' && this.frame) {
 			// The source shows what was changed in the visual editor
@@ -1139,7 +1140,7 @@ WV.WikiPageView = class {
 
 	togglePreview() {
 		this.previewVisible = !this.previewVisible;
-		WV.storage.set(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, this.previewVisible);
+		WV.sourcePreview.keep(this.previewVisible);
 		this.updatePreviewPane();
 		if (this.previewVisible) this.refreshPreview();
 		this.updateModeButtons();

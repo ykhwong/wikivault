@@ -73,6 +73,7 @@ WV.backGuard = {
 			history.back();
 			return;
 		}
+		WV.drawers.close(); // what a phone's back button is expected to do
 		const nav = window.navigation;
 		if (nav && this.topKey && nav.entries().some((entry) => entry.key === this.topKey)) {
 			const result = nav.traverseTo(this.topKey);

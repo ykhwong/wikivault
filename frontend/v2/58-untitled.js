@@ -62,7 +62,7 @@ WV.UntitledView = class {
 		this.frame = null;         // WV.HostedVisualFrame
 		this.started = false;
 		this.streaming = false;
-		this.previewVisible = WV.storage.get(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, false);
+		this.previewVisible = WV.sourcePreview.initial();
 		this.comparing = false;    // 비교 is shown instead of the editor
 		this.comparedText = null;  // the text whose changes were shown last
 	}
@@ -72,7 +72,7 @@ WV.UntitledView = class {
 			source: this.modeButton('source', '원본 편집'),
 			visual: this.modeButton('visual', '시각 편집')
 		};
-		this.previewButton = WV.h('button', { type: 'button', class: 'wv2-tab-action', title: '원본 옆에 미리 보기 표시', onclick: () => this.togglePreview() }, '미리 보기');
+		this.previewButton = WV.h('button', { type: 'button', class: 'wv2-tab-action wv2-tab-action-preview', title: '원본 옆에 미리 보기 표시', onclick: () => this.togglePreview() }, '미리 보기');
 		this.saveButton = WV.h('button', { type: 'button', class: 'wv2-tab-action wv2-tab-action-primary', title: '저장 위치를 고르고 저장 (Ctrl+S)', onclick: () => this.save() }, '저장…');
 		// Of a supplemented page only (59-supplement.js)
 		this.compareButton = WV.h('button', { type: 'button', class: 'wv2-tab-action', title: '기존 문서와 달라진 내용 보기', hidden: true, onclick: () => this.setComparing(!this.comparing) }, '비교');
@@ -102,7 +102,7 @@ WV.UntitledView = class {
 			class: 'wv2-tab-action wv2-tab-mode',
 			'aria-pressed': 'false',
 			disabled: true,
-			onclick: () => this.setMode(mode)
+			onclick: () => { if (!WV.sourcePreview.back(this, mode)) this.setMode(mode); }
 		}, label);
 	}
 
@@ -218,6 +218,7 @@ WV.UntitledView = class {
 	/** Also leaves the comparison */
 	async setMode(mode) {
 		if (this.streaming || !this.editor) return;
+		WV.sourcePreview.leave(this, mode);
 		const token = ++this.modeToken;
 		if (mode === 'source') {
 			// The source shows what was changed in the visual editor
@@ -411,7 +412,7 @@ WV.UntitledView = class {
 
 	togglePreview() {
 		this.previewVisible = !this.previewVisible;
-		WV.storage.set(WV.CONST.STORAGE_KEYS.SOURCE_PREVIEW, this.previewVisible);
+		WV.sourcePreview.keep(this.previewVisible);
 		if (this.previewEl) this.previewEl.hidden = !this.previewVisible;
 		this.previewButton.classList.toggle('wv2-selected', this.previewVisible);
 		if (this.previewVisible) this.refreshPreview();

@@ -16,12 +16,14 @@ Object.assign(WV.editMenu, {
 	 */
 	forMenuBar(menubar) {
 		const hold = () => {
-			if (menubar.openIndex === -1) this.hold();
+			if (menubar.openIndex === -1 && !menubar.sheet) this.hold();
 		};
-		menubar.element.addEventListener('mousedown', hold, true);
-		menubar.element.addEventListener('click', (e) => {
-			if (e.detail === 0) hold();
-		}, true);
+		[menubar.element, menubar.sheetTitle].forEach((el) => {
+			el.addEventListener('mousedown', hold, true);
+			el.addEventListener('click', (e) => {
+				if (e.detail === 0) hold();
+			}, true);
+		});
 		this.listenForReplace(document);
 		this.listenForSelectAll();
 	},

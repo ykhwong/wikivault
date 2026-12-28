@@ -20,6 +20,10 @@
 // (3 selected)": WV.SourceEditor. Views offer the editor with cursorEditor(); hidden in
 // read mode, the visual editor and tabs without an editor. A click asks for a line
 // to go to (VS Code: Go to Line).
+//
+// In a narrow window the buttons of the drawers come first (탐색기, 개요, 최근 바뀜); on a phone
+// they and the notifications are all there is, as large buttons (31-narrow-styles.js), and the
+// numbers are at the end of the ☰ (WV.app.sheetExtras).
 
 WV.statusbar = {
 	element: null,
@@ -31,22 +35,23 @@ WV.statusbar = {
 
 	create() {
 		const item = (section, icon, label) => {
-			const count = WV.h('span', null, '–');
+			const count = WV.h('span', { class: 'wv2-status-count' }, '–');
 			const button = WV.h('button', {
 				type: 'button',
-				class: 'wv2-status-item',
+				class: 'wv2-status-item wv2-status-notif',
 				hidden: true,
 				title: label + ' 보기',
 				'aria-haspopup': 'dialog',
 				onclick: () => WV.notifPopup.toggle(section, button)
-			}, WV.icon(icon), label + ': ', count, '건');
+			}, WV.icon(icon), WV.h('span', { class: 'wv2-status-long' }, label + ':'), WV.h('span', { class: 'wv2-status-short' }, label),
+			count, WV.h('span', { class: 'wv2-status-long' }, '건'));
 			return { button, count };
 		};
 		this.alert = item('alert', 'bell', '중요 알림');
 		this.message = item('message', 'tray', '알림');
 		this.cursorButton = WV.h('button', {
 			type: 'button',
-			class: 'wv2-status-item',
+			class: 'wv2-status-item wv2-status-cursor',
 			hidden: true,
 			title: '줄로 이동',
 			onclick: () => this.goToLine()
@@ -71,7 +76,22 @@ WV.statusbar = {
 			'aria-label': '문서 수 갱신',
 			onclick: () => this.refreshArticles(true)
 		}, WV.icon('refresh'));
+		// The sidebars of a narrow window (WV.drawers, 42-narrow.js; hidden in a wide one)
+		this.panes = [['explorer', 'explorer', '탐색기'], ['outline', 'outline', '개요'], ['changes', 'changes', '최근 바뀜']].map(([name, icon, label]) => {
+			const button = WV.h('button', {
+				type: 'button',
+				class: 'wv2-status-item wv2-status-pane',
+				'aria-expanded': 'false',
+				onclick: () => WV.drawers.toggle(name)
+			}, WV.icon(icon), label);
+			WV.events.on('drawers', (current) => {
+				button.classList.toggle('wv2-selected', current === name);
+				button.setAttribute('aria-expanded', String(current === name));
+			});
+			return button;
+		});
 		this.element = WV.h('footer', { class: 'wv2-statusbar' },
+			...this.panes,
 			this.articles,
 			this.articlesRefresh,
 			WV.h('span', { class: 'wv2-statusbar-spacer' }),
@@ -184,6 +204,7 @@ WV.statusbar = {
 		if (!section) return;
 		const count = Number(section.rawcount !== undefined ? section.rawcount : section.count) || 0;
 		item.count.textContent = String(count);
+		item.count.classList.toggle('wv2-zero', !count);
 		item.button.hidden = false;
 	},
 

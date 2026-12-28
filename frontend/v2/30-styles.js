@@ -1463,6 +1463,6 @@ WV.installStyles = () => {
 	if (document.getElementById('wv2-styles')) return;
 	const style = document.createElement('style');
 	style.id = 'wv2-styles';
-	style.textContent = WV.CSS;
+	style.textContent = WV.CSS + WV.NARROW_CSS;
 	document.head.appendChild(style);
 };

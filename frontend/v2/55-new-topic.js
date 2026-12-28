@@ -76,7 +76,7 @@ WV.NewTopicFrame = class extends WV.FrameEditor {
 	}
 
 	url() {
-		return WV.newTopic.url(this.topic, { veaction: 'editsource', useskin: 'vector-2022' });
+		return WV.newTopic.url(this.topic, { veaction: 'editsource', ...WV.CONST.FRAME_PARAMS });
 	}
 
 	waitForTarget(win) {

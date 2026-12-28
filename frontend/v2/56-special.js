@@ -145,7 +145,7 @@ WV.special = {
 	/** The page on the wiki itself (for "open in a browser tab") */
 	url(wiki, parts) {
 		const q = new URLSearchParams(parts.query);
-		q.delete('useskin');
+		Object.keys(WV.CONST.FRAME_PARAMS).forEach((key) => q.delete(key));
 		const s = q.toString();
 		return 'https://' + WV.wiki.host(wiki) + '/wiki/' + mw.util.wikiUrlencode(parts.base) + (s ? '?' + s : '');
 	},
@@ -279,7 +279,17 @@ WV.special = {
 		return names;
 	},
 
-	/** Hides the skin around a framed page (Vector 2022, forced by useskin) */
+	/** An address in a framed page without the parameters of the frame, for use outside of it */
+	withoutFrameParams(url) {
+		const u = new URL(url, location.href);
+		// (left alone without them: taking one out writes the whole query anew)
+		Object.keys(WV.CONST.FRAME_PARAMS).forEach((key) => {
+			if (u.searchParams.has(key)) u.searchParams.delete(key);
+		});
+		return u.toString();
+	},
+
+	/** Hides the skin around a framed page (Vector 2022, forced by FRAME_PARAMS) */
 	hideFrameSkin(doc) {
 		const style = doc.createElement('style');
 		style.textContent = `
@@ -469,7 +479,7 @@ WV.SpecialFrame = class {
 		} else {
 			q.set('title', parts.base);
 		}
-		q.set('useskin', 'vector-2022'); // the hidden skin (WV.special.hideFrameSkin)
+		Object.entries(WV.CONST.FRAME_PARAMS).forEach(([key, value]) => q.set(key, value));
 		return mw.util.wikiScript() + '?' + q.toString();
 	}
 
@@ -488,9 +498,7 @@ WV.SpecialFrame = class {
 		WV.editMenu.forFrame(this.iframe);
 
 		// Where the frame is now: the "open" link follows it
-		const shown = new URL(win.location.href);
-		shown.searchParams.delete('useskin');
-		this.view.setOpenUrl(shown.toString());
+		this.view.setOpenUrl(WV.special.withoutFrameParams(win.location.href));
 
 		// A search that went straight to a page ("가기"): open that page as a page tab
 		const config = win.mw && win.mw.config;
@@ -506,14 +514,17 @@ WV.SpecialFrame = class {
 		}
 		this.lastUrl = win.location.href;
 
-		// Forms (search box, filters) keep the hidden skin
+		// Forms (search box, filters) keep the parameters of the frame
 		doc.querySelectorAll('form').forEach((form) => {
-			if ((form.method || 'get').toLowerCase() !== 'get' || form.querySelector('input[name="useskin"]')) return;
-			const input = doc.createElement('input');
-			input.type = 'hidden';
-			input.name = 'useskin';
-			input.value = 'vector-2022';
-			form.appendChild(input);
+			if ((form.method || 'get').toLowerCase() !== 'get') return;
+			Object.entries(WV.CONST.FRAME_PARAMS).forEach(([name, value]) => {
+				if (form.querySelector('input[name="' + name + '"]')) return;
+				const input = doc.createElement('input');
+				input.type = 'hidden';
+				input.name = name;
+				input.value = value;
+				form.appendChild(input);
+			});
 		});
 		doc.addEventListener('click', (e) => this.onFrameClick(e));
 		// History: 선택한 판 비교 opens the diff as a tab (특수:차이/old/new)
@@ -545,9 +556,10 @@ WV.SpecialFrame = class {
 		const href = a.getAttribute('href');
 		if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return;
 		e.preventDefault();
-		const uri = WV.wikiHtml.uriFromUrl(a.href, this.wiki);
+		const url = WV.special.withoutFrameParams(a.href);
+		const uri = WV.wikiHtml.uriFromUrl(url, this.wiki);
 		if (!uri || e.ctrlKey || e.metaKey || e.shiftKey) {
-			WV.openExternal(a.href);
+			WV.openExternal(url);
 			return;
 		}
 		const same = WV.special.samePage(uri, this.wiki, this.parts);
@@ -595,7 +607,7 @@ WV.StatsFrame = class {
 		this.started = false;
 		this.statusEl.hidden = false;
 		this.statusEl.replaceChildren(WV.loading.bar('통계를 불러오는 중…'));
-		this.iframe.src = mw.util.getUrl(WV.CONST.STATS_HOST_PAGE, { useskin: 'vector-2022' });
+		this.iframe.src = mw.util.getUrl(WV.CONST.STATS_HOST_PAGE, WV.CONST.FRAME_PARAMS);
 	}
 
 	async onLoad() {
@@ -736,7 +748,7 @@ WV.SpecialHtml = class {
 			return;
 		}
 		new URLSearchParams(new FormData(form, e.submitter || undefined)).forEach((value, key) => {
-			if (key !== 'useskin') url.searchParams.append(key, value);
+			if (!(key in WV.CONST.FRAME_PARAMS)) url.searchParams.append(key, value);
 		});
 		const uri = WV.wikiHtml.uriFromUrl(url.toString(), this.wiki);
 		if (!uri) {

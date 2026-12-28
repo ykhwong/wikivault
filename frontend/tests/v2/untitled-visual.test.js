@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
-const code = fs.readFileSync(path.join(__dirname, '../../v2/58-untitled.js'), 'utf8');
+const code = ['42-narrow.js', '58-untitled.js'].map((f) => fs.readFileSync(path.join(__dirname, '../../v2', f), 'utf8')).join('\n;\n');
 
 const element = () => ({
 	hidden: false, disabled: false, classList: { add() {}, toggle() {} },
@@ -18,7 +18,7 @@ const element = () => ({
 async function open(text, meta = {}) {
 	const log = { shown: [], notes: [], saved: [], compared: [], drafts: new Map(), dirty: null, destroyed: 0 };
 	const WV = {
-		CONST: { HOME_WIKI: 'kowiki', STORAGE_KEYS: {} },
+		CONST: { HOME_WIKI: 'kowiki', STORAGE_KEYS: {}, NARROW: {} },
 		storage: { get: (key, value) => value, set() {} },
 		events: { emit() {} },
 		dialog: {},
@@ -68,7 +68,7 @@ async function open(text, meta = {}) {
 			destroy() { log.destroyed++; }
 		}
 	};
-	new Function('WV', 'console', code)(WV, { warn() {} });
+	new Function('WV', 'console', 'window', code)(WV, { warn() {} }, { matchMedia: () => ({ matches: false }) });
 	WV.saveAs = async (saved) => { log.saved.push(saved); return null; };
 	const view = new WV.UntitledView('wv://untitled/1', { name: 'untitled/1' }, { setTitle() {}, setDirty: (d) => { log.dirty = d; } });
 	view.render(element(), element());

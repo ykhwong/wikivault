@@ -29,8 +29,10 @@
  * 29-supplement-text.js  Putting translated additions into a Korean page: places, footnotes, categories (pure; tested)
  * 29-welcome-cards.js  What the cards of the welcome tab show: pages, sentences, drafts (pure; tested)
  * 30-styles.js      CSS
+ * 31-narrow-styles.js  CSS for narrow windows and touch screens, after the rest
  * 40-dialogs.js     OOUI dialogs inside the full-screen UI
- * 41-menu.js        Menu bar
+ * 41-menu.js        Menu bar, its ☰ on phones
+ * 42-narrow.js      Narrow windows and touch screens: real width, sidebars as drawers, ⋯ of the page toolbar, keyboard
  * 45-browser-guards.js  No leaving by the browser's back button, no browser context menu, no dragging of the interface
  * 46-context-menu.js  WikiVault's own context menu: 잘라내기 / 복사 / 붙여넣기, and links; also draws those of the tabs and the explorer
  *   47-edit-bar.js    편집 in the menu bar: the same, 실행 취소, 찾기, 바꾸기, 모두 선택…
@@ -223,7 +225,16 @@ WV.CONST = {
 		TOP_LIMIT: 10,
 		TOP_RETRY_MS: 60 * 60 * 1000
 	},
+	// Widest windows (px) in which the sidebars are drawers over the tabs, and which get the
+	// layout of a phone (31-narrow-styles.js, 42-narrow.js). Half a full HD screen (960) is a wide window.
+	NARROW: { DRAWERS: 900, PHONE: 600 },
 	OUTLINE: { MIN: 60, DEFAULT: 240, EXPLORER_MIN: 140 },
+	// Address parameters of every page of kowiki shown in a frame, whatever the user's own
+	// skin and device are:
+	//   useskin: the skin whose menus are hidden there (WV.special.hideFrameSkin)
+	//   useformat: phones get MobileFrontend's pages, where the visual editor never starts.
+	//     It is for the one page only (no cookie), the rest of the wiki stays as it was.
+	FRAME_PARAMS: { useskin: 'vector-2022', useformat: 'desktop' },
 	// Above the skin (Vector's sticky header etc.) and below mw.notify (z-index 10000),
 	// so wiki notifications still show on top. OOUI dialogs get their own window
 	// manager inside the UI (40-dialogs.js), so they are not hidden behind it.

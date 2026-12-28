@@ -6,6 +6,9 @@
 //   or a submenu: { label, submenu(): [entry | '-'] } — built each time it opens, shown
 //   beside its entry on hover, click or →; ← or Esc goes back to the parent menu.
 // An entry without run (and not a submenu) is shown disabled (not built yet).
+//
+// On a phone (31-narrow-styles.js) a ☰ button takes the place of the titles: all menus in one
+// list, each folded under its title, then the extra lines given to sheetButton().
 
 WV.MenuBar = class {
 	constructor(menus, root) {
@@ -14,6 +17,7 @@ WV.MenuBar = class {
 		this.openIndex = -1;
 		this.popup = null;
 		this.sub = null; // { popup, entry }: the open submenu and the entry it belongs to
+		this.sheet = null; // the list of the ☰ while it is open
 		this.titles = menus.map((menu, index) => WV.h('button', {
 			type: 'button',
 			class: 'wv2-menubar-item',
@@ -26,12 +30,22 @@ WV.MenuBar = class {
 		this.element = WV.h('div', { class: 'wv2-menubar', role: 'menubar' }, this.titles);
 
 		this.onDocumentMouseDown = (e) => {
+			if (this.sheet && !this.sheet.contains(e.target) && !this.sheetTitle.contains(e.target)) this.closeSheet();
 			if (this.openIndex === -1) return;
 			if (this.element.contains(e.target) || (this.popup && this.popup.contains(e.target))) return;
 			if (this.sub && this.sub.popup.contains(e.target)) return;
 			this.close();
 		};
 		this.onKeyDown = (e) => {
+			if (this.sheet && ['Escape', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+				e.preventDefault();
+				if (e.key === 'Escape') {
+					this.closeSheet();
+					this.sheetTitle.focus();
+				} else {
+					this.moveFocus(e.key === 'ArrowDown' ? 1 : -1, this.sheet);
+				}
+			}
 			if (this.openIndex === -1) return;
 			const inSub = !!this.sub && this.sub.popup.contains(document.activeElement);
 			if (e.key === 'Escape') {
@@ -161,14 +175,67 @@ WV.MenuBar = class {
 
 	moveFocus(step, popup) {
 		if (!popup) return;
-		const entries = Array.from(popup.querySelectorAll('.wv2-menu-entry:not(:disabled)'));
+		const entries = Array.from(popup.querySelectorAll('.wv2-menu-entry:not(:disabled)')).filter((el) => el.getClientRects().length);
 		if (!entries.length) return;
 		const current = entries.indexOf(document.activeElement);
 		const next = current === -1 ? (step > 0 ? 0 : entries.length - 1) : (current + step + entries.length) % entries.length;
 		entries[next].focus();
 	}
 
+	// --- ☰ of a phone ---
+
+	/** @param {function(): (Object|string|Element)[]} extras asked each time: entries, '-' or elements after the menus */
+	sheetButton(extras) {
+		this.sheetTitle = WV.h('button', {
+			type: 'button',
+			class: 'wv2-sheet-button',
+			title: '메뉴',
+			'aria-label': '메뉴',
+			'aria-haspopup': 'true',
+			'aria-expanded': 'false',
+			onclick: () => (this.sheet ? this.closeSheet() : this.openSheet(extras()))
+		}, WV.icon('menu'));
+		return this.sheetTitle;
+	}
+
+	openSheet(extras) {
+		this.close();
+		this.sheet = WV.h('div', { class: 'wv2-menu wv2-sheet', role: 'menu' },
+			...this.menus.map((menu) => this.sheetGroup(menu.label, () => menu.items)),
+			...extras.map((item) => (item instanceof Element ? item : this.buildEntry(item, true))));
+		this.root.appendChild(this.sheet);
+		this.sheetTitle.setAttribute('aria-expanded', 'true');
+	}
+
+	/** A title and, once opened, its entries; items(): asked then, for what can be used now */
+	sheetGroup(label, items) {
+		const body = WV.h('div', { class: 'wv2-sheet-body', role: 'group', 'aria-label': label, hidden: true });
+		const title = WV.h('button', {
+			type: 'button',
+			class: 'wv2-menu-entry wv2-sheet-title',
+			role: 'menuitem',
+			'aria-expanded': 'false',
+			onclick: () => {
+				body.hidden = !body.hidden;
+				title.setAttribute('aria-expanded', String(!body.hidden));
+				if (body.hidden || body.childElementCount) return;
+				body.append(...items().map((item) => (item.submenu
+					? this.sheetGroup(item.label, () => item.submenu())
+					: this.buildEntry(item, true))));
+			}
+		}, WV.h('span', { class: 'wv2-menu-check' }, WV.icon('chevron')), WV.h('span', { class: 'wv2-menu-label' }, label));
+		return WV.h('div', { class: 'wv2-sheet-group' }, title, body);
+	}
+
+	closeSheet() {
+		if (!this.sheet) return;
+		this.sheet.remove();
+		this.sheet = null;
+		this.sheetTitle.setAttribute('aria-expanded', 'false');
+	}
+
 	close() {
+		this.closeSheet();
 		if (this.openIndex === -1) return;
 		this.closeSubmenu(false);
 		const title = this.titles[this.openIndex];
@@ -182,7 +249,9 @@ WV.MenuBar = class {
 
 // Small dropdown under a button (e.g. the ☰ in a page tab's toolbar): one at a time;
 // Esc, a click outside, or losing the window closes it.
-// entries: [{ label, run() } | '-']; options.align 'right' lines its right edge up with the button's.
+// entries: [{ label, run(), icon?, checked?: bool, enabled?: bool (default true) } | '-'];
+// options.align 'right' lines its right edge up with the button's. Of a button that is itself
+// behind the ⋯ of the toolbar (WV.toolbarMore), the menu opens under the ⋯.
 WV.popupMenu = {
 	popup: null,
 	anchor: null,
@@ -204,6 +273,7 @@ WV.popupMenu = {
 				type: 'button',
 				class: 'wv2-menu-entry',
 				role: 'menuitem',
+				disabled: item.enabled === false,
 				onclick: () => {
 					this.close();
 					try {
@@ -213,18 +283,20 @@ WV.popupMenu = {
 					}
 				}
 			},
-			WV.h('span', { class: 'wv2-menu-check' }, item.icon ? WV.icon(item.icon) : null),
+			WV.h('span', { class: 'wv2-menu-check' }, item.checked ? WV.icon('check') : item.icon ? WV.icon(item.icon) : null),
 			WV.h('span', { class: 'wv2-menu-label' }, item.label))));
 		this.popup = WV.h('div', { class: 'wv2-menu', role: 'menu' }, items);
 		this.anchor = anchor;
 		anchor.classList.add('wv2-open');
 		anchor.setAttribute('aria-expanded', 'true');
 		(WV.app && WV.app.root ? WV.app.root : document.body).appendChild(this.popup);
-		const rect = anchor.getBoundingClientRect();
+		const rect = WV.toolbarMore.anchor(anchor).getBoundingClientRect();
 		const width = this.popup.offsetWidth;
 		const left = options.align === 'right' ? rect.right - width : rect.left;
 		this.popup.style.left = Math.max(4, Math.min(left, window.innerWidth - width - 4)) + 'px';
 		this.popup.style.top = rect.bottom + 2 + 'px';
+		const room = window.innerHeight - rect.bottom - 6;
+		if (this.popup.offsetHeight > room) Object.assign(this.popup.style, { maxHeight: room + 'px', overflowY: 'auto' });
 		const first = this.popup.querySelector('.wv2-menu-entry');
 		if (first) first.focus();
 	},

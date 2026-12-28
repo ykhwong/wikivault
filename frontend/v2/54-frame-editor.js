@@ -87,7 +87,7 @@ WV.FrameEditor = class {
 	url(mode) {
 		return mw.util.getUrl(this.options.title, {
 			veaction: mode === 'visual' ? 'edit' : 'editsource',
-			useskin: 'vector-2022' // the CSS below hides this skin's header, menus and footer
+			...WV.CONST.FRAME_PARAMS // the CSS below hides this skin's header, menus and footer
 		});
 	}
 
@@ -134,7 +134,7 @@ WV.FrameEditor = class {
 		this.waitForTarget(win);
 	}
 
-	// Hide the skin around the editor (Vector 2022, forced by useskin)
+	// Hide the skin around the editor (Vector 2022, forced by FRAME_PARAMS)
 	injectStyles(doc) {
 		WV.special.hideFrameSkin(doc);
 	}
