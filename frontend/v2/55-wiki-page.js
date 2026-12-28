@@ -10,6 +10,7 @@
 //            other wikis (54-visual-other-wiki.js) as the source is
 // Source and visual are two views of one text (getText): going to visual hands the text
 // over, and going back to source (or saving elsewhere) takes the changes made there.
+// Once the text is saved, the tab goes to read mode (showSaved).
 //
 // One section alone can be edited too (the ✎ icons beside the headings in every mode,
 // 54-section-icons.js; the 도입부 box beside the title for the lead): this.section then holds it and what is around it, both editors show
@@ -1324,6 +1325,7 @@ WV.WikiPageView = class {
 				result = await this.space.write(this.uri, text, { summary, minor: choice.minor, base: latest, tags });
 			}
 			await this.afterSave(text, result);
+			await this.showSaved();
 			return true;
 		} catch (e) {
 			console.warn('WikiVault v2: save failed', this.uri, e);
@@ -1434,8 +1436,24 @@ WV.WikiPageView = class {
 			});
 		}
 		this.updateDirty();
-		if (this.mode === 'visual') this.showVisual(); // saved by 모두 저장
 		WV.notify(result.nochange ? this.title + ': 바뀐 내용이 없어 새 판을 만들지 않았습니다.' : this.title + ' 문서를 저장했습니다.');
+	}
+
+	/**
+	 * The edited text was saved: read mode shows the page, at the section if only one was
+	 * edited (as the wiki does). The editor stays when something was typed while it was being
+	 * saved, or when the wiki does not answer with the new page yet.
+	 */
+	async showSaved() {
+		if (this.doc.exists && !this.textDirty()) {
+			if (this.section && !this.section.lead) {
+				// (its heading may have been edited too)
+				this.fragment = (WV.outlineParse.resplitSection(this.section, this.getText()) || this.section).heading;
+			}
+			await this.setMode('read');
+		} else if (this.mode === 'visual') {
+			await this.showVisual();
+		}
 	}
 
 	/**
@@ -1457,6 +1475,7 @@ WV.WikiPageView = class {
 		this.setText(text);
 		await this.afterSave(text, result);
 		if (sameBody) this.readStale = stale;
+		if (this.mode === 'visual') this.showVisual(); // afterSave() closed it
 		if (this.mode === 'read' && this.readStale) await this.setMode('read');
 	}
 
@@ -1544,13 +1563,12 @@ WV.WikiPageView = class {
 
 	onFrameClosed(frame) {
 		if (this.justSaved) {
-			// Keep editing in the same editor, on the new revision
 			this.justSaved = false;
 			setTimeout(async () => {
 				await this.savedPromise;
 				if (this.frame !== frame) return;
 				this.dropFrame();
-				if (this.mode === 'visual') this.setMode('visual');
+				if (this.mode === 'visual') this.showSaved();
 			}, 300);
 			return;
 		}
