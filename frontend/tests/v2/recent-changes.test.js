@@ -91,6 +91,12 @@ test('topDates: the last two full days in UTC', () => {
 	assert.deepEqual(rc.topDates(Date.parse('2027-01-01T00:10:00Z')), ['2026-12-31', '2026-12-30']);
 });
 
+test('topPeriod: a UTC day as Korean time, also over the end of a month', () => {
+	assert.equal(rc.topPeriod('2026-12-28'), '12월 28일 9시~29일 9시 KST');
+	assert.equal(rc.topPeriod('2026-12-31'), '12월 31일 9시~1월 1일 9시 KST');
+	assert.equal(rc.topPeriod('2028-02-28'), '2월 28일 9시~29일 9시 KST');
+});
+
 test('topArticles: no pages of other namespaces, also where the name has a space', () => {
 	const articles = ['위키백과:대문', '문화방송', '특수:검색', 'Special:Search', 'User_talk:가', '파일:X.svg', '-', '5·18_광주_민주화_운동', '레:제로', '크리스마스']
 		.map((article, i) => ({ article, views: 100 - i }));

@@ -299,7 +299,7 @@ WV.changesPanel = {
 	// --- 많이 본 문서 (pageviews API; one list per day, kept in localStorage) ---
 
 	createTop() {
-		this.topLabel = WV.h('span', null, '많이 본 문서');
+		this.topPeriod = WV.h('span', { class: 'wv2-top-period' });
 		this.topHeader = WV.h('button', {
 			type: 'button',
 			class: 'wv2-sidebar-header wv2-outline-header',
@@ -309,8 +309,17 @@ WV.changesPanel = {
 				this.applyTop();
 				this.loadTop();
 			}
-		}, WV.icon('chevron', 'wv2-outline-chevron'), this.topLabel);
-		this.topBody = WV.h('ol', { class: 'wv2-top-list' });
+		}, WV.icon('chevron', 'wv2-outline-chevron'), WV.h('span', null, '많이 본 문서'), this.topPeriod);
+		this.topList = WV.h('ol', { class: 'wv2-top-list' });
+		// The link scrolls with the list: in a low window it would leave no room for the articles
+		this.topBody = WV.h('div', { class: 'wv2-top-body' }, this.topList,
+			WV.h('div', { class: 'wv2-top-foot' },
+				WV.h('a', {
+					href: WV.CONST.TOP_VIEWED_URL,
+					target: '_blank',
+					rel: 'noopener noreferrer',
+					title: '위키미디어 통계에서 많이 본 문서의 전체 목록을 새 브라우저 탭으로 엽니다'
+				}, '전체 목록 ↗')));
 		this.topElement = WV.h('section', { class: 'wv2-top' }, this.topHeader, this.topBody);
 		this.topCollapsed = !!WV.storage.get(WV.CONST.STORAGE_KEYS.TOP_ARTICLES_COLLAPSED, false);
 		this.applyTop();
@@ -327,10 +336,11 @@ WV.changesPanel = {
 
 	showTop(top) {
 		this.top = top;
-		const [, month, day] = top.date.split('-').map(Number);
-		this.topLabel.textContent = '많이 본 문서 (' + month + '월 ' + day + '일)';
+		const period = WV.recentChanges.topPeriod(top.date);
+		this.topPeriod.textContent = period;
+		this.topHeader.title = '집계 기간: ' + period + '\n(위키미디어가 UTC 하루 단위로 집계합니다)';
 		const wiki = WV.CONST.HOME_WIKI;
-		this.topBody.replaceChildren(...top.articles.map(({ title, views }) => WV.h('li', null,
+		this.topList.replaceChildren(...top.articles.map(({ title, views }) => WV.h('li', null,
 			WV.h('a', {
 				href: WV.wikiUrl(wiki, title),
 				title: title + '\n조회수 ' + views.toLocaleString('ko-KR') + '회',
@@ -362,7 +372,7 @@ WV.changesPanel = {
 				break;
 			}
 		}
-		if (!this.top) this.topBody.replaceChildren(WV.h('li', { class: 'wv2-top-empty' }, '불러오지 못했습니다.'));
+		if (!this.top) this.topList.replaceChildren(WV.h('li', { class: 'wv2-top-empty' }, '불러오지 못했습니다.'));
 	},
 
 	/**

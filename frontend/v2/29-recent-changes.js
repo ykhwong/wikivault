@@ -110,6 +110,20 @@ WV.recentChanges = (() => {
 	}
 
 	/**
+	 * A day of the pageviews API as Korean time. It counts by UTC days, so its day runs from
+	 * 9시 to 9시 of the next day in Korea (KST is always UTC+9): not one day of the calendar.
+	 * @param {string} date 'YYYY-MM-DD', a UTC day
+	 */
+	function topPeriod(date) {
+		const [start, end] = [0, 1].map((n) => {
+			const day = new Date(Date.parse(date + 'T00:00:00Z') + n * 24 * 60 * 60 * 1000);
+			return { month: day.getUTCMonth() + 1, day: day.getUTCDate() };
+		});
+		return start.month + '월 ' + start.day + '일 9시~'
+			+ (end.month === start.month ? '' : end.month + '월 ') + end.day + '일 9시 KST';
+	}
+
+	/**
 	 * The first articles of the pageviews API's list, without pages of other namespaces
 	 * (the main page, 특수:검색, files).
 	 * @param {Object[]} articles [{ article, views }]
@@ -135,5 +149,5 @@ WV.recentChanges = (() => {
 			.map(({ article, views }) => ({ title: article.replace(/_/g, ' '), views }));
 	}
 
-	return { isListTitle, merge, group, cleanComment, logLabel, describe, topDates, topArticles };
+	return { isListTitle, merge, group, cleanComment, logLabel, describe, topDates, topPeriod, topArticles };
 })();

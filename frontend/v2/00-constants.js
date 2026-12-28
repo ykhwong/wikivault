@@ -105,7 +105,8 @@ WV.CONST = {
 		CITE_QUOTA: '/api/v2/cite/quota',
 		STATS_SCRIPT: '/api/stats/app.js'
 	},
-	// 환영합니다 → 유용한 링크 (as in v1): kowiki's most viewed articles of last month
+	// kowiki's most viewed articles of last month: 환영합니다 → 유용한 링크 (as in v1), and
+	// 전체 목록 under 많이 본 문서 (64-recent-changes.js)
 	TOP_VIEWED_URL: 'https://stats.wikimedia.org/#/ko.wikipedia.org/reading/top-viewed-articles/normal|table|last-month|(access)~desktop*mobile-app*mobile-web|daily',
 	// Texts to read: page text (read mode, both previews, fetched special pages), lists of
 	// special pages, search results, a translation being written, 비교, 출처 찾기. They can be selected

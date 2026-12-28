@@ -453,7 +453,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-changes-bar .wv2-check { flex: none; cursor: pointer; }
 .wv2-changes-spacer { flex: 1; }
 .wv2-changes-pending { flex: none; height: 20px; padding: 0 8px; border: 0; background: var(--wv2-selection-bg); color: var(--wv2-selection-fg); font-size: 11px; cursor: pointer; }
-.wv2-changes-pending[hidden], .wv2-changes-status[hidden], .wv2-top-list[hidden] { display: none; }
+.wv2-changes-pending[hidden], .wv2-changes-status[hidden], .wv2-top-body[hidden] { display: none; }
 .wv2-changes-list { flex: 1; min-height: 125px; margin: 4px 0 0; padding: 0; overflow-y: auto; overflow-anchor: none; list-style: none; border-top: 1px solid var(--wv2-border); }
 .wv2-change { display: flex; align-items: center; gap: 5px; height: 25px; margin: 0; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 .wv2-change:hover, .wv2-top-list li:hover { background: var(--wv2-hover-bg); }
@@ -470,13 +470,16 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-changes-status { flex: none; padding: 6px 12px; font-size: 12px; color: var(--wv2-fg-muted); }
 /* 많이 본 문서: foldable like 개요. In a low window it gives way first, then 문서 정보, so that some changes stay in view */
 .wv2-top { flex: 0 1000 auto; min-height: 33px; display: flex; flex-direction: column; max-height: 45%; border-top: 1px solid var(--wv2-border); }
-.wv2-top > .wv2-outline-header { flex: none; }
+.wv2-top > .wv2-outline-header { flex: none; white-space: nowrap; }
+.wv2-top-period { min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: normal; }
 .wv2-top.wv2-collapsed .wv2-outline-chevron { transform: none; }
-.wv2-top-list { flex: 1; min-height: 0; margin: 0; padding: 0 0 6px; overflow-y: auto; list-style: none; counter-reset: wv2-top; }
+.wv2-top-body { flex: 1; min-height: 0; overflow-y: auto; }
+.wv2-top-list { margin: 0; padding: 0; list-style: none; counter-reset: wv2-top; }
 .wv2-top-list li { display: flex; align-items: center; height: 24px; margin: 0; padding: 0 12px; font-size: 13px; counter-increment: wv2-top; }
 .wv2-top-list li:not(.wv2-top-empty)::before { content: counter(wv2-top); flex: none; width: 22px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--wv2-fg-muted); }
 .wv2-top-list a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv2-top-empty { color: var(--wv2-fg-muted); }
+.wv2-top-foot { padding: 4px 12px 6px; font-size: 12px; text-align: right; white-space: nowrap; }
 /* 문서 정보 (64-page-info.js). Fixed height: what is above it keeps its place */
 .wv2-pageinfo { flex: 0 1 auto; min-height: 33px; display: flex; flex-direction: column; border-top: 1px solid var(--wv2-border); }
 .wv2-pageinfo > .wv2-outline-header { flex: none; }
