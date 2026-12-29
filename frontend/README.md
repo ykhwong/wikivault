@@ -24,6 +24,7 @@ Main features of v2:
 - **Spaces**: wiki pages, a folder on your computer (Chrome or Edge), and private cloud files on the WikiVault server
 - **Link priorities** (링크 중요도, in the toolbar of pages of other Wikipedias): marks the links to articles without a Korean page with their translation priority, all at once. A link to a section of a page that Korean Wikipedia has gets its own mark. The button is remembered
 - **What links here** (가리키는 문서, in the toolbar of a page and the explorer's menu): the pages linking to a page in a popup: all, those with the link in their own text, redirects, and those that have it only from a template. 제목 복사 copies the titles of the list shown, one per line
+- **Most viewed articles** (많이 본 문서, the icon beside that title in the right sidebar): up to about 1,000 articles of Korean Wikipedia for a day or a month, with the views from the desktop site, the mobile app and the mobile site, each of which can be left out
 - **Titles of search results** (제목 목록, in the toolbar of a search tab): the titles one per line, to copy; 모두 가져오기 gets up to 10,000 of them
 - **Explorer, outline, search and terminal**: type `help` in the terminal to list its commands
 

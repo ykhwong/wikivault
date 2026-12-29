@@ -124,9 +124,8 @@ WV.NARROW_CSS = `
 	.wv2-pageinfo-list > div { height: 32px; }
 	.wv2-pageinfo-foot { padding-bottom: 8px; }
 	.wv2-changes-bar { height: 36px; }
-	.wv2-changes-bar .wv2-link-button { height: 36px; }
 	.wv2-changes-pending { height: 30px; padding: 0 12px; }
-	.wv2-changes-close { width: 40px; height: 40px; }
+	.wv2-changes-close, .wv2-changes-out { width: 40px; height: 40px; }
 	.wv2-suggest-item { min-height: 44px; }
 	.wv2-welcome-links li { min-height: 36px; margin: 0; }
 	.wv2-search-option { min-height: 44px; }
@@ -146,6 +145,7 @@ WV.NARROW_CSS = `
 	.wv2-button, .wv2-shortdesc .wv2-button { height: 36px; padding: 0 12px; }
 	.wv2-icon-button, .wv2-shortdesc .wv2-icon-button { width: 36px; height: 36px; }
 	.wv2-check, .wv2-special-check { min-height: 36px; }
+	.wv2-topviewed-table :is(th, td) { padding-top: 9px; padding-bottom: 9px; }
 	:is(.wv2-check, .wv2-special-check) input { width: 18px; height: 18px; }
 	.wv2-seg-button { height: 40px; }
 	.wv2-lead-box { height: 36px; }

@@ -97,6 +97,38 @@ test('topPeriod: a UTC day as Korean time, also over the end of a month', () => 
 	assert.equal(rc.topPeriod('2028-02-28'), '2월 28일 9시~29일 9시 KST');
 });
 
+test('topPeriod: a month', () => {
+	assert.equal(rc.topPeriod('2026-11'), '11월 1일 9시~12월 1일 9시 KST');
+	assert.equal(rc.topPeriod('2026-12'), '12월 1일 9시~1월 1일 9시 KST');
+});
+
+test('topMonths: the last two full months in UTC', () => {
+	assert.deepEqual(rc.topMonths(Date.parse('2026-12-29T11:00:00Z')), ['2026-11', '2026-10']);
+	assert.deepEqual(rc.topMonths(Date.parse('2027-01-31T23:00:00Z')), ['2026-12', '2026-11']);
+});
+
+test('shiftDate: days and months, over the end of a month and a year', () => {
+	assert.equal(rc.shiftDate('2026-12-31', 1), '2027-01-01');
+	assert.equal(rc.shiftDate('2028-03-01', -1), '2028-02-29');
+	assert.equal(rc.shiftDate('2026-12', 1), '2027-01');
+	assert.equal(rc.shiftDate('2026-01', -1), '2025-12');
+});
+
+test('mergeTop: views of the access methods added up, most viewed first', () => {
+	const desktop = [{ article: '가', views: 10 }, { article: '나', views: 8 }];
+	const app = [{ article: '나', views: 3 }, { article: '다', views: 1 }];
+	assert.deepEqual(rc.mergeTop([desktop, app]), [
+		{ article: '나', views: 11 }, { article: '가', views: 10 }, { article: '다', views: 1 }
+	]);
+	assert.deepEqual(rc.mergeTop([desktop]), desktop);
+	assert.deepEqual(rc.mergeTop([]), []);
+});
+
+test('topArticles: no broken titles', () => {
+	const articles = [{ article: '\uFFFD\uFFFD_\uFFFD', views: 9 }, { article: '가', views: 8 }];
+	assert.deepEqual(rc.topArticles(articles, siteinfo.query || siteinfo, 10), [{ title: '가', views: 8 }]);
+});
+
 test('topArticles: no pages of other namespaces, also where the name has a space', () => {
 	const articles = ['위키백과:대문', '문화방송', '특수:검색', 'Special:Search', 'User_talk:가', '파일:X.svg', '-', '5·18_광주_민주화_운동', '레:제로', '크리스마스']
 		.map((article, i) => ({ article, views: 100 - i }));

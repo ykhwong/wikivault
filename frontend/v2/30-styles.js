@@ -446,9 +446,13 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 
 /* 최근 바뀜 (64-recent-changes.js): sidebar right of the tabs */
 .wv2-changes { border-right: 0; border-left: 1px solid var(--wv2-border); }
-.wv2-changes > .wv2-sidebar-header { justify-content: space-between; padding: 0 6px 0 12px; }
-.wv2-changes-close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--wv2-fg-muted); cursor: pointer; }
-.wv2-changes-close:hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+.wv2-changes > .wv2-sidebar-header { padding: 0 6px 0 12px; }
+.wv2-changes-close { margin-left: auto; }
+.wv2-changes-close, .wv2-changes-out { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--wv2-fg-muted); cursor: pointer; }
+.wv2-changes-close:hover, .wv2-changes-out:hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+/* Beside a title: opens the whole list */
+.wv2-changes-out { margin-left: 2px; }
+.wv2-changes-out .wv2-icon { width: 14px; height: 14px; }
 .wv2-changes-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 26px; padding: 0 12px; font-size: 12px; white-space: nowrap; overflow: hidden; }
 .wv2-changes-bar .wv2-check { flex: none; cursor: pointer; }
 .wv2-changes-spacer { flex: 1; }
@@ -470,8 +474,9 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-changes-status { flex: none; padding: 6px 12px; font-size: 12px; color: var(--wv2-fg-muted); }
 /* 많이 본 문서: foldable like 개요. In a low window it gives way first, then 문서 정보, so that some changes stay in view */
 .wv2-top { flex: 0 1000 auto; min-height: 33px; display: flex; flex-direction: column; max-height: 45%; border-top: 1px solid var(--wv2-border); }
-.wv2-top > .wv2-outline-header { flex: none; white-space: nowrap; }
-.wv2-top-period { min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: normal; }
+.wv2-top-head { flex: none; display: flex; align-items: center; cursor: pointer; }
+.wv2-top-head > .wv2-outline-header { width: auto; padding-right: 0; white-space: nowrap; }
+.wv2-top-head:hover > .wv2-outline-header { color: var(--wv2-fg); }
 .wv2-top.wv2-collapsed .wv2-outline-chevron { transform: none; }
 .wv2-top-body { flex: 1; min-height: 0; overflow-y: auto; }
 .wv2-top-list { margin: 0; padding: 0; list-style: none; counter-reset: wv2-top; }
@@ -479,7 +484,8 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-top-list li:not(.wv2-top-empty)::before { content: counter(wv2-top); flex: none; width: 22px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--wv2-fg-muted); }
 .wv2-top-list a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv2-top-empty { color: var(--wv2-fg-muted); }
-.wv2-top-foot { padding: 4px 12px 6px; font-size: 12px; text-align: right; white-space: nowrap; }
+.wv2-top-period { padding: 4px 12px 6px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; text-align: right; white-space: nowrap; color: var(--wv2-fg-muted); }
+.wv2-top-period:empty { display: none; }
 /* 문서 정보 (64-page-info.js). Fixed height: what is above it keeps its place */
 .wv2-pageinfo { flex: 0 1 auto; min-height: 33px; display: flex; flex-direction: column; border-top: 1px solid var(--wv2-border); }
 .wv2-pageinfo > .wv2-outline-header { flex: none; }
@@ -1299,6 +1305,22 @@ ${WV.SECTION_ICON_CSS}
 #wv2-root .wv2-translate-title-link { margin-left: 6px; font-size: 0.9em; font-weight: normal; color: var(--wv2-link); cursor: pointer; }
 #wv2-root .wv2-translate-title-link:hover { text-decoration: underline; }
 #wv2-root .wv2-translate-title-link.wv2-disabled { color: var(--wv2-fg-muted); opacity: 0.6; cursor: default; text-decoration: none; }
+
+/* 많이 본 문서 tab (56-top-viewed.js) */
+.wv2-topviewed .wv2-special-controls { gap: 8px 20px; }
+.wv2-topviewed-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wv2-topviewed-group .wv2-special-check { margin-right: 8px; }
+.wv2-topviewed-group .wv2-icon-button { display: inline-flex; align-items: center; justify-content: center; }
+.wv2-topviewed .wv2-search-info { margin-bottom: 4px; }
+.wv2-topviewed-note { margin: 0 0 12px; font-size: 12px; color: var(--wv2-fg-muted); }
+.wv2-topviewed-table { width: 100%; max-width: 720px; border-collapse: collapse; font-size: 13px; color: var(--wv2-fg); }
+.wv2-topviewed-table[hidden] { display: none; }
+.wv2-topviewed-table[aria-busy="true"] { opacity: 0.5; }
+.wv2-topviewed-table :is(th, td) { padding: 4px 8px; border-bottom: 1px solid var(--wv2-border); text-align: left; overflow-wrap: anywhere; }
+.wv2-topviewed-table th { font-weight: 600; color: var(--wv2-fg-muted); }
+.wv2-topviewed-table :is(th, td):not(:nth-child(2)) { width: 1%; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wv2-topviewed-table td:first-child { color: var(--wv2-fg-muted); }
+.wv2-topviewed-table tbody tr:hover { background: var(--wv2-hover-bg); }
 
 /* Search tab */
 .wv2-search-page { max-width: 860px; padding: 24px 32px 48px; }

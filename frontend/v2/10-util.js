@@ -62,6 +62,8 @@ WV.ICONS = {
 	changes: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8 4.5V8l2.5 1.8" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	refresh: '<svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 11-1.5-3.5L13 6M13 2.5V6H9.5" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	translate: '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h7M5 2v1.5M3 3.5c.6 2.4 2.2 4.3 4.5 5.3M7 3.5c-.6 2.6-2.4 4.7-5 5.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8.5 14.5l3-7.5 3 7.5M9.6 12h3.8" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
+	// An arrow out of a box: opens the whole list elsewhere (64-recent-changes.js)
+	openOut: '<svg viewBox="0 0 16 16"><path d="M7 3.5H3v9.5h9.5V9M9.5 2.5h4v4M13.5 2.5L7.5 8.5" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	// A link that leads to a section of another page (55-link-priority.js)
 	sectionRedirect: '<svg viewBox="0 0 16 16"><path d="M3.5 3v5.5h8.5M9 5.5l3 3-3 3" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
 	// Translation priority (00-constants.js SUGGEST_CATEGORIES): 3 / 2 / 1 bars

@@ -58,6 +58,7 @@
  * 56-special-move.js  특수:이동/문서: a form that moves the page through the API
  * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
  * 56-title-list.js 제목 목록: the titles of search results, one per line, to copy
+ * 56-top-viewed.js  많이 본 문서 tab: kowiki's most viewed articles of a day or month, by access method
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
  * 59-cite.js        출처 찾기 tab: footnotes of the linked English article for sentences without a source
@@ -107,7 +108,7 @@ WV.CONST = {
 		STATS_SCRIPT: '/api/stats/app.js'
 	},
 	// kowiki's most viewed articles of last month: 환영합니다 → 유용한 링크 (as in v1), and
-	// 전체 목록 under 많이 본 문서 (64-recent-changes.js)
+	// 위키미디어 통계 in the tab 많이 본 문서 (56-top-viewed.js)
 	TOP_VIEWED_URL: 'https://stats.wikimedia.org/#/ko.wikipedia.org/reading/top-viewed-articles/normal|table|last-month|(access)~desktop*mobile-app*mobile-web|daily',
 	// Texts to read: page text (read mode, both previews, fetched special pages), lists of
 	// special pages, search results, a translation being written, 비교, 출처 찾기. They can be selected

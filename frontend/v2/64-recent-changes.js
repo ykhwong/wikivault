@@ -5,7 +5,7 @@
 // It is no tab, so it stays in view while pages are edited or translated (in a narrow window it
 // is a drawer over the tabs: WV.drawers, 42-narrow.js). 보기 → 최근 바뀜
 // shows and hides it (WV.settings.recentChangesVisible). 특수:최근바뀜 opens it too
-// (WV.tabs.open asks takes()); its 탭으로 보기 opens the list with filters and summaries
+// (WV.tabs.open asks takes()); the icon beside its title opens the list with filters and summaries
 // as a tab (56-special-lists.js). With a query or on another wiki it is always a tab.
 //
 // Polling: every REFRESH_MS, only while the sidebar can be seen (WikiVault open, browser
@@ -25,7 +25,6 @@
 
 WV.changesPanel = {
 	TITLE: '특수:최근바뀜',
-	TOP_API: 'https://wikimedia.org/api/rest_v1/metrics/pageviews/top/ko.wikipedia.org/all-access/',
 
 	element: null,
 	changes: [],     // what is known, newest first: both sources together
@@ -83,18 +82,18 @@ WV.changesPanel = {
 				WV.h('span', null, '최근 바뀜'),
 				WV.h('button', {
 					type: 'button',
+					class: 'wv2-changes-out',
+					title: '탭으로 보기: 이름공간 필터와 편집 요약이 있는 목록을 탭으로 엽니다',
+					'aria-label': '최근 바뀜을 탭으로 보기',
+					onclick: () => WV.tabs.open(WV.uri.wiki(wiki, this.TITLE), { asTab: true })
+				}, WV.icon('openOut')),
+				WV.h('button', {
+					type: 'button',
 					class: 'wv2-changes-close',
 					title: '최근 바뀜 숨기기 (보기 메뉴에서 다시 표시)',
 					'aria-label': '최근 바뀜 숨기기',
 					onclick: () => WV.drawers.show('changes', false)
 				}, WV.icon('close'))),
-			WV.h('div', { class: 'wv2-changes-bar' },
-				WV.h('button', {
-					type: 'button',
-					class: 'wv2-link-button',
-					title: '이름공간 필터와 편집 요약이 있는 목록을 탭으로 엽니다',
-					onclick: () => WV.tabs.open(WV.uri.wiki(wiki, this.TITLE), { asTab: true })
-				}, '탭으로 보기')),
 			WV.h('div', { class: 'wv2-changes-bar' },
 				filter('봇', '봇 편집 표시', 'bots', K.CHANGES_BOTS),
 				filter('위키데이터', '한국어 위키백과 문서와 연결된 위키데이터 항목의 편집 표시', 'wikidata', K.CHANGES_WIKIDATA),
@@ -299,28 +298,34 @@ WV.changesPanel = {
 	// --- 많이 본 문서 (pageviews API; one list per day, kept in localStorage) ---
 
 	createTop() {
-		this.topPeriod = WV.h('span', { class: 'wv2-top-period' });
 		this.topHeader = WV.h('button', {
 			type: 'button',
-			class: 'wv2-sidebar-header wv2-outline-header',
-			onclick: () => {
+			class: 'wv2-sidebar-header wv2-outline-header'
+		}, WV.icon('chevron', 'wv2-outline-chevron'), WV.h('span', null, '많이 본 문서'));
+		const out = WV.h('button', {
+			type: 'button',
+			class: 'wv2-changes-out',
+			title: '전체 목록: 날짜와 접속 방식을 고를 수 있는 목록을 탭으로 엽니다',
+			'aria-label': '많이 본 문서 전체 목록을 탭으로 보기',
+			onclick: () => WV.tabs.open(WV.TOP_VIEWED_URI) // 56-top-viewed.js
+		}, WV.icon('openOut'));
+		// The whole line folds the section, as in 개요 and 문서 정보, but for the icon in it
+		// (a button cannot be inside the other one)
+		const head = WV.h('div', {
+			class: 'wv2-top-head',
+			onclick: (e) => {
+				if (out.contains(e.target)) return;
 				this.topCollapsed = !this.topCollapsed;
 				WV.storage.set(WV.CONST.STORAGE_KEYS.TOP_ARTICLES_COLLAPSED, this.topCollapsed);
 				this.applyTop();
 				this.loadTop();
 			}
-		}, WV.icon('chevron', 'wv2-outline-chevron'), WV.h('span', null, '많이 본 문서'), this.topPeriod);
+		}, this.topHeader, out);
 		this.topList = WV.h('ol', { class: 'wv2-top-list' });
-		// The link scrolls with the list: in a low window it would leave no room for the articles
-		this.topBody = WV.h('div', { class: 'wv2-top-body' }, this.topList,
-			WV.h('div', { class: 'wv2-top-foot' },
-				WV.h('a', {
-					href: WV.CONST.TOP_VIEWED_URL,
-					target: '_blank',
-					rel: 'noopener noreferrer',
-					title: '위키미디어 통계에서 많이 본 문서의 전체 목록을 새 브라우저 탭으로 엽니다'
-				}, '전체 목록 ↗')));
-		this.topElement = WV.h('section', { class: 'wv2-top' }, this.topHeader, this.topBody);
+		// The period scrolls with the list: in a low window it would leave no room for the articles
+		this.topPeriod = WV.h('div', { class: 'wv2-top-period', title: '집계 기간 (위키미디어가 UTC 하루 단위로 집계합니다)' });
+		this.topBody = WV.h('div', { class: 'wv2-top-body' }, this.topList, this.topPeriod);
+		this.topElement = WV.h('section', { class: 'wv2-top' }, head, this.topBody);
 		this.topCollapsed = !!WV.storage.get(WV.CONST.STORAGE_KEYS.TOP_ARTICLES_COLLAPSED, false);
 		this.applyTop();
 		const kept = WV.storage.get(WV.CONST.STORAGE_KEYS.TOP_ARTICLES, null);
@@ -336,9 +341,7 @@ WV.changesPanel = {
 
 	showTop(top) {
 		this.top = top;
-		const period = WV.recentChanges.topPeriod(top.date);
-		this.topPeriod.textContent = period;
-		this.topHeader.title = '집계 기간: ' + period + '\n(위키미디어가 UTC 하루 단위로 집계합니다)';
+		this.topPeriod.textContent = WV.recentChanges.topPeriod(top.date);
 		const wiki = WV.CONST.HOME_WIKI;
 		this.topList.replaceChildren(...top.articles.map(({ title, views }) => WV.h('li', null,
 			WV.h('a', {
@@ -358,12 +361,9 @@ WV.changesPanel = {
 		for (const date of days) {
 			if (this.top && this.top.date === date) return;
 			try {
-				const res = await fetch(this.TOP_API + date.replace(/-/g, '/'), { credentials: 'omit' });
-				if (res.status === 404) continue;
-				if (!res.ok) throw new Error('HTTP ' + res.status);
-				const data = await res.json();
-				const siteinfo = await WV.wiki.siteinfo(WV.CONST.HOME_WIKI);
-				const top = { date, articles: WV.recentChanges.topArticles(data.items[0].articles, siteinfo, C.TOP_LIMIT) };
+				const articles = await WV.topViewed.fetch(date, WV.topViewed.ALL, C.TOP_LIMIT);
+				if (!articles) continue;
+				const top = { date, articles };
 				WV.storage.set(WV.CONST.STORAGE_KEYS.TOP_ARTICLES, top);
 				this.showTop(top);
 				return;
