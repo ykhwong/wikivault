@@ -464,6 +464,9 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 /* Beside a title: opens the whole list */
 .wv2-changes-out { margin-left: 2px; }
 .wv2-changes-out .wv2-icon { width: 14px; height: 14px; }
+.wv2-changes-out[hidden] { display: none; }
+#wv2-root a.wv2-changes-out:not(:hover) { color: var(--wv2-fg-muted); } /* 문서 정보: a link that looks like the buttons */
+#wv2-root a.wv2-changes-out:hover { color: var(--wv2-fg); }
 .wv2-changes-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 26px; padding: 0 12px; font-size: 12px; white-space: nowrap; overflow: hidden; }
 .wv2-changes-bar .wv2-check { flex: none; cursor: pointer; }
 .wv2-changes-spacer { flex: 1; }
@@ -485,6 +488,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-changes-status { flex: none; padding: 6px 12px; font-size: 12px; color: var(--wv2-fg-muted); }
 /* 많이 본 문서: foldable like 개요. In a low window it gives way first, then 문서 정보, so that some changes stay in view */
 .wv2-top { flex: 0 1000 auto; min-height: 33px; display: flex; flex-direction: column; max-height: 45%; border-top: 1px solid var(--wv2-border); }
+/* Title line with an icon beside the title: 문서 정보 too */
 .wv2-top-head { flex: none; display: flex; align-items: center; cursor: pointer; }
 .wv2-top-head > .wv2-outline-header { width: auto; padding-right: 0; white-space: nowrap; }
 .wv2-top-head:hover > .wv2-outline-header { color: var(--wv2-fg); }
@@ -499,7 +503,6 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-top-period:empty { display: none; }
 /* 문서 정보 (64-page-info.js). Fixed height: what is above it keeps its place */
 .wv2-pageinfo { flex: 0 1 auto; min-height: 33px; display: flex; flex-direction: column; border-top: 1px solid var(--wv2-border); }
-.wv2-pageinfo > .wv2-outline-header { flex: none; }
 .wv2-pageinfo.wv2-collapsed .wv2-outline-chevron { transform: none; }
 .wv2-pageinfo-body { flex: 0 1 190px; min-height: 0; overflow-y: auto; font-size: 12px; }
 .wv2-pageinfo-body[hidden] { display: none; }
@@ -509,7 +512,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-pageinfo-list > div:hover { background: var(--wv2-hover-bg); }
 .wv2-pageinfo-list dt { flex: none; width: 76px; margin: 0; font-weight: normal; color: var(--wv2-fg-muted); }
 .wv2-pageinfo-list dd { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.wv2-pageinfo-foot { display: flex; justify-content: space-between; gap: 8px; padding: 4px 12px 0; white-space: nowrap; color: var(--wv2-fg-muted); }
+.wv2-pageinfo-foot { padding: 4px 12px 0; white-space: nowrap; color: var(--wv2-fg-muted); }
 .wv2-pageinfo-foot .wv2-link-button { font-size: 12px; }
 
 /* Tab bar. Its bottom line is an inset shadow, so the active tab (the content's own

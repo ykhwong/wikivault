@@ -772,7 +772,10 @@ WV.explorer = {
 
 	// --- Languages (other Wikipedias, kowiki) ---
 
-	langCache: new Map(), // 'wiki|title' -> { count, ko: title|null, langs: { en, ja, zh }|null }
+	// 'wiki|title' -> { count, ko: title|null, langs: { en, ja, zh }|null, linkedAt? }
+	// linkedAt: noted by 인터위키 연결 (69-interwiki.js), the wiki may not know it yet
+	langCache: new Map(),
+	LINKED_KEEP_MS: 10 * 60 * 1000,
 
 	/**
 	 * Puts the language count (and outside kowiki the Korean page and the
@@ -807,20 +810,25 @@ WV.explorer = {
 	/**
 	 * The language count (and outside kowiki the Korean page) of one page, as
 	 * annotate finds it; null for a missing page or when the lookup fails.
-	 * Shared with the page tabs' toolbar (55-wiki-page.js).
+	 * Shared with the page tabs' toolbar (55-wiki-page.js). fresh: asks the wiki even when
+	 * it is known. An answer without a link made here a moment ago (linkedAt; also one made
+	 * while the wiki was being asked) does not replace what is known.
 	 * @returns {Promise<{count: number, ko: string|null, langs: Object|null}|null>}
 	 */
-	async langInfo(wiki, title) {
+	async langInfo(wiki, title, { fresh = false } = {}) {
 		const key = wiki + '|' + title;
-		if (this.langCache.has(key)) return this.langCache.get(key);
+		if (!fresh && this.langCache.has(key)) return this.langCache.get(key);
 		let infos;
 		try {
 			infos = await this.fetchLangs(wiki, [title]);
 		} catch (e) {
 			console.warn('WikiVault v2: language count failed', e);
-			return null;
+			return this.langCache.get(key) || null;
 		}
 		const info = infos.get(title) || null;
+		const known = this.langCache.get(key);
+		if (known && known.linkedAt && Date.now() - known.linkedAt < this.LINKED_KEEP_MS &&
+			(!info || !info.count || (known.ko && !info.ko))) return known;
 		if (info) this.langCache.set(key, info);
 		return info;
 	},
@@ -1327,7 +1335,8 @@ WV.langLinks = {
 			WV.h('span', { class: 'wv2-lang-title' }, l.title),
 			WV.h('span', { class: 'wv2-lang-code' }, l.lang)));
 		});
-		this.listEl.replaceChildren(...(rows.length ? rows : [WV.h('div', { class: 'wv2-lang-status' }, '맞는 언어가 없습니다.')]));
+		this.listEl.replaceChildren(...(rows.length ? rows : [WV.h('div', { class: 'wv2-lang-status' }, this.links.length
+			? '맞는 언어가 없습니다.' : '연결이 위키백과에 아직 반영되지 않았습니다. 잠시 뒤 다시 열어 주세요.')]));
 	},
 
 	follow(link, e) {

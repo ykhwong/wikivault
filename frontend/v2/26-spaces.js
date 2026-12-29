@@ -11,6 +11,7 @@
 //   write(uri, text, options)   -> Promise<SaveResult>      (editor step)
 //   preview(uri, text)          -> Promise<{displayTitle, html}>  rendered unsaved text
 //   move(fromUri, toUri, options)                     (terminal mv, 68-terminal-commands.js)
+//   purge(uri)                                        wiki only: the wiki renders the page anew
 // Copying is read + write, so it works between spaces. Wiki pages can be deleted or
 // tagged for speedy deletion from their tab (69-delete.js); the terminal deletes
 // nothing, and files are never deleted. Wiki pages can be protected from their tab
@@ -171,6 +172,23 @@ WV.WikiSpace = class {
 			});
 		}
 		return { revid: edit.newrevid || null, timestamp: edit.newtimestamp || null, nochange: !!edit.nochange };
+	}
+
+	/**
+	 * Has the wiki render a page anew, with its links tables (language links, categories…):
+	 * what a null edit is for, but it makes no edit and needs no edit right.
+	 */
+	async purge(uri) {
+		const res = await WV.wiki.call(WV.wiki.api(this.wiki).post({
+			action: 'purge', titles: this.titleOf(uri), forcelinkupdate: 1, formatversion: 2
+		}));
+		const page = (res.purge || [])[0] || {};
+		const fail = (code, info) => {
+			throw new WV.ApiError(code, { error: { code, info } });
+		};
+		if (page.missing) fail('missingtitle', '없는 문서입니다.');
+		// Too many in a short time is only a warning in the answer
+		if (!page.purged || !page.linkupdate) fail('ratelimited', '위키백과가 요청을 받아들이지 않았습니다. 잠시 뒤 다시 해 주세요.');
 	}
 
 	/**

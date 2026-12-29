@@ -15,14 +15,19 @@
 // the item one of them already has, or makes a new item with both (it refuses when both
 // already have different items). Before that the target page is checked: it must exist
 // (a redirect is followed) and must not already be linked with another page of this wiki.
-// Problems are shown at the bottom of the popup. The toolbar's 🌐 then counts the new
-// language at once; the wiki's own language list follows Wikidata a little later.
+// Problems are shown at the bottom of the popup.
+//
+// linked() is for every link made here (also 일반 문서로 게시, 73-publish.js): the 🌐 of open
+// tabs counts it at once. The wikis learn of it from Wikidata only a little later, so both
+// pages are purged, as the wiki's own link dialog does, until their language lists have it.
 
 WV.interwiki = {
 	HEAD: '인터위키 연결',
 	SUMMARY: 'WikiVault의 도움을 받아 인터위키 연결',
 	DEBOUNCE_MS: 200,
 	LIMIT: 10,
+	// After a link: when the pages are purged and asked for their languages (again)
+	CONFIRM_MS: [1000, 5000, 15000],
 
 	state: null,
 
@@ -298,19 +303,19 @@ WV.interwiki = {
 			: label + '의 "' + result.title + '" 문서와 연결했습니다.' +
 				(result.redirectFrom ? ' ("' + result.redirectFrom + '" 항목은 넘겨주기여서 그 대상과 연결했습니다.)' : ''),
 		{ type: 'success' });
-		if (!result.already) this.remember(s.wiki, s.pageTitle, result);
-		if (s.view.doc) s.view.showLangs(s.view.doc);
+		this.linked({ wiki: s.wiki, title: s.pageTitle }, result, result.already ? result.count : result.count + 1);
 	},
 
 	/**
 	 * Is the target page there, and free to be linked?
-	 * @returns {Promise<{wiki: string, title: string, redirectFrom?: string, already: boolean}|{problem: string}>}
+	 * count: in how many other languages the target is there now
+	 * @returns {Promise<{wiki: string, title: string, redirectFrom?: string, already: boolean, count: number}|{problem: string}>}
 	 */
 	async check(wiki, pageTitle, target, title) {
 		if (target === wiki) return { problem: '같은 위키의 문서끼리는 연결할 수 없습니다.' };
 		const label = WV.CONST.WIKIS[target].label;
 		const res = await WV.wiki.call(WV.wiki.api(target).get({
-			action: 'query', titles: title, redirects: 1, prop: 'langlinks', lllang: WV.translate.langOf(wiki), formatversion: 2
+			action: 'query', titles: title, redirects: 1, prop: 'langlinks|langlinkscount', lllang: WV.translate.langOf(wiki), formatversion: 2
 		}));
 		const q = res.query || {};
 		const page = q.pages && q.pages[0];
@@ -321,7 +326,7 @@ WV.interwiki = {
 			return { problem: label + '의 "' + page.title + '" 문서는 이미 [' + wiki + '] ' + linked + ' 문서와 연결되어 있습니다.' };
 		}
 		const redirect = (q.redirects || [])[0];
-		return { wiki: target, title: page.title, redirectFrom: redirect ? redirect.from : undefined, already: linked === pageTitle };
+		return { wiki: target, title: page.title, redirectFrom: redirect ? redirect.from : undefined, already: linked === pageTitle, count: page.langlinkscount || 0 };
 	},
 
 	/** Links the two pages on Wikidata. @returns {Promise<string|null>} what went wrong, or null */
@@ -358,17 +363,54 @@ WV.interwiki = {
 		return text;
 	},
 
-	/** The toolbar's (and the explorer's) language facts count the new link at once */
-	remember(wiki, pageTitle, target) {
+	// --- After a link ---
+
+	/**
+	 * page and target ({ wiki, title }) are linked on Wikidata now, in one item: each has
+	 * `count` other languages. Not waited for: it goes on until the wikis know it too.
+	 */
+	linked(page, target, count) {
+		this.remember(page, target, count);
+		// (a page nobody has asked about yet is asked when it is opened)
+		if (WV.explorer.langCache.has(target.wiki + '|' + target.title)) this.remember(target, page, count);
+		return this.confirm([page, target]);
+	},
+
+	/** The language facts of a page (toolbar, explorer) count its link with other at once */
+	remember(page, other, count) {
 		const cache = WV.explorer.langCache;
-		const key = wiki + '|' + pageTitle;
-		const old = cache.get(key);
-		const lang = WV.translate.langOf(target.wiki);
-		const info = old ? Object.assign({}, old) : { count: 0, ko: null, langs: null };
-		info.count = Math.max(1, (info.count || 0) + 1);
-		if (WV.wiki.isHome(target.wiki)) info.ko = target.title;
+		const key = page.wiki + '|' + page.title;
+		const info = Object.assign({ ko: null, langs: null }, cache.get(key), { count: Math.max(1, count), linkedAt: Date.now() });
+		const lang = WV.translate.langOf(other.wiki);
+		if (WV.wiki.isHome(other.wiki)) info.ko = other.title;
 		if (info.langs && Object.prototype.hasOwnProperty.call(info.langs, lang)) info.langs = Object.assign({}, info.langs, { [lang]: true });
 		cache.set(key, info);
-		cache.delete(target.wiki + '|' + target.title); // its count changed too: ask again
+		this.redraw(page);
+	},
+
+	redraw(page) {
+		WV.tabs.list.forEach(({ view }) => {
+			if (view.drawLangs && view.wiki === page.wiki && view.doc && view.doc.title === page.title) view.drawLangs();
+		});
+	},
+
+	/** Purges the pages until their own wikis know the link; what these say then replaces what was noted */
+	async confirm(pages) {
+		for (const wait of this.CONFIRM_MS) {
+			await new Promise((resolve) => setTimeout(resolve, wait));
+			const left = await Promise.all(pages.map(async (page) => {
+				try {
+					await WV.spaces.wiki(page.wiki).purge(WV.uri.wiki(page.wiki, page.title));
+				} catch (e) {
+					console.warn('WikiVault v2: purge after linking failed', page, e);
+				}
+				if (!WV.explorer.langCache.has(page.wiki + '|' + page.title)) return false;
+				const info = await WV.explorer.langInfo(page.wiki, page.title, { fresh: true });
+				this.redraw(page);
+				return !!(info && info.linkedAt); // still only what was noted here
+			}));
+			pages = pages.filter((page, i) => left[i]);
+			if (!pages.length) return;
+		}
 	}
 };

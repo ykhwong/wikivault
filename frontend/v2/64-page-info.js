@@ -15,6 +15,9 @@
 //
 // The body has a fixed height: 많이 본 문서 above it must not move under the mouse when
 // another tab is chosen or an answer comes.
+//
+// The icon beside the title leads to all of XTools' statistics of the page. It needs no
+// answer from XTools, so it is there while the section is folded too; not without a page.
 
 WV.pageInfoPanel = {
 	DWELL_MS: 600,
@@ -33,11 +36,25 @@ WV.pageInfoPanel = {
 	create() {
 		this.header = WV.h('button', {
 			type: 'button',
-			class: 'wv2-sidebar-header wv2-outline-header',
-			onclick: () => this.setCollapsed(!this.collapsed)
+			class: 'wv2-sidebar-header wv2-outline-header'
 		}, WV.icon('chevron', 'wv2-outline-chevron'), WV.h('span', null, '문서 정보'));
+		this.out = WV.h('a', {
+			class: 'wv2-changes-out',
+			target: '_blank',
+			rel: 'noopener',
+			title: '전체 통계: XTools에서 이 문서의 전체 통계를 새 브라우저 탭으로 엽니다',
+			'aria-label': '이 문서의 전체 통계를 새 브라우저 탭으로 보기',
+			hidden: true
+		}, WV.icon('openOut'));
+		// The whole line folds the section, but for the icon in it (as in 많이 본 문서)
+		const head = WV.h('div', {
+			class: 'wv2-top-head',
+			onclick: (e) => {
+				if (!this.out.contains(e.target)) this.setCollapsed(!this.collapsed);
+			}
+		}, this.header, this.out);
 		this.body = WV.h('div', { class: 'wv2-pageinfo-body' });
-		this.element = WV.h('section', { class: 'wv2-pageinfo', 'aria-label': '문서 정보' }, this.header, this.body);
+		this.element = WV.h('section', { class: 'wv2-pageinfo', 'aria-label': '문서 정보' }, head, this.body);
 		this.collapsed = !!WV.storage.get(WV.CONST.STORAGE_KEYS.PAGE_INFO_COLLAPSED, false);
 		this.applyCollapsed();
 		['tabs', 'outline', 'doc'].forEach((name) => WV.events.on(name, () => this.sync()));
@@ -84,11 +101,12 @@ WV.pageInfoPanel = {
 	/** Called whenever the page, its revision or what can be seen may have changed; cheap */
 	sync() {
 		if (!this.element) return;
+		const target = this.target();
+		this.updateOut(target);
 		if (!this.canBeSeen()) {
 			this.cancel();
 			return;
 		}
-		const target = this.target();
 		this.draw(target);
 		if (!target || target.missing) {
 			this.cancel();
@@ -107,6 +125,12 @@ WV.pageInfoPanel = {
 			this.timer = null;
 			this.ask(target);
 		}, wait);
+	},
+
+	/** The icon beside the title: only for a page that XTools can know */
+	updateOut(target) {
+		this.out.hidden = !target || target.missing;
+		if (!this.out.hidden) this.out.href = WV.pageInfo.fullUrl(WV.wiki.host(target.wiki), target.title);
 	},
 
 	cancel() {
@@ -240,22 +264,15 @@ WV.pageInfoPanel = {
 
 	list(target, entry) {
 		const rows = WV.pageInfo.rows(entry.info, entry.prose, target.latest, Date.now());
-		const host = WV.wiki.host(target.wiki);
 		const grade = WV.pageInfo.grade(entry.info);
 		const failed = entry.infoState === 'error' || entry.proseState === 'error';
+		const foot = failed ? WV.h('span', null, '일부를 불러오지 못함 ', this.retryButton())
+			: grade ? WV.h('span', { title: '이 위키의 문서 품질 등급' }, '문서 등급 ' + grade) : null;
 		this.body.replaceChildren(
 			WV.h('dl', { class: 'wv2-pageinfo-list' }, rows.map((row) => WV.h('div', { title: row.title || null },
 				WV.h('dt', null, row.label),
 				WV.h('dd', null, row.parts.map((part, i) => [i ? ' · ' : null, this.part(target, part, entry)]))))),
-			WV.h('div', { class: 'wv2-pageinfo-foot' },
-				failed ? WV.h('span', null, '일부를 불러오지 못함 ', this.retryButton())
-					: grade ? WV.h('span', { title: '이 위키의 문서 품질 등급' }, '문서 등급 ' + grade) : WV.h('span'),
-				WV.h('a', {
-					href: WV.pageInfo.fullUrl(host, target.title),
-					target: '_blank',
-					rel: 'noopener',
-					title: 'XTools에서 이 문서의 전체 통계를 새 브라우저 탭으로 엽니다'
-				}, '전체 통계 ↗')));
+			...(foot ? [WV.h('div', { class: 'wv2-pageinfo-foot' }, foot)] : []));
 	},
 
 	/** Links with a wv2Uri open as tabs: the sidebar's click handler (WV.special.onLinkClick) */

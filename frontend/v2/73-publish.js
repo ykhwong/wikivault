@@ -300,7 +300,7 @@ WV.publish = {
 		let page;
 		try {
 			const res = await WV.wiki.call(WV.wiki.api(wiki).get({
-				action: 'query', titles: srcTitle, redirects: 1, prop: 'langlinks|pageprops', lllang: 'ko', ppprop: 'wikibase_item', formatversion: 2
+				action: 'query', titles: srcTitle, redirects: 1, prop: 'langlinks|langlinkscount|pageprops', lllang: 'ko', ppprop: 'wikibase_item', formatversion: 2
 			}));
 			page = res.query.pages[0];
 		} catch (e) {
@@ -316,7 +316,12 @@ WV.publish = {
 			WV.notify('원문 "' + page.title + '" 항목은 이미 한국어 문서 "' + ko + '"와 연결되어 있어 인터위키를 바꾸지 않았습니다.', { type: 'warn' });
 			return;
 		}
-		if (ko === koTitle) return;
+		// The new page's tab is open already and has found no languages: tell it (69-interwiki.js)
+		const linked = (count) => { WV.interwiki.linked({ wiki: 'kowiki', title: koTitle }, { wiki, title: page.title }, count); };
+		if (ko === koTitle) {
+			linked(page.langlinkscount || 0);
+			return;
+		}
 		if (!page.pageprops || !page.pageprops.wikibase_item) {
 			WV.notify('원문 "' + page.title + '"에 위키데이터 항목이 없어 인터위키를 달지 않았습니다.', { type: 'error' });
 			return;
@@ -331,6 +336,8 @@ WV.publish = {
 		} catch (e) {
 			console.error('WikiVault v2: wbsetsitelink failed', e);
 			WV.notify('인터위키 설정에 실패했습니다: ' + ((e && e.message) || e), { type: 'error' });
+			return;
 		}
+		linked((page.langlinkscount || 0) + 1);
 	}
 };

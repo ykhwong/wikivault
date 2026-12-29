@@ -110,6 +110,7 @@ function panel(answer) {
 	new Function('WV', 'fetch', 'setTimeout', 'clearTimeout', 'console', read('64-page-info.js'))(WV, fakeFetch, set, clear, { warn() {} });
 	const p = WV.pageInfoPanel;
 	p.element = {};
+	p.out = {};
 	p.collapsed = false;
 	p.applyCollapsed = () => {};
 	p.draw = () => {};
@@ -169,6 +170,26 @@ test('folded, hidden, special and missing pages ask nothing', () => {
 	t.WV.tabs.tab = { uri: 'local:///가.wiki', view: {} };
 	t.p.sync();
 	assert.equal(t.p.target(), null);
+});
+
+test('the icon beside the title follows the page, folded or not', () => {
+	const t = panel(good);
+	const url = (title) => 'https://xtools.wmcloud.org/pageinfo/ko.wikipedia.org/' + encodeURIComponent(title);
+	t.open('가');
+	assert.deepEqual(t.p.out, { hidden: false, href: url('가') });
+	t.p.collapsed = true;
+	t.open('나');
+	assert.deepEqual(t.p.out, { hidden: false, href: url('나') });
+	t.open('특수:최근바뀜');
+	assert.equal(t.p.out.hidden, true);
+	t.open('없음');
+	assert.equal(t.p.out.hidden, false);
+	t.WV.tabs.tab.view.doc = { title: '없음', exists: false };
+	t.p.sync();
+	assert.equal(t.p.out.hidden, true);
+	t.WV.tabs.tab = null;
+	t.p.sync();
+	assert.equal(t.p.out.hidden, true);
 });
 
 test('a save asks again, once even if XTools stays behind', async () => {

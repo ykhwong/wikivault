@@ -10,7 +10,8 @@
 //            other wikis (54-visual-other-wiki.js) as the source is
 // Source and visual are two views of one text (getText): going to visual hands the text
 // over, and going back to source (or saving elsewhere) takes the changes made there.
-// Once the text is saved, the tab goes to read mode (showSaved).
+// Once the text is saved, the tab goes to read mode (showSaved). Saving without a change is
+// the wiki's null edit: the page is rendered anew (purge, also in the ☰ menu).
 //
 // One section alone can be edited too (the ✎ icons beside the headings in every mode,
 // 54-section-icons.js; the 도입부 box beside the title for the lead): this.section then holds it and what is around it, both editors show
@@ -172,7 +173,7 @@ WV.WikiPageView = class {
 				const heading = this.readEl.querySelector('.wv2-wiki-title');
 				const text = heading && heading.textContent.replace(/\s+/g, ' ').trim();
 				return { title, text: text || title };
-			}),
+			}, { enabled: () => !!(this.doc && this.doc.exists), run: () => this.purge() }),
 			this.protectButton,
 			this.moveLink,
 			this.deleteButton
@@ -353,13 +354,31 @@ WV.WikiPageView = class {
 	/**
 	 * Fills the toolbar's language marks (nothing for a page that does not exist).
 	 * 🌐 0 opens the 인터위키 연결 popup (69-interwiki.js), except on redirects.
+	 * What is known already is shown at once, but the wiki is asked each time the page is
+	 * loaded: links made since (here, on Wikidata, by others) would never show otherwise.
 	 */
 	async showLangs(doc) {
 		this.langsEl.replaceChildren();
-		const info = doc.exists ? await WV.explorer.langInfo(this.wiki, this.pageTitle) : null;
-		if (this.doc !== doc) return;
+		this.drawnLangs = null;
+		if (!doc.exists) return;
+		this.drawLangs();
+		await WV.explorer.langInfo(this.wiki, doc.title, { fresh: true });
+		if (this.doc === doc) this.drawLangs();
+	}
+
+	/** Draws the language marks as they are known now (WV.explorer.langCache), if they changed */
+	drawLangs() {
+		if (!this.doc || !this.doc.exists) return;
+		const { title } = this.doc;
+		const info = WV.explorer.langCache.get(this.wiki + '|' + title);
+		if (!info) return;
+		const drawn = JSON.stringify([info.count, info.ko, info.langs]);
+		if (drawn === this.drawnLangs) return;
+		// A list open under the 🌐 would lose the button it belongs to
+		if (WV.langLinks.popup && this.langsEl.contains(WV.langLinks.anchor)) return;
+		this.drawnLangs = drawn;
 		const options = WV.interwiki.applies(this) ? { link: (anchor) => WV.interwiki.toggle(anchor, this) } : {};
-		this.langsEl.replaceChildren(...(info ? WV.explorer.langParts(info, this.wiki, this.pageTitle, options) : []));
+		this.langsEl.replaceChildren(...WV.explorer.langParts(info, this.wiki, title, options));
 	}
 
 	setDoc(doc) {
@@ -1268,6 +1287,13 @@ WV.WikiPageView = class {
 			// Changes still in the visual editor, or the user is in it: its own save dialog
 			if (this.mode === 'read' && this.frame && this.frame.modified) await this.setMode('visual');
 			if (this.mode === 'visual') {
+				if (this.frame && this.frame.loaded && this.doc.exists) {
+					this.frame.checkModified(); // typed just before
+					if (!this.dirty) {
+						await this.purge(true);
+						return false;
+					}
+				}
 				if (!this.frame || !this.frame.showSaveDialog()) WV.notify('편집기를 아직 불러오는 중입니다.');
 				return false;
 			}
@@ -1280,7 +1306,8 @@ WV.WikiPageView = class {
 		}
 		if (!this.activeEditor() && !this.dirty && this.mode !== 'visual') return false;
 		if (!this.dirty && this.doc.exists) {
-			WV.notify('저장할 변경 사항이 없습니다.');
+			if (this.mode === 'read') WV.notify('저장할 변경 사항이 없습니다.');
+			else await this.purge(true);
 			return false;
 		}
 		const choice = await WV.dialog.saveDialog({
@@ -1291,6 +1318,42 @@ WV.WikiPageView = class {
 		});
 		if (!choice) return false;
 		return this.saveWith(choice);
+	}
+
+	/**
+	 * Has the wiki render the page anew (templates, categories, language links…), then loads
+	 * the tab again, in read mode as after a save. Unsaved changes stay: then the tab is left
+	 * as it is. saving: 저장 was used without a change (the wiki's null edit).
+	 */
+	async purge(saving = false) {
+		const doc = this.doc;
+		if (!doc || !doc.exists || this.purging) return;
+		const say = (text, options) => WV.notify(this.title + ': ' + text, Object.assign({ tag: 'wv2-purge' }, options));
+		this.purging = true;
+		this.saveButton.disabled = true;
+		say(saving ? '바뀐 내용이 없어 새 판을 만들지 않고 문서를 새로 고치는 중…' : '문서를 새로 고치는 중…');
+		try {
+			await this.space.purge(this.uri);
+		} catch (e) {
+			console.warn('WikiVault v2: purge failed', this.uri, e);
+			say('문서를 새로 고치지 못했습니다. (' + ((e && e.message) || e) + ')', { type: 'error' });
+			return;
+		} finally {
+			this.purging = false;
+			this.saveButton.disabled = false;
+		}
+		// Closed, or loaded again in the meantime
+		const tab = WV.tabs.findByUri(this.uri);
+		if (!tab || tab.view !== this || this.doc !== doc) return;
+		if (this.frame) this.frame.checkModified();
+		if (this.dirty || this.shortDesc.edit || this.categories.edit) {
+			if (this.mode !== 'read') this.readStale = true;
+			say('위키백과의 문서를 새로 고쳤습니다. 저장하지 않은 편집이 있어 이 탭은 그대로 두었습니다.');
+			return;
+		}
+		if (this.section && !this.section.lead) this.fragment = this.section.heading;
+		this.reloadRead();
+		say(saving ? '바뀐 내용이 없어 새 판을 만들지 않고 문서를 새로 고쳤습니다.' : '문서를 새로 고쳤습니다.');
 	}
 
 	/** Can 모두 저장 save this tab with one shared summary? (also with changes made in the visual editor) */
