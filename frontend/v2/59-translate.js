@@ -263,7 +263,7 @@ WV.translate = {
 				help: '다른 섹션에 정의된 각주를 가져옵니다. 섹션들을 합칠 때는 끄세요.',
 				helpInline: true
 			}).$element : null,
-			new OO.ui.FieldLayout(fastInput, { label: '고속 번역: 레거시 모델 사용 (WikiVault LLM 미사용 · 비권장)', align: 'inline' }).$element,
+			new OO.ui.FieldLayout(fastInput, { label: '고속 번역: 레거시 모델 사용 (WikiVault AI 미사용 · 저품질)', align: 'inline' }).$element,
 			$('<p>').addClass('wv2-dialog-help').text('⚡ 번역 결과는 반드시 직접 확인해 주세요. 하루 사용량 제한이 있습니다.')
 		);
 		const win = WV.dialog.manager.openWindow(WV.dialog.messageDialog, {
