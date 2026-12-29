@@ -143,6 +143,16 @@ WV.WikiPageView = class {
 		this.contribsLink = this.specialLink('Contributions', '기여', '', null,
 			() => WV.special.openAbout(this.wiki, 'Contributions', this.pageUser));
 		this.contribsLink.hidden = true;
+		// 토론 of a page, 문서 of a talk page (updateTalkLink)
+		this.talkLink = WV.h('a', {
+			class: 'wv2-tab-action wv2-tab-action-talk',
+			hidden: true,
+			onclick: (e) => {
+				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+				e.preventDefault();
+				WV.tabs.openLink(WV.uri.wiki(this.wiki, this.doc.associated.title), e.currentTarget);
+			}
+		});
 		// 특수:이동/문서; shown only for existing pages the user may move
 		this.moveLink = this.movePageLink();
 		// Other-language count and (outside kowiki) the Korean page and the translation
@@ -160,6 +170,7 @@ WV.WikiPageView = class {
 			this.linkMarks ? this.linkMarks.button : '',
 			this.langsEl,
 			this.contribsLink,
+			this.talkLink,
 			// The history as a tab (특수:역사/문서; 56-special.js), the pages linking here as a
 			// popup (56-links-here.js); Ctrl/Shift+click: a browser tab
 			this.specialLink('History', '역사', '문서 역사', WV.wikiUrl(this.wiki, this.pageTitle, { action: 'history' })),
@@ -386,7 +397,7 @@ WV.WikiPageView = class {
 		const edit = (doc.protection || []).find((p) => p.type === 'edit');
 		const level = edit ? (WV.PROTECTION_LABELS[edit.level] || edit.level) : null;
 		const tips = [WV.uri.label(this.uri)];
-		if (!doc.exists) tips.push('아직 없는 문서');
+		if (!doc.exists) tips.push(doc.globalUser ? '이 위키에는 없는 문서 (메타위키의 전역 사용자 문서를 표시)' : '아직 없는 문서');
 		if (edit) tips.push('편집 보호: ' + level + (edit.expiry && edit.expiry !== 'infinity' ? ' (' + edit.expiry + '까지)' : ''));
 		if (!this.canEdit()) tips.push('편집 권한이 없어 읽기 전용입니다');
 		this.ctx.setBadge(level || (!this.canEdit() ? '읽기 전용' : null));
@@ -404,6 +415,8 @@ WV.WikiPageView = class {
 			this.contribsLink.href = WV.wikiUrl(this.wiki, 'Special:Contributions/' + this.pageUser);
 			this.contribsLink.title = this.pageUser + ' 사용자의 기여';
 		}
+		this.updateTalkLink();
+		this.tellSubjectPage();
 		// The template, or (사용자:이름/WikiVault/…) v1's publish summary in the history
 		this.publishButton.hidden = true;
 		WV.publish.applies(this).then((shown) => {
@@ -422,6 +435,30 @@ WV.WikiPageView = class {
 		this.shortDesc.render(); // may it be edited? (enwiki: a matter of the page)
 		this.ctx.refresh();
 		WV.events.emit('doc', this); // 문서 정보 (64-page-info.js)
+	}
+
+	/** The toolbar's way between a page and its talk page: 토론, or 문서 on the talk page */
+	updateTalkLink() {
+		const other = this.doc.associated;
+		this.talkLink.hidden = !other;
+		if (!other) return;
+		// (a subject page that is not there may still show something: a file of Commons, Meta's user page)
+		const none = other.talk && !other.exists;
+		this.talkLink.textContent = other.talk ? '토론' : '문서';
+		this.talkLink.href = WV.wikiUrl(this.wiki, other.title);
+		this.talkLink.title = other.title + (none ? '\n아직 토론 문서가 없습니다' : '');
+		this.talkLink.classList.toggle('wv2-tab-action-none', none);
+	}
+
+	/** This talk page is there: the open tab of its page may have been read before it was made */
+	tellSubjectPage() {
+		const { associated, exists } = this.doc;
+		if (!exists || !associated || associated.talk) return;
+		const tab = WV.tabs.findByUri(WV.uri.wiki(this.wiki, associated.title));
+		const doc = tab && tab.view.doc;
+		if (!doc || !doc.associated || doc.associated.exists) return;
+		doc.associated.exists = true;
+		tab.view.updateTalkLink();
 	}
 
 	canEdit() {
@@ -703,18 +740,20 @@ WV.WikiPageView = class {
 				const pending = this.readPrefetch; // started in load(), only on the first render
 				this.readPrefetch = null;
 				// A category without a page of its own still lists its members (52-category-list.js),
-				// a file kept on Commons still shows itself and Commons' description (52-file-media.js)
-				if (this.doc.exists || this.doc.ns === WV.categoryList.CATEGORY_NS || this.doc.ns === WV.fileMedia.FILE_NS) {
+				// a file kept on Commons still shows itself and Commons' description (52-file-media.js),
+				// a user without a page here the one on Meta (52-global-user.js)
+				if (this.doc.exists || this.doc.globalUser || this.doc.ns === WV.categoryList.CATEGORY_NS || this.doc.ns === WV.fileMedia.FILE_NS) {
 					if (!pending) this.shortDesc.load(); // load() asked already
 					WV.wikiHtml.render(this.readEl, this.wiki, this.doc.title, {
 						pending,
 						subtitle: this.shortDesc.el,
 						onReply: (id) => this.reply.open(id),
-						sections: this.readIcons()
+						sections: this.readIcons(),
+						globalUser: this.doc.globalUser
 					}).then((result) => {
 						if (!result) return;
 						this.readReady = true;
-						if (this.linkMarks) this.linkMarks.rendered();
+						if (this.linkMarks && this.doc.exists) this.linkMarks.rendered();
 						this.reply.restore();
 						this.scrollToFragment();
 						this.openPendingReply();
@@ -723,7 +762,7 @@ WV.WikiPageView = class {
 					this.readEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
 				}
 			}
-			if (this.doc.exists || this.doc.ns === WV.fileMedia.FILE_NS) this.outline.showHtml(this.readEl);
+			if (this.doc.exists || this.doc.globalUser || this.doc.ns === WV.fileMedia.FILE_NS) this.outline.showHtml(this.readEl);
 			else this.outline.showMessage('이 문서는 아직 없습니다.');
 		} else if (mode === 'visual') {
 			this.outline.showMessage('시각 편집기에서는 개요를 표시하지 않습니다. 읽기나 원본 편집 모드에서 볼 수 있습니다.');

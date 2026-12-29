@@ -38,13 +38,15 @@ WV.wikiHtml = {
 	 * sections: icons beside the section headings (WV.sectionIcons.forHtml); none without it.
 	 *   sections.onEditLead(), sections.onTranslateLead(): the ✎ and 번역 icons of the
 	 *   도입부 box beside the title; no box without either
+	 * globalUser: a user page the wiki has not, but shows from Meta (52-global-user.js)
 	 */
-	async render(container, wiki, title, { pending, subtitle, onReply, sections }) {
+	async render(container, wiki, title, { pending, subtitle, onReply, sections, globalUser }) {
 		const token = (container.wv2RenderToken || 0) + 1;
 		container.wv2RenderToken = token;
 		// The title line first, grey lines where the text will be (the page tab may
 		// have put them there already, before read() answered)
 		this.placeholder(container, wiki, title, subtitle);
+		if (globalUser) return this.renderGlobalUser(container, wiki, title, subtitle, token);
 		// The text, a file page's file and a category's members are asked together
 		const { parse, file: filePromise, members } = pending || this.prefetch(wiki, title);
 		let result;
@@ -80,6 +82,28 @@ WV.wikiHtml = {
 		return result;
 	},
 
+	/** render() of a global user page: nothing in it can be edited or answered from here */
+	async renderGlobalUser(container, wiki, title, subtitle, token) {
+		let result;
+		try {
+			result = await WV.globalUser.parse(wiki, title);
+		} catch (e) {
+			if (container.wv2RenderToken !== token) return null;
+			console.warn('WikiVault v2: global user page failed', wiki, title, e);
+			container.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' },
+				'메타위키의 전역 사용자 문서를 불러오지 못했습니다. (' + ((e && e.message) || e) + ')'));
+			return null;
+		}
+		if (container.wv2RenderToken !== token) return null;
+		if (!result) {
+			container.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
+			return null;
+		}
+		this.show(container, wiki, result, { titleActions: true, fadeIn: true, subtitle, origin: WV.globalUser.ORIGIN });
+		container.querySelector('.wv2-wiki-html .mw-body-content').prepend(WV.globalUser.note(title));
+		return result;
+	},
+
 	/**
 	 * What a page shows until action=parse answers: its title line (title and copy
 	 * icon, working already) and grey lines where the text will be. Kept if it is
@@ -109,6 +133,7 @@ WV.wikiHtml = {
 	 * previews), as in v1; the title line of a placeholder() there is reused.
 	 * options.subtitle: an element under the title line, moved here from the placeholder
 	 * options.sections: see render()
+	 * options.origin: where the text's relative links lead, if not to that wiki
 	 * options.fadeIn: the text fades in (after a placeholder, not for live previews)
 	 */
 	show(container, wiki, result, options = {}) {
@@ -122,7 +147,7 @@ WV.wikiHtml = {
 		const body = WV.h('div', { class: 'mw-body-content' + (options.fadeIn ? ' wv2-fade-in' : ''), lang, dir: 'ltr' });
 		body.innerHTML = result.html;
 		WV.sectionIcons.forHtml(body, options.sections);
-		this.fixLinks(body, wiki);
+		this.fixLinks(body, wiki, options.origin);
 		const top = titlebar || (options.titleActions ? this.titleRow(heading) : heading);
 		const lead = options.titleActions && options.sections ? this.leadBox(options.sections) : null;
 		if (lead) top.append(lead);
@@ -294,8 +319,8 @@ WV.wikiHtml = {
 	},
 
 	// Absolute URLs for another wiki's links; wiki links open as tabs
-	fixLinks(body, wiki) {
-		this.absolutize(body, 'https://' + WV.wiki.host(wiki));
+	fixLinks(body, wiki, origin) {
+		this.absolutize(body, origin || 'https://' + WV.wiki.host(wiki));
 		// Pages, special pages and diffs open as tabs (56-special.js)
 		body.addEventListener('click', (e) => WV.special.onLinkClick(e, wiki));
 	},

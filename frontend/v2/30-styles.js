@@ -628,6 +628,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-tab-action:not(:disabled):hover { background: var(--wv2-hover-bg); }
 .wv2-tab-action[hidden] { display: none; }
 #wv2-root a.wv2-tab-action.wv2-tab-action-icon { color: var(--wv2-fg); } /* an icon link looks like the icon buttons beside it */
+#wv2-root a.wv2-tab-action.wv2-tab-action-none { color: var(--wv2-fg-muted); } /* 토론 of a page that has none yet */
 .wv2-tab-action:disabled { opacity: 0.45; cursor: default; }
 .wv2-tab-action.wv2-selected { color: var(--wv2-current-fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--wv2-accent); }
 .wv2-tab-action.wv2-open { background: var(--wv2-hover-bg); } /* ☰ of a page tab while its menu is open */
@@ -648,6 +649,12 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-tab-action.wv2-tab-action-translate:not(:disabled):hover { background: var(--wv2-translate-bg); filter: brightness(1.12); }
 .wv2-tab-action.wv2-tab-action-translate:disabled { box-shadow: none; }
 .wv2-tab-modes { display: flex; gap: 4px; padding: 0 4px; }
+/* A wide window whose toolbar has no room for all actions: closer together (WV.toolbarMore, 42-narrow.js) */
+.wv2-tab-toolbar.wv2-tight { padding-left: 8px; }
+.wv2-tight .wv2-tab-action { padding: 0 4px; }
+.wv2-tight .wv2-tab-action.wv2-tab-action-translate { margin: 0 2px; padding: 0 8px 0 6px; }
+.wv2-tight .wv2-tab-modes { gap: 0; padding: 0; }
+.wv2-tight .wv2-tab-langs { padding: 0; }
 .wv2-tab-lock { font-size: 12px; color: var(--wv2-fg-muted); white-space: nowrap; }
 .wv2-tab-lock[hidden] { display: none; }
 
@@ -1065,6 +1072,8 @@ ${WV.wikiNightCss('os')}
 .wv2-file-shared { clear: both; margin-top: 1em; }
 .wv2-file-shared-notice { display: flex; align-items: center; gap: 12px; margin: 0 0 1em; padding: 6px 12px; border: 1px solid var(--border-color-base, var(--wv2-border)); background: var(--background-color-neutral-subtle, transparent); }
 .wv2-file-shared-notice img { flex: none; }
+/* Where a global user page comes from (52-global-user.js) */
+.wv2-global-user-note { margin: 0 0 1em; padding: 6px 12px; border: 1px solid var(--border-color-base, var(--wv2-border)); background: var(--background-color-neutral-subtle, transparent); font-size: 13px; }
 /* Members of a category page (52-category-list.js), laid out like the wiki's CategoryViewer */
 .wv2-category-list { margin-top: 16px; clear: both; }
 .wv2-category-list .wv2-category-status { color: var(--wv2-fg-muted); }

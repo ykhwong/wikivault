@@ -42,6 +42,7 @@
  * 52-category-edit.js  Editing the categories of a page in the category bar of its tab, after HotCat
  * 52-category-list.js  Members of category pages (하위 분류 / 문서 / 미디어) under their text
  * 52-file-media.js  File pages (파일:): the file itself above the text, Commons' description for shared files
+ * 52-global-user.js  User pages a wiki has not itself: Meta's global one, as the wiki shows it
  * 52-short-desc.js  짧은 설명 under the title of a page tab: Wikidata's (enwiki: the page's), edited in place
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
  * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)

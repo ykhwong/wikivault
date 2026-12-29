@@ -24,6 +24,8 @@
 //   protection?: [{ type, level, expiry }],
 //   actions?: { edit, move, protect, delete },   // intestactions of the target wiki
 //   redirect?: boolean,
+//   globalUser?: boolean,          // no page here, but the wiki shows Meta's (52-global-user.js)
+//   associated?: { title, talk, exists } | null, // its talk page (talk: true), or a talk page's subject page
 //   user?: { name, anon }           // who would save, on that wiki
 // }
 // SaveResult: { revid, timestamp, nochange }
@@ -81,7 +83,7 @@ WV.WikiSpace = class {
 			clprop: 'hidden',
 			cllimit: 'max',
 			rvslots: 'main',
-			inprop: 'protection',
+			inprop: 'protection|associatedpage|talkid|subjectid',
 			intestactions: 'edit|move|protect|delete',
 			meta: 'userinfo',
 			curtimestamp: 1,
@@ -91,11 +93,13 @@ WV.WikiSpace = class {
 		if (page.invalid) throw new Error('Invalid title: ' + title + (page.invalidreason ? ' (' + page.invalidreason + ')' : ''));
 		const rev = page.revisions && page.revisions[0];
 		const slot = rev && rev.slots && rev.slots.main;
+		const isTalk = page.ns % 2 === 1;
 		return {
 			uri: WV.uri.wiki(this.wiki, page.title || title),
 			title: page.title || title,
 			ns: typeof page.ns === 'number' ? page.ns : null,
 			exists: !page.missing,
+			globalUser: !!(page.missing && page.known && page.ns === 2),
 			text: slot ? slot.content : '',
 			contentModel: (slot && slot.contentmodel) || page.contentmodel || 'wikitext',
 			revision: rev ? { id: rev.revid, timestamp: rev.timestamp } : null,
@@ -103,6 +107,9 @@ WV.WikiSpace = class {
 			protection: page.protection || [],
 			actions: page.actions || {},
 			redirect: !!page.redirect,
+			associated: page.associatedpage
+				? { title: page.associatedpage, talk: !isTalk, exists: !!(isTalk ? page.subjectid : page.talkid) }
+				: null,
 			// categories of the saved revision; hidden ones carry __HIDDENCAT__
 			categories: (page.categories || []).map((c) => ({ title: c.title, hidden: !!c.hidden })),
 			user: res.query && res.query.userinfo

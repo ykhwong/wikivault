@@ -152,10 +152,11 @@ WV.drawers = {
  * The page actions of a tab (.wv2-tab-actions) in a narrow window: those that do not fit are
  * hidden, the least needed first, and listed by the ⋯ button, whose entries press the hidden
  * buttons themselves. It follows every change of the toolbar and of its width.
+ * In a wide window they only move closer together when there is no room (.wv2-tight).
  */
 WV.toolbarMore = {
 	// What stays longest; everything else goes first, from the right
-	KEEP: ['.wv2-tab-modes', '.wv2-tab-action-primary', '.wv2-tab-action-translate', '.wv2-tab-action-preview'],
+	KEEP: ['.wv2-tab-modes', '.wv2-tab-action-primary', '.wv2-tab-action-translate', '.wv2-tab-action-preview', '.wv2-tab-action-talk'],
 	BREADCRUMB_MIN: 140, // px left for the title beside the actions (a phone has none)
 
 	create(actions) {
@@ -195,9 +196,16 @@ WV.toolbarMore = {
 		items.forEach((el) => el.classList.remove('wv2-in-menu'));
 		this.button.hidden = true;
 		const bar = this.actions.parentElement;
-		if (!bar || !WV.narrow.drawers() || !bar.clientWidth) return;
+		if (!bar) return;
+		bar.classList.remove('wv2-tight');
+		if (!bar.clientWidth) return;
 		const style = getComputedStyle(bar);
 		let room = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+		if (!WV.narrow.drawers()) {
+			// (the title beside them has given up its room by then, but not the gap)
+			if (this.actions.offsetWidth > room - (parseFloat(style.columnGap) || 0)) bar.classList.add('wv2-tight');
+			return;
+		}
 		if (!WV.narrow.phone()) room -= this.BREADCRUMB_MIN;
 		if (this.actions.offsetWidth <= room) return;
 		this.button.hidden = false;
