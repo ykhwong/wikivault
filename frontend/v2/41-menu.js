@@ -249,7 +249,8 @@ WV.MenuBar = class {
 
 // Small dropdown under a button (e.g. the ☰ in a page tab's toolbar): one at a time;
 // Esc, a click outside, or losing the window closes it.
-// entries: [{ label, run(), icon?, checked?: bool, enabled?: bool (default true) } | '-'];
+// entries: [{ label, run(), href?, icon?, checked?: bool, enabled?: bool (default true) } | '-'];
+// one with href is a link: a click runs it, Ctrl/Shift/middle click opens href in the browser.
 // options.align 'right' lines its right edge up with the button's. Of a button that is itself
 // behind the ⋯ of the toolbar (WV.toolbarMore), the menu opens under the ⋯.
 WV.popupMenu = {
@@ -269,12 +270,17 @@ WV.popupMenu = {
 		this.bind();
 		const items = entries.map((item) => (item === '-'
 			? WV.h('div', { class: 'wv2-menu-separator', role: 'separator' })
-			: WV.h('button', {
-				type: 'button',
-				class: 'wv2-menu-entry',
+			: WV.h(item.href ? 'a' : 'button', {
+				type: item.href ? null : 'button',
+				href: item.href,
+				class: 'wv2-menu-entry' + (item.href ? ' wv2-menu-link' : ''),
 				role: 'menuitem',
 				disabled: item.enabled === false,
-				onclick: () => {
+				onclick: (e) => {
+					if (item.href) {
+						if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+						e.preventDefault();
+					}
 					this.close();
 					try {
 						item.run();
@@ -297,7 +303,7 @@ WV.popupMenu = {
 		this.popup.style.top = rect.bottom + 2 + 'px';
 		const room = window.innerHeight - rect.bottom - 6;
 		if (this.popup.offsetHeight > room) Object.assign(this.popup.style, { maxHeight: room + 'px', overflowY: 'auto' });
-		const first = this.popup.querySelector('.wv2-menu-entry');
+		const first = this.popup.querySelector('.wv2-menu-entry:not(:disabled)');
 		if (first) first.focus();
 	},
 
@@ -329,7 +335,7 @@ WV.popupMenu = {
 				if (anchor) anchor.focus();
 			} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 				e.preventDefault();
-				const list = Array.from(this.popup.querySelectorAll('.wv2-menu-entry'));
+				const list = Array.from(this.popup.querySelectorAll('.wv2-menu-entry:not(:disabled)'));
 				const i = list.indexOf(document.activeElement);
 				const step = e.key === 'ArrowDown' ? 1 : -1;
 				const next = i === -1 ? 0 : (i + step + list.length) % list.length;

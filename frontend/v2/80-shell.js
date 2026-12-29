@@ -1,4 +1,4 @@
-// Full-screen layout (design §1, §10): title bar (logo, menus, search, light/dark, statistics, close),
+// Full-screen layout (design §1, §10): title bar (logo, menus, search, light/dark, account, close),
 // sidebar (explorer), editor group (tabs, bar under the tabs, tab panels), 최근 바뀜 sidebar, status bar.
 
 WV.app = {
@@ -25,11 +25,7 @@ WV.app = {
 				onclick: () => this.switchToV1()
 			}, 'v1으로 전환'),
 			this.themeButton(),
-			WV.tabLink(WV.uri.wiki(C.HOME_WIKI, C.STATS_PAGE), WV.wikiUrl(C.HOME_WIKI, C.STATS_PAGE), {
-				class: 'wv2-titlebar-button',
-				title: 'WikiVault 통계',
-				'aria-label': 'WikiVault 통계'
-			}, WV.icon('chart')),
+			WV.account.create(),
 			WV.h('button', {
 				type: 'button',
 				class: 'wv2-close',
@@ -316,6 +312,7 @@ WV.app = {
 		const { cursorButton } = WV.statusbar;
 		const notes = WV.statusbar.notes().map((text) => WV.h('div', { class: 'wv2-sheet-note' }, text));
 		return [
+			WV.account.sheetItem(this.menubar),
 			'-',
 			...(cursorButton.hidden ? [] : [{ label: '줄로 이동', run: () => WV.statusbar.goToLine() }]),
 			{ label: 'v1으로 전환', run: () => this.switchToV1() },

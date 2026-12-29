@@ -27,10 +27,6 @@
 // Errors are WV.ApiError; codes besides the conflicts: 'noroot' and 'needpermission'
 // (local), 'auth_required' and 'network' (cloud).
 
-/* global createWikiVaultAuth */
-// shared/auth.js comes before this script: the WikiVault server login (OAuth)
-WV.auth = createWikiVaultAuth(WV.CONST.MAIN_URI);
-
 WV.spaceError = (code, info) => new WV.ApiError(code, { error: { code, info } });
 
 WV.FileSpace = class {
@@ -336,6 +332,9 @@ WV.LocalSpace = class extends WV.FileSpace {
 
 // --- Cloud space ---
 
+// Logged in or out (24-login.js): the explorer and the waiting tabs show it
+WV.events.on('login', () => WV.events.emit('space', 'cloud'));
+
 WV.CloudSpace = class extends WV.FileSpace {
 	constructor() {
 		super('cloud');
@@ -350,7 +349,6 @@ WV.CloudSpace = class extends WV.FileSpace {
 	/** WikiVault login popup. Call it from a click. */
 	async login() {
 		await WV.auth.login();
-		WV.events.emit('space', 'cloud');
 	}
 
 	async call(action, body) {
@@ -373,7 +371,6 @@ WV.CloudSpace = class extends WV.FileSpace {
 		}
 		if (res.status === 401) {
 			WV.auth.logout();
-			WV.events.emit('space', 'cloud');
 			throw WV.spaceError('auth_required', 'WikiVault 로그인이 만료되었습니다. 다시 로그인해 주세요.');
 		}
 		if (!res.ok) {

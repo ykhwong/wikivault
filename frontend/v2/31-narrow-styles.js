@@ -7,6 +7,11 @@ WV.NARROW_CSS = `
 .wv2-shade, .wv2-status-pane, .wv2-status-short, .wv2-sheet-button { display: none; }
 .wv2-in-menu { display: none !important; } /* listed by the ⋯ (WV.toolbarMore) */
 
+/* The account button keeps its icon, so that the search box keeps its width */
+@media (max-width: 1100px) {
+	.wv2-account:not(.wv2-account-anon) > :is(.wv2-account-name, .wv2-account-arrow) { display: none; }
+}
+
 /* --- Up to ${WV.CONST.NARROW.DRAWERS}px: the sidebars are drawers over the tabs (WV.drawers) --- */
 @media (max-width: ${WV.CONST.NARROW.DRAWERS}px) {
 	.wv2-main { position: relative; }

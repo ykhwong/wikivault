@@ -10,8 +10,8 @@
 //
 // Right: "AI 오늘 N회 사용", AI translations and searches for sources together, and which of
 // them is used up; hidden without a WikiVault login. The two are counted apart, and the box
-// shows what is left of each (59-translate-quota.js). Read at the start, after every use, when
-// the window gets focus again and when the box opens.
+// shows what is left of each (59-translate-quota.js). Read at the start, after every use, after
+// a login or logout, when the window gets focus again and when the box opens.
 // It stands right of the cursor position, which comes and goes, so that it keeps its place.
 //
 // Then unread notification counts of the kowiki account.
@@ -113,6 +113,7 @@ WV.statusbar = {
 			WV.events.on(quota.EVENT, () => this.showAi());
 			quota.refresh();
 		});
+		WV.events.on('login', () => this.quotas.forEach((quota) => quota.refresh()));
 		this.refresh();
 		this.timer = setInterval(() => this.refresh(), WV.CONST.NOTIFICATION_REFRESH_MS);
 		window.addEventListener('focus', () => {

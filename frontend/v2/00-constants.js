@@ -17,6 +17,7 @@
  * 21-wiki-list.js   Which Wikipedias are offered (pinned 4, recent, sitematrix list)
  * 22-wiki-api.js    mw.Api / mw.ForeignApi per wiki, siteinfo cache, API errors
  * 23-drafts.js      Drafts of unsaved tabs, local folder handle (IndexedDB)
+ * 24-login.js       The WikiVault login (OAuth) and the event when it changes
  * 25-title-path.js  Title <-> file path mapping (pure; tested in frontend/tests/v2)
  * 26-spaces.js      Space interface, wiki space
  * 27-file-spaces.js Local space (a folder of this computer), cloud space (WikiVault server)
@@ -82,6 +83,7 @@
  * 71-notifications.js Notification boxes of the status bar (Echo alerts / notices)
  * 72-preferences.js 파일 → 기본 설정 (AI / 일반 설정, shared with v1)
  * 73-publish.js     일반 문서로 게시 (move a reviewed translation to an article, interwiki)
+ * 74-account.js     Account button in the title bar: WikiVault login, own user page, talk page, contributions
  * 75-searchbox.js   Search box in the title bar (autocomplete)
  * 80-shell.js       Full-screen layout, open/close, menu definitions, Ctrl+S
  * 99-bootstrap.js   Startup (must be last)

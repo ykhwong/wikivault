@@ -291,9 +291,17 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	text-decoration: none;
 }
 .wv2-titlebar-button:hover { background: var(--wv2-titlebar-hover-bg); color: inherit; text-decoration: none; }
-/* the statistics link: the title bar's color, not the link color (#wv2-root a:not(...)) */
+/* links in it: the title bar's color, not the link color (#wv2-root a:not(...)) */
 #wv2-root .wv2-titlebar a.wv2-titlebar-button,
 #wv2-root .wv2-titlebar a.wv2-titlebar-button:visited { color: inherit; }
+/* Account (74-account.js) */
+.wv2-titlebar-button.wv2-account { flex: none; gap: 6px; width: auto; padding: 0 10px; white-space: nowrap; }
+.wv2-account.wv2-open { background: var(--wv2-titlebar-hover-bg); }
+.wv2-account-icon { position: relative; display: inline-flex; }
+/* Not logged in to WikiVault */
+.wv2-account-dot { position: absolute; top: -2px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: #ffb84d; }
+.wv2-account-name { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+.wv2-account-arrow { width: 10px; height: 10px; transform: rotate(90deg); }
 
 /* Menu bar */
 .wv2-menubar { flex: none; display: flex; height: 100%; align-items: center; }
@@ -329,6 +337,9 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 	text-align: left;
 	cursor: default;
 }
+/* An entry that is a link looks like the others (the link color has an id in its selector) */
+#wv2-root .wv2-menu a.wv2-menu-link { box-sizing: border-box; color: inherit; text-decoration: none; }
+#wv2-root .wv2-menu a.wv2-menu-link:is(:hover, :focus-visible) { color: var(--wv2-selection-fg); }
 .wv2-menu-entry .wv2-menu-check { width: 20px; display: inline-flex; justify-content: center; }
 .wv2-menu-entry .wv2-menu-label { flex: 1; }
 .wv2-menu-entry .wv2-menu-shortcut { color: var(--wv2-fg-muted); margin-left: 24px; }
