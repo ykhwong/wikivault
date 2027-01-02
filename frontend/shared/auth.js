@@ -228,6 +228,13 @@ const createWikiVaultAuth = (mainUri) => {
 		});
 	};
 
+	// Another tab or frame logged out or in: what it left in localStorage counts, not the copy
+	// in memory, or this page would go on with the old token until it is loaded again.
+	// (key null: everything was cleared)
+	window.addEventListener('storage', (event) => {
+		if (event.key === STORAGE_KEY || event.key === null) memorySession = null;
+	});
+
 	// Start the wiki-login check on page load so it is normally done before the first click
 	readSession();
 

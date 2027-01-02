@@ -28,9 +28,11 @@ const STATS = {
 };
 
 const statsAuth = createWikiVaultAuth(STATS.MAIN_URI);
+const AUTH_STORAGE_KEY = 'wikivault_auth_session'; // as in shared/auth.js
 
 const statsState = {
 	me: null, // { username, role }
+	signOuts: 0, // counted, so that an answer to a request from before a logout is dropped
 	tab: 'dashboard',
 	tz: 'KST'
 };
@@ -132,20 +134,29 @@ class StatsApiError extends Error {
 	}
 }
 
+// Forget the session and take the statistics off the screen: only the login view is left.
+const signOut = () => {
+	statsState.signOuts++;
+	statsState.me = null;
+	statsAuth.logout();
+	stopLive();
+	renderLogin();
+};
+
 // Call the stats API. A 401 drops the saved token and shows the login view.
 const statsApi = (path, options) => {
 	const opts = options || {};
+	const signOuts = statsState.signOuts;
 	const init = {
 		method: opts.method || 'GET',
 		headers: statsAuth.headers(opts.body ? { 'Content-Type': 'application/json' } : {}),
 		body: opts.body ? JSON.stringify(opts.body) : undefined
 	};
 	return fetch(STATS.MAIN_URI + STATS.API + path, init).then((res) => res.json().catch(() => ({})).then((data) => {
+		// Logged out meanwhile: the login view is shown already
+		if (signOuts !== statsState.signOuts) throw new StatsApiError('로그아웃되었습니다.', 401, 'logged_out');
 		if (res.ok) return data;
-		if (res.status === 401) {
-			statsAuth.logout();
-			renderLogin();
-		}
+		if (res.status === 401) signOut();
 		throw new StatsApiError(data.error || ('HTTP ' + res.status), res.status, data.code);
 	}));
 };
@@ -1465,6 +1476,15 @@ function boot() {
 	});
 }
 
+// Logged out or in somewhere else: by the account button of v2, which shows this page in a
+// frame, or in another browser tab. What is on the screen has to go with the session.
+// (key null: everything was cleared)
+const followLogin = () => window.addEventListener('storage', (e) => {
+	if (e.key !== AUTH_STORAGE_KEY && e.key !== null) return;
+	if (localStorage.getItem(AUTH_STORAGE_KEY) === null) signOut();
+	else if (!statsState.me) boot();
+});
+
 mw.loader.using(['mediawiki.util', 'mediawiki.api']).then(() => {
 	document.title = 'WikiVault 통계 - ' + mw.config.get('wgSiteName');
 	$('#firstHeading, .mw-first-heading').first().text('WikiVault 통계');
@@ -1476,6 +1496,7 @@ mw.loader.using(['mediawiki.util', 'mediawiki.api']).then(() => {
 	if (statsState.tab === 'live') readLiveHash(hash);
 	initStatsStyles();
 	$('#mw-content-text').empty().append($root);
+	followLogin();
 	boot();
 });
 

@@ -14,8 +14,11 @@ const SERVER = 'https://server.test';
 
 const saved = (token = 'old') => JSON.stringify({ token, exp: Date.now() + 1e9, username: 'Tester', userId: 7, wikiCsrf: 'csrf+\\' });
 
-/** stored: the session in localStorage; valid: what the wiki says about its CSRF token */
-function setup({ stored = null, valid = true } = {}) {
+/**
+ * stored: the session in localStorage; valid: what the wiki says about its CSRF token;
+ * source: what runs (v1 has shared/auth.js without 24-login.js)
+ */
+function setup({ stored = null, valid = true, source = SOURCE } = {}) {
 	const store = new Map(stored ? [[KEY, stored]] : []);
 	const localStorage = {
 		getItem: (k) => (store.has(k) ? store.get(k) : null),
@@ -40,7 +43,7 @@ function setup({ stored = null, valid = true } = {}) {
 	};
 	const events = [];
 	const WV = { CONST: { MAIN_URI: SERVER }, events: { emit: (name, value) => events.push([name, value]) } };
-	new Function('WV', 'mw', 'window', 'localStorage', SOURCE)(WV, mw, window, localStorage);
+	new Function('WV', 'mw', 'window', 'localStorage', source)(WV, mw, window, localStorage);
 	const fire = (name, event) => (handlers[name] || []).slice().forEach((fn) => fn(event));
 	/** The popup reports back */
 	const answer = (data) => fire('message', {
@@ -119,6 +122,38 @@ test('another tab: its logout and its login count here too', async () => {
 	fire('storage', { key: 'something else' });
 	await settle();
 	assert.equal(events.length, 2);
+});
+
+test('v1, which has no 24-login.js: a logout in another tab counts there too', async () => {
+	const source = read('shared/auth.js') + '\n;\nWV.auth = createWikiVaultAuth(WV.CONST.MAIN_URI);';
+	for (const key of [KEY, null]) {
+		const { WV, store, popups, fire, answer } = setup({ stored: saved(), source });
+		await WV.auth.whenVerified();
+		assert.equal(WV.auth.hasSession(), true);
+
+		fire('storage', { key: 'something else' });
+		assert.equal(WV.auth.hasSession(), true);
+
+		store.delete(KEY);
+		fire('storage', { key });
+		assert.equal(WV.auth.hasSession(), false);
+		assert.deepEqual(WV.auth.headers(), {}); // no token goes out
+		let ran = false;
+		WV.auth.ensureLogin(() => { ran = true; });
+		assert.equal(ran, false);
+		assert.equal(popups.length, 1); // asks for the login instead
+		answer({ error: '취소' }); // ends the wait for the popup
+	}
+});
+
+test('v1: a login in another tab is used at once', async () => {
+	const source = read('shared/auth.js') + '\n;\nWV.auth = createWikiVaultAuth(WV.CONST.MAIN_URI);';
+	const { WV, store, fire } = setup({ stored: saved(), source });
+	await WV.auth.whenVerified();
+	store.set(KEY, saved('other tab'));
+	fire('storage', { key: KEY });
+	assert.equal(await WV.auth.whenVerified(), true);
+	assert.deepEqual(WV.auth.headers(), { Authorization: 'Bearer other tab' });
 });
 
 test('the cloud space and the quotas follow the event', () => {
