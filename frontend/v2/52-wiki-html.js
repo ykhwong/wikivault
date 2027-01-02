@@ -279,9 +279,9 @@ WV.wikiHtml = {
 	 * searches elsewhere, all in browser tabs; last, 새로 고침 of the page itself.
 	 * page(): { title: the page's real title (Wikipedia, Wikidata), text: the title as
 	 * shown (display title, for searching) }, asked when an entry is chosen.
-	 * purge: { enabled(), run() }
+	 * purge: { enabled(), run() }; more: entries after the first one
 	 */
-	pageMenu(wiki, page, purge) {
+	pageMenu(wiki, page, purge, more = []) {
 		const search = (base) => () => WV.openExternal(base + encodeURIComponent(page().text));
 		return WV.h('button', {
 			type: 'button',
@@ -291,6 +291,7 @@ WV.wikiHtml = {
 			'aria-haspopup': 'true',
 			onclick: (e) => WV.popupMenu.toggle(e.currentTarget, [
 				{ label: '위키백과에서 열기', run: () => WV.openExternal(WV.wikiUrl(wiki, page().title)) },
+				...more,
 				{ label: '위키데이터에서 보기', run: () => this.openWikidata(wiki, page().title) },
 				'-',
 				{ label: '네이버에서 찾기', run: search('https://search.naver.com/search.naver?query=') },

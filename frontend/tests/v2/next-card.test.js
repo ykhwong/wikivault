@@ -108,7 +108,7 @@ test('saving an article with a supplement or footnotes offers the next thing; ot
 		suggestions: { finish: (...page) => finished.push(page) },
 		nextCard: { offer: (view, lead) => offers.push(lead) }
 	};
-	load(WV, '54-visual-frame.js', '55-wiki-page.js');
+	load(WV, '54-visual-frame.js', '55-page-tools.js', '55-wiki-page.js');
 	const saved = (origin, { title = '서울', changed } = {}) => {
 		const view = Object.assign(Object.create(WV.WikiPageView.prototype), { uri: 'wiki://kowiki/' + title, wiki: 'kowiki', pageTitle: title, origin });
 		view.originSaved('본문', changed);

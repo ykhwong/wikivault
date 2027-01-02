@@ -1,4 +1,4 @@
-// Tests for 토론 / 문서 in the toolbar of a page tab (frontend/v2/55-wiki-page.js, read() in
+// Tests for 토론 / 문서 in the toolbar of a page tab (frontend/v2/55-page-tools.js, read() in
 // 26-spaces.js) and for the toolbar moving together in wide windows (42-narrow.js):
 //   node --test "frontend/tests/v2/*.test.js"
 
@@ -34,7 +34,7 @@ test('read: the talk page of a page, the page of a talk page', async () => {
 test('the link: its words, and none yet', () => {
 	const tabs = {};
 	const WV = { uri: { wiki: (w, t) => t }, wikiUrl: (w, t) => 'https://' + w + '/' + t, tabs: { findByUri: (u) => tabs[u] || null } };
-	load(WV, ['55-wiki-page.js']);
+	load(WV, ['55-page-tools.js', '55-wiki-page.js']);
 	const view = (doc) => Object.assign(Object.create(WV.WikiPageView.prototype), { wiki: 'kowiki', doc, talkLink: { classList: classList() } });
 	const page = view({ exists: true, associated: { title: '토론:A', talk: true, exists: false } });
 	page.updateTalkLink();

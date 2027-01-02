@@ -52,7 +52,7 @@ function setup(langs = {}) {
 		storage: { get: (key, fallback) => fallback, set() {} }
 	};
 	const quiet = { warn() {}, error() {}, log() {} };
-	const files = ['26-spaces.js', '65-explorer.js', '69-interwiki.js', '73-publish.js', '55-wiki-page.js'];
+	const files = ['26-spaces.js', '65-explorer.js', '69-interwiki.js', '73-publish.js', '55-page-tools.js', '55-wiki-page.js'];
 	new Function('WV', 'mw', 'console', files.map(read).join('\n;\n'))(WV, mw, quiet);
 	const spaces = {};
 	WV.spaces = { wiki: (wiki) => spaces[wiki] || (spaces[wiki] = new WV.WikiSpace(wiki)) };

@@ -139,7 +139,7 @@ WV.deletion = {
 		if (tab) {
 			WV.tabs.setDirty(tab.id, false); // the page is gone: nothing left to save there
 			await WV.tabs.close(tab.id);
-		}
+		} else if (view.onDeleted) await view.onDeleted(); // from the 역사 tab (57-history-page.js)
 	},
 
 	async request(view, info, choice) {

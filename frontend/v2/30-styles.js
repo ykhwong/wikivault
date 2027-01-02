@@ -446,6 +446,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-outline-translate:hover { background: var(--wv2-selection-bg); border-color: var(--wv2-selection-bg); color: var(--wv2-selection-fg); }
 .wv2-outline-number { flex: none; margin-right: 6px; color: var(--wv2-fg-muted); font-size: 11px; font-weight: normal; font-variant-numeric: tabular-nums; }
 .wv2-outline-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-outline-count { flex: none; margin-left: 6px; color: var(--wv2-fg-muted); font-size: 11px; font-weight: normal; font-variant-numeric: tabular-nums; }
 .wv2-outline-sash { position: absolute; top: -3px; left: 0; right: 0; height: 5px; z-index: 1; cursor: ns-resize; }
 .wv2-outline-sash:hover, .wv2-outline-sash.wv2-dragging { background: var(--wv2-accent); }
 .wv2-outline-sash[hidden] { display: none; }
@@ -1314,6 +1315,118 @@ ${WV.SECTION_ICON_CSS}
 .wv2-sp-log { padding: 0 5px; border-radius: var(--wv2-radius); background: var(--wv2-hover-bg); font-size: 12px; }
 .wv2-sp-body { margin: 0 0 2px 44px; font-size: 12px; }
 .wv2-sp-unread { font-weight: 600; }
+.wv2-sp-weekday { font-weight: 400; }
+.wv2-sp-saturday { color: var(--wv2-link); }
+.wv2-sp-sunday { color: var(--wv2-minus); }
+
+/* 역사 tab (57-history.js) */
+.wv2-hist-body { overflow-anchor: none; } /* it keeps its place itself when rows come on top */
+.wv2-hist-total { margin-left: 10px; font-size: 13px; color: var(--wv2-fg-muted); }
+.wv2-hist-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wv2-hist-group .wv2-special-input[type="text"] { width: 130px; }
+.wv2-hist-group .wv2-special-select { max-width: 190px; }
+.wv2-hist-date { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.wv2-hist-filter { margin: 0 0 8px; font-size: 13px; }
+.wv2-hist-filter[hidden] { display: none; }
+.wv2-hist-rows { margin: 4px 0; container: wv2-hist / inline-size; }
+.wv2-hist-count { margin-left: 8px; font-size: 12px; font-weight: 400; }
+/* The columns are as wide in every row: arrow, 최신 이전, box, time, user, bytes, change, summary;
+   what 편집 취소 needs at the end is taken from the summary */
+.wv2-special-rows .wv2-hist-row {
+	display: grid;
+	grid-template-columns: var(--wv2-hist-pick, 18px) 52px var(--wv2-hist-pick, 20px) 36px 178px 52px 56px minmax(0, 1fr) auto;
+	column-gap: 7px;
+	align-items: baseline;
+}
+.wv2-hist-row:hover { background: var(--wv2-hover-bg); }
+.wv2-hist-row:has(> .wv2-hist-pick > :checked) { background: var(--wv2-current-bg); }
+.wv2-hist-pick, .wv2-hist-toggle { display: inline-flex; align-self: start; align-items: center; justify-content: center; width: 100%; height: 20px; cursor: pointer; }
+.wv2-hist-toggle { padding: 0; border: 0; border-radius: var(--wv2-radius); background: none; color: var(--wv2-fg-muted); }
+.wv2-hist-toggle:hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+.wv2-hist-toggle .wv2-icon { width: 12px; height: 12px; transition: transform 0.1s; }
+.wv2-hist-toggle[aria-expanded="true"] .wv2-icon { transform: rotate(90deg); }
+.wv2-hist-links { font-size: 12px; white-space: nowrap; }
+.wv2-hist-links > :first-child { margin-right: 6px; }
+.wv2-hist-check { margin: 0; }
+.wv2-hist-time { font-variant-numeric: tabular-nums; }
+.wv2-hist-user { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
+.wv2-hist-user > :not(.wv2-icon, .wv2-hist-talk) { overflow: hidden; text-overflow: ellipsis; }
+:is(.wv2-hist-user, .wv2-hist-who) .wv2-icon { flex: none; align-self: center; width: 13px; height: 13px; margin-right: 3px; color: var(--wv2-fg-muted); }
+.wv2-hist-user .wv2-hist-talk { flex: none; margin-left: 6px; font-size: 12px; }
+.wv2-hist-size, .wv2-hist-delta { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wv2-hist-size { color: var(--wv2-fg-muted); }
+.wv2-hist-text { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.wv2-hist-text > :empty { display: none; }
+.wv2-hist-about { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-hist-about .wv2-sp-flag { margin-right: 4px; }
+.wv2-hist-ip, .wv2-hist-tags { flex: none; white-space: nowrap; }
+.wv2-hist-tags { align-self: center; line-height: 18px; }
+.wv2-hist-tools { font-size: 12px; white-space: nowrap; }
+.wv2-hist-tools .wv2-link-button { font-size: 12px; }
+.wv2-hist-tools > .wv2-link-button + .wv2-link-button { margin-left: 8px; }
+.wv2-hist-narrow { display: none; }
+.wv2-hist-hidden { text-decoration: line-through; }
+.wv2-hist-tag {
+	box-sizing: border-box;
+	max-width: 100%;
+	margin: 0 4px 0 0;
+	padding: 0 6px;
+	overflow: hidden;
+	border: 1px solid var(--wv2-border);
+	border-radius: 9px;
+	background: none;
+	color: var(--wv2-fg-muted);
+	font: inherit;
+	font-size: 11px;
+	line-height: 16px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: middle;
+	cursor: pointer;
+}
+.wv2-hist-tags .wv2-hist-tag { max-width: 110px; }
+.wv2-hist-tags .wv2-hist-tag:last-child { margin-right: 0; }
+.wv2-hist-tag:hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+.wv2-hist-changes { grid-column: 1 / -1; box-sizing: border-box; min-width: 0; margin: 4px 0 8px; padding: 8px 8px 8px 24px; border-left: 3px solid var(--wv2-accent); background: var(--wv2-bg); }
+.wv2-hist-changes[hidden] { display: none; }
+.wv2-hist-diff { max-height: 60vh; overflow: auto; }
+.wv2-hist-diff table.diff { width: 100%; margin: 0; }
+.wv2-hist-note { margin: 4px 0; font-size: 13px; color: var(--wv2-fg-muted); }
+.wv2-hist-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 32px; border-top: 1px solid var(--wv2-border); background: var(--wv2-sidebar-bg); }
+.wv2-hist-bar[hidden] { display: none; }
+.wv2-hist-chosen { margin-right: 6px; font-size: 13px; font-weight: 600; }
+.wv2-hist-preview { margin: 0 0 12px; padding: 6px; border: 1px solid var(--wv2-border); text-align: left; }
+.wv2-hist-preview .wv2-hist-diff { max-height: 40vh; }
+.wv2-hist-info p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.wv2-hist-info p:empty { display: none; }
+.wv2-hist-who > :not(.wv2-icon) { margin-right: 10px; }
+@container wv2-hist (min-width: 900px) {
+	.wv2-special-rows .wv2-hist-row { grid-template-columns: var(--wv2-hist-pick, 18px) 52px var(--wv2-hist-pick, 20px) 36px 214px 52px 56px minmax(0, 1fr) auto; }
+	.wv2-hist-tags .wv2-hist-tag { max-width: 180px; }
+}
+/* A narrow list: who and how much; the summary (two lines) and a tag; what can be done, and the bytes */
+@container wv2-hist (max-width: 719.98px) {
+	.wv2-special-rows .wv2-hist-row { grid-template-columns: var(--wv2-hist-pick, 20px) auto minmax(0, 1fr) auto var(--wv2-hist-pick, 24px); padding: 6px 0; }
+	.wv2-hist-pick { grid-area: 1 / 1; }
+	.wv2-hist-time { grid-area: 1 / 2; }
+	.wv2-hist-user { grid-area: 1 / 3; }
+	.wv2-hist-delta { grid-area: 1 / 4; }
+	.wv2-hist-toggle { grid-area: 1 / 5; }
+	.wv2-hist-toggle .wv2-icon { transform: rotate(90deg); }
+	.wv2-hist-toggle[aria-expanded="true"] .wv2-icon { transform: rotate(-90deg); }
+	.wv2-hist-text { grid-area: 2 / 2 / auto / -1; align-items: center; margin: 3px 0; }
+	.wv2-hist-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+	.wv2-hist-tools { grid-area: 3 / 2 / auto / 4; white-space: normal; }
+	.wv2-hist-tools > .wv2-link-button, .wv2-hist-narrow > * { display: inline-block; margin: 0 14px 0 0 !important; }
+	.wv2-hist-size { grid-area: 3 / 4 / auto / -1; font-size: 12px; }
+	.wv2-hist-changes { grid-row: 4; padding-left: 8px; }
+	.wv2-hist-links, .wv2-hist-user .wv2-hist-talk { display: none; }
+	.wv2-hist-narrow { display: inline; }
+}
+/* Revisions and diffs of other wikis (57-revision-view.js) */
+.wv2-hist-title { margin: 0 0 12px; font-size: 20px; font-weight: 400; border: 0; font-family: inherit; }
+.wv2-hist-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 0 12px; font-size: 13px; }
+.wv2-hist-old { margin: 0 0 12px; }
 
 /* Dialogs (40-dialogs.js) over everything in the tabs and the popups, under the context menu (200).
    OOUI gives them only 4 outside <body>, less than the WikiEditor toolbar's 7. */

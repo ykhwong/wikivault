@@ -73,16 +73,16 @@ WV.WikiSpace = class {
 	 * asked of the target wiki itself (a kowiki admin can be a plain user on enwiki).
 	 * @returns {Promise<Object>} Document (see above)
 	 */
-	async read(uri) {
+	async read(uri, { text = true } = {}) {
 		const title = this.titleOf(uri);
 		const res = await WV.wiki.api(this.wiki).get({
 			action: 'query',
 			titles: title,
-			prop: 'revisions|info|categories',
-			rvprop: 'ids|timestamp|content',
-			clprop: 'hidden',
-			cllimit: 'max',
-			rvslots: 'main',
+			prop: text ? 'revisions|info|categories' : 'revisions|info',
+			rvprop: text ? 'ids|timestamp|content' : 'ids|timestamp',
+			clprop: text ? 'hidden' : undefined,
+			cllimit: text ? 'max' : undefined,
+			rvslots: text ? 'main' : undefined,
 			inprop: 'protection|associatedpage|talkid|subjectid',
 			intestactions: 'edit|move|protect|delete',
 			meta: 'userinfo',

@@ -24,6 +24,7 @@
  * 29-category-sort.js  Category member groups (first letters) and count lines (pure; tested)
  * 29-category-text.js  Category links in wikitext: find, take out, change, add; edit summaries (pure; tested)
  * 29-cite-text.js   Sentences without a source in a Korean page, putting footnotes behind them (pure; tested)
+ * 29-history-text.js  Days, years and months of a page's history, which revisions can be undone together (pure; tested)
  * 29-page-info.js   Lines of 문서 정보, addresses of the XTools API (pure; tested)
  * 29-recent-changes.js  Rows of the 최근 바뀜 sidebar, most viewed articles (pure; tested)
  * 29-search-text.js  Words of a search: its namespace in the wiki's own name, results of sister projects (pure; tested)
@@ -56,6 +57,7 @@
  * 55-link-priority.js  링크 중요도: links without a Korean page marked in read mode of other Wikipedias' pages
  * 55-new-topic.js   New topic tab (새 주제 links of kowiki): the wiki's new topic tool in an iframe
  * 55-reply.js       [답변] after the comments of discussion pages: the wiki's reply tool in an iframe under the comment
+ * 55-page-tools.js  The bar under the tabs for a wiki page: its own tab and its 역사 tab
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
  * 56-search.js      Search tab (list=search): images, sister projects, making the page that is missing
  * 56-special-lists.js  Often used special pages drawn from the API (최근바뀜, 기여, 기록, 알림 …)
@@ -64,6 +66,10 @@
  * 56-title-list.js 제목 목록: the titles of search results, one per line, to copy
  * 56-top-viewed.js  많이 본 문서 tab: kowiki's most viewed articles of a day or month, by access method
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
+ * 57-history.js     역사 tab: revisions of a page, moving through them, years and months in the 개요
+ * 57-history-actions.js  … undo, rollback, change tags, hiding revisions, IP addresses of temporary accounts
+ * 57-history-page.js  … the page's tools in the bar of the 역사 tab
+ * 57-revision-view.js  Diffs from the API; 특수:차이 and 특수:고유링크 of other wikis
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
  * 59-cite.js        출처 찾기 tab: footnotes of the linked English article for sentences without a source
  * 59-suggestions.js What to do next: pages to translate, sentences without a source (welcome tab, 61-next-card.js)

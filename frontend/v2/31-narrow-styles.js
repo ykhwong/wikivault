@@ -154,6 +154,13 @@ WV.NARROW_CSS = `
 	.wv2-sister-jump { line-height: 32px; }
 	.wv2-sister-all { min-height: 32px; }
 	.wv2-topviewed-table :is(th, td) { padding-top: 9px; padding-bottom: 9px; }
+	.wv2-special-rows .wv2-hist-row { padding: 8px 0; }
+	.wv2-hist-rows { --wv2-hist-pick: 32px; }
+	:is(.wv2-hist-pick, .wv2-hist-toggle) { height: 32px; margin: -6px 0; }
+	.wv2-hist-toggle .wv2-icon { width: 16px; height: 16px; }
+	.wv2-hist-check { width: 18px; height: 18px; }
+	.wv2-hist-links > *, .wv2-hist-tools :is(a, button, span:not(.wv2-hist-narrow)), .wv2-hist-who > a { line-height: 32px; }
+	.wv2-hist-tag { line-height: 26px; border-radius: 14px; padding: 0 10px; }
 	:is(.wv2-check, .wv2-special-check) input { width: 18px; height: 18px; }
 	.wv2-seg-button { height: 40px; }
 	.wv2-lead-box { height: 36px; }
@@ -219,6 +226,8 @@ WV.NARROW_CSS = `
 	.wv2-wiki-html :is(figure[typeof~="mw:File/Thumb"], figure[typeof~="mw:File/Frame"], .thumb.tright, .thumb.tleft) { float: none; clear: both; margin: 0.8em auto; }
 	.wv2-wiki-html .thumbinner { max-width: 100%; box-sizing: border-box; margin: 0 auto; }
 	.wv2-compare table.diff { min-width: 600px; }
+	.wv2-hist-bar { padding: 8px 12px; }
+	.wv2-hist-sides { grid-template-columns: 1fr; gap: 6px; }
 
 	/* Popups come up from the bottom, in full width */
 	.wv2-menu.wv2-lang-menu, .wv2-notif-popup {

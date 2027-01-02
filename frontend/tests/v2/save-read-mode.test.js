@@ -16,7 +16,7 @@ const WV = {
 	tabs: { active: () => null },
 	wiki: { isHome: () => true }
 };
-for (const file of ['28-outline-parse.js', '55-wiki-page.js']) {
+for (const file of ['28-outline-parse.js', '55-page-tools.js', '55-wiki-page.js']) {
 	new Function('WV', 'mw', fs.readFileSync(path.join(__dirname, '../../v2', file), 'utf8'))(WV, { user: { isNamed: () => true } });
 }
 

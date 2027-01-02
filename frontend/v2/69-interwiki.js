@@ -389,7 +389,8 @@ WV.interwiki = {
 	},
 
 	redraw(page) {
-		WV.tabs.list.forEach(({ view }) => {
+		WV.tabs.list.forEach((tab) => {
+			const view = (tab.view.inner && tab.view.inner.page) || tab.view; // (a 역사 tab: 57-history-page.js)
 			if (view.drawLangs && view.wiki === page.wiki && view.doc && view.doc.title === page.title) view.drawLangs();
 		});
 	},

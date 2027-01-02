@@ -2,9 +2,12 @@
 // Most special pages send X-Frame-Options: DENY (survey of every kowiki special
 // page, 2026-12-20), so a special page tab shows its page in one of four ways:
 //   frame  the few that may be framed: 검색, 버전, 추적용분류, 특수문서, 기여/사용자,
-//          차이/…, 고유링크/…, 역사/문서 (shown as action=history). The wiki's own page in
-//          an iframe, skin hidden, no notice — when its headers allow it for this user
-//          (WV.special.frameAllowed); otherwise list or html below.
+//          차이/…, 고유링크/…. The wiki's own page in an iframe, skin hidden, no notice —
+//          when its headers allow it for this user (WV.special.frameAllowed); otherwise
+//          list or html below.
+//   history  역사/문서 of every wiki (57-history.js). action=history may be framed only
+//          logged out; drawn from the API it is the same for everybody, and fills the 개요.
+//   revision  차이/… and 고유링크/… of other wikis (57-revision-view.js)
 //   list   often used ones drawn from the API (56-special-lists.js): 최근바뀜, 새문서,
 //          주시문서목록, 기여, 기록, 편집필터기록, 가리키는문서, 알림
 //   move   이동/문서: a form that moves the page through the API (56-special-move.js)
@@ -30,7 +33,7 @@ WV.special = {
 	// May be framed (the survey above). Diff and PermanentLink only with an id;
 	// Contributions only with a user (the form without one is DENY).
 	FRAME: ['Search', 'Version', 'TrackingCategories', 'Specialpages'],
-	FRAME_WITH_SUB: ['Contributions', 'Diff', 'PermanentLink', 'History'],
+	FRAME_WITH_SUB: ['Contributions', 'Diff', 'PermanentLink'],
 	// Pages whose subpage is only a parameter: another value is still the same page
 	SUB_IS_PARAMETER: ['Search', 'Diff', 'PermanentLink'],
 	RANDOM: {
@@ -168,8 +171,7 @@ WV.special = {
 
 	/**
 	 * Whether the wiki lets this page be framed for this user. Some pages are framable
-	 * only for some users: logged in, action=history sends X-Frame-Options: DENY (its
-	 * forms for tags and revision deletion), logged out it does not. The page is on
+	 * only for some users (action=history: only logged out). The page is on
 	 * this origin, so its headers can be read first; when it may not be framed the tab
 	 * falls back to the API list or the fetched HTML (SpecialView.start).
 	 */
@@ -389,6 +391,10 @@ WV.SpecialView = class {
 		const move = WV.specialMove.request(parts, this.fullTitle);
 		if (WV.special.isStats(this.wiki, parts)) {
 			this.inner = new WV.StatsFrame(this);
+		} else if (real === 'History' && parts.sub) {
+			this.inner = new WV.HistoryView(this, parts);
+		} else if (WV.RevisionView.accepts(this.wiki, parts)) {
+			this.inner = new WV.RevisionView(this, parts);
 		} else if (WV.special.canFrame(this.wiki, parts) && await WV.special.frameAllowed(WV.SpecialFrame.url(parts))) {
 			this.inner = new WV.SpecialFrame(this, parts);
 		} else if (real && WV.specialLists && WV.specialLists.accepts(this.wiki, parts)) {
@@ -498,10 +504,6 @@ WV.SpecialFrame = class {
 			q.set('diff', ids[ids.length - 1]);
 		} else if (parts.real === 'PermanentLink') {
 			q.set('oldid', parts.sub);
-		} else if (parts.real === 'History') {
-			// 특수:역사/X only redirects to action=history; frame that directly
-			q.set('title', parts.sub);
-			q.set('action', 'history');
 		} else {
 			q.set('title', parts.base);
 		}
@@ -529,7 +531,7 @@ WV.SpecialFrame = class {
 		// A search that went straight to a page ("가기"): open that page as a page tab
 		const config = win.mw && win.mw.config;
 		const ns = config && config.get('wgCanonicalNamespace');
-		if (config && ns !== 'Special' && !['Diff', 'PermanentLink', 'History'].includes(this.parts.real)) {
+		if (config && ns !== 'Special' && !['Diff', 'PermanentLink'].includes(this.parts.real)) {
 			const page = config.get('wgPageName');
 			if (page) {
 				WV.tabs.open(WV.uri.wiki(this.wiki, page));
@@ -553,19 +555,6 @@ WV.SpecialFrame = class {
 			});
 		});
 		doc.addEventListener('click', (e) => this.onFrameClick(e));
-		// History: 선택한 판 비교 opens the diff as a tab (특수:차이/old/new)
-		if (this.parts.real === 'History') {
-			doc.addEventListener('submit', (e) => {
-				const form = e.target;
-				if (!form.querySelector('input[name="diff"]')) return;
-				const data = new FormData(form);
-				const diff = data.get('diff');
-				const oldid = data.get('oldid');
-				if (!diff) return;
-				e.preventDefault();
-				WV.tabs.open(WV.special.uri(this.wiki, 'Diff', (oldid ? oldid + '/' : '') + diff));
-			}, true);
-		}
 	}
 
 	/** 특수:검색 as it is shown now, null while it loads (for 제목 목록) */

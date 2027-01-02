@@ -17,6 +17,11 @@
 //   outline.showEditor(editor)    WV.SourceEditor: "== x ==" lines of the wikitext, the
 //                                 current one follows the cursor; call
 //                                 outline.textChanged() after the text changed
+//   outline.use(provider)         anything else: 57-history.js lists years and months of a
+//                                 page's history. provider: { items, current, status,
+//                                 reveal(index), revealTop(), dispose() }, and its look:
+//                                 { top, bottom: { text, title }, plain: true (no numbers) };
+//                                 bottom needs revealBottom(). Items may have a count.
 //   outline.showMessage(text)     nothing to list (loading, iframe editor, …)
 // Every change is announced with WV.events.emit('outline', outline).
 
@@ -37,6 +42,11 @@ WV.Outline = class {
 	/** What to show instead of the list (loading, error…), or null */
 	get status() {
 		return this.message || (this.provider && this.provider.status) || null;
+	}
+
+	/** How the sidebar draws the list (see the top of this file) */
+	get look() {
+		return (this.provider && this.provider.look) || {};
 	}
 
 	showHtml(container) {
@@ -71,6 +81,11 @@ WV.Outline = class {
 	/** 처음 위치: the top of the page (or the first line of the editor) */
 	revealTop() {
 		if (this.provider) this.provider.revealTop();
+	}
+
+	/** The line under the list, for providers whose look has one */
+	revealBottom() {
+		if (this.provider && this.provider.revealBottom) this.provider.revealBottom();
 	}
 
 	changed() {
@@ -361,7 +376,8 @@ WV.outlinePanel = {
 
 	/**
 	 * One line of the list: the heading (click: go there) and, when translatable,
-	 * a 번역 button shown while the line is hovered (index -1: 처음 위치, the lead).
+	 * a 번역 button shown while the line is hovered (index -1: 처음 위치, the lead;
+	 * 'bottom': the line under the list, 63-outline.js's look.bottom).
 	 */
 	row(index, indent, title, translatable, ...label) {
 		const go = WV.h('button', {
@@ -372,7 +388,8 @@ WV.outlinePanel = {
 			onclick: () => {
 				const o = this.activeOutline();
 				if (!o) return;
-				if (index < 0) o.revealTop();
+				if (index === 'bottom') o.revealBottom();
+				else if (index < 0) o.revealTop();
 				else o.reveal(index);
 				WV.drawers.close();
 			}
@@ -411,17 +428,24 @@ WV.outlinePanel = {
 			this.renderedTranslatable = translatable;
 			const parents = WV.outlineParse.parents(items);
 			const depth = [];
-			const numbers = this.numbers(items);
+			const look = outline.look;
+			const numbers = look.plain ? null : this.numbers(items);
 			this.entries = items.map((item, i) => {
 				depth[i] = parents[i] === -1 ? 0 : depth[parents[i]] + 1;
 				return this.row(i, 12 + depth[i] * 14, item.text, translatable,
-					WV.h('span', { class: 'wv2-outline-number' }, numbers[i]), WV.h('span', { class: 'wv2-outline-text' }, item.text));
+					numbers && WV.h('span', { class: 'wv2-outline-number' }, numbers[i]),
+					WV.h('span', { class: 'wv2-outline-text' }, item.text),
+					typeof item.count === 'number' && WV.h('span', { class: 'wv2-outline-count' }, item.count.toLocaleString('ko-KR')));
 			});
 			// 처음 위치: back to the top of the page; current while before the first heading.
 			// Its 번역 translates the lead (the whole page: the tab's toolbar).
-			this.topEntry = this.row(-1, 12, '문서 맨 위로', translatable, WV.h('span', { class: 'wv2-outline-text' }, '처음 위치'));
+			const top = look.top || { text: '처음 위치', title: '문서 맨 위로' };
+			this.topEntry = this.row(-1, 12, top.title, translatable, WV.h('span', { class: 'wv2-outline-text' }, top.text));
 			this.topEntry.classList.add('wv2-outline-top');
 			this.body.replaceChildren(this.topEntry, ...this.entries);
+			if (look.bottom) {
+				this.body.append(this.row('bottom', 12, look.bottom.title, false, WV.h('span', { class: 'wv2-outline-text' }, look.bottom.text)));
+			}
 		}
 		const current = outline.current;
 		this.topEntry.classList.toggle('wv2-current', current === -1);
@@ -478,7 +502,7 @@ WV.outlinePanel = {
 		this.closePopup();
 		const items = outline.items;
 		const siblings = WV.outlineParse.siblings(items, index);
-		const numbers = this.numbers(items);
+		const numbers = outline.look.plain ? null : this.numbers(items);
 		const entries = siblings.map((i) => WV.h('button', {
 			type: 'button',
 			class: 'wv2-menu-entry' + (i === index ? ' wv2-crumb-selected' : ''),
@@ -490,7 +514,7 @@ WV.outlinePanel = {
 			}
 		},
 		WV.h('span', { class: 'wv2-menu-check' }, i === index ? WV.icon('check') : null),
-		WV.h('span', { class: 'wv2-outline-number' }, numbers[i]),
+		numbers && WV.h('span', { class: 'wv2-outline-number' }, numbers[i]),
 		WV.h('span', { class: 'wv2-menu-label' }, items[i].text)));
 		this.popup = WV.h('div', { class: 'wv2-menu wv2-crumb-menu', role: 'menu' }, entries);
 		this.popupAnchor = anchor;

@@ -13,7 +13,7 @@ const WV = {
 	FrameEditor: class { attach() {} },
 	ApiError: class extends Error { constructor(code) { super(code); this.code = code; } }
 };
-new Function('WV', 'mw', ['54-visual-frame.js', '55-wiki-page.js']
+new Function('WV', 'mw', ['54-visual-frame.js', '55-page-tools.js', '55-wiki-page.js']
 	.map((f) => fs.readFileSync(path.join(__dirname, '../../v2', f), 'utf8')).join('\n;\n'))(WV, mw);
 
 const CITE = { summary: '[[:en:Seoul]] (판 7)의 각주로 출처 추가', source: null, notes: [], cite: [{ run: 'r1', refs: ['x'] }] };
