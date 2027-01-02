@@ -2,7 +2,8 @@
 // is open, hovering another title switches to it. Esc or a click outside closes it.
 //
 // Menu definition: [{ label, items: [entry | '-'] }]
-// entry: { label, run(), enabled?(): bool, checked?(): bool, shortcut?: string, tooltip?: string }
+// entry: { label, run(), enabled?(): bool, checked?(): bool, shortcut?: string, tooltip?: string,
+//          indent?: bool (belongs to the entry above it) }
 //   or a submenu: { label, submenu(): [entry | '-'] } — built each time it opens, shown
 //   beside its entry on hover, click or →; ← or Esc goes back to the parent menu.
 // An entry without run (and not a submenu) is shown disabled (not built yet).
@@ -110,7 +111,7 @@ WV.MenuBar = class {
 		const checked = item.checked ? item.checked() : null;
 		return WV.h('button', {
 			type: 'button',
-			class: 'wv2-menu-entry',
+			class: 'wv2-menu-entry' + (item.indent ? ' wv2-menu-indent' : ''),
 			role: checked === null ? 'menuitem' : 'menuitemcheckbox',
 			'aria-checked': checked === null ? null : String(checked),
 			disabled: !enabled,

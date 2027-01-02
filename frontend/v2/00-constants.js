@@ -215,7 +215,8 @@ WV.CONST = {
 		WORD_WRAP: 'wikivault2_word_wrap',
 		SEARCH_IMAGES: 'wikivault2_search_images',
 		SYNTAX_HIGHLIGHT: 'wikivault2_syntax_highlight',
-		EXPLORER_VISIBLE: 'wikivault2_explorer_visible',
+		EXPLORER_VISIBLE: 'wikivault2_explorer_visible', // the left sidebar
+		EXPLORER_COLLAPSED: 'wikivault2_explorer_collapsed',
 		SIDEBAR_WIDTH: 'wikivault2_sidebar_width',
 		SOURCE_PREVIEW: 'wikivault2_source_preview',
 		LINK_PRIORITY: 'wikivault2_link_priority',
@@ -226,7 +227,8 @@ WV.CONST = {
 		OUTLINE_HEIGHT: 'wikivault2_outline_height',
 		OUTLINE_COLLAPSED: 'wikivault2_outline_collapsed',
 		RECENT_TABS: 'wikivault2_recent_tabs',
-		CHANGES_VISIBLE: 'wikivault2_changes_visible',
+		CHANGES_VISIBLE: 'wikivault2_changes_visible', // the right sidebar
+		CHANGES_COLLAPSED: 'wikivault2_changes_collapsed',
 		CHANGES_WIDTH: 'wikivault2_changes_width',
 		CHANGES_BOTS: 'wikivault2_changes_bots',
 		CHANGES_WIKIDATA: 'wikivault2_changes_wikidata',

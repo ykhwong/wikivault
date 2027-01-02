@@ -64,6 +64,11 @@ WV.ICONS = {
 	more: '<svg viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>',
 	// 바로 가기 (70-shortcuts.js)
 	signpost: '<svg viewBox="0 0 16 16"><path d="M8 1.5v1.5M8 7v1.5M8 12.5v2M3 3h7.5l2.5 2-2.5 2H3zM13 8.5H5.5l-2.5 2 2.5 2H13z" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	// A window with a sidebar (80-shell.js): filled while that sidebar is shown
+	sidebarLeft: '<svg viewBox="0 0 16 16"><path d="M2 3h12v10H2zM6 3v10" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	sidebarLeftOn: '<svg viewBox="0 0 16 16"><path d="M2 3h4v10H2z" fill="currentColor"/><path d="M2 3h12v10H2zM6 3v10" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	sidebarRight: '<svg viewBox="0 0 16 16"><path d="M2 3h12v10H2zM10 3v10" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	sidebarRightOn: '<svg viewBox="0 0 16 16"><path d="M10 3h4v10h-4z" fill="currentColor"/><path d="M2 3h12v10H2zM10 3v10" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	outline: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11M5 6.5h8.5M5 9.5h8.5M2.5 12.5h11" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	changes: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8 4.5V8l2.5 1.8" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	// A clock turned back: the history of a page (56-search.js)

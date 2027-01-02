@@ -1,4 +1,4 @@
-// Explorer (design §6), in the sidebar.
+// Explorer (design §6), in the left sidebar; its title folds it in a wide window.
 //   Space: 위키 / 로컬 / 클라우드
 //   In every space a page comes before its subpages: a page with a folder of the same
 //   name is one row that opens the page, with a folder button on the right (→ key) that
@@ -50,6 +50,36 @@ WV.explorer = {
 	items: [],          // [{ kind: 'folder'|'both'|'page'|'other'|'create', dir?, path?, title?, uri?, redirect?, self?, el }]
 	                    // both: a page with a folder; self: the page of the folder shown
 	selected: -1,
+
+	/** The section of the sidebar: its title and its body, two elements above 개요 (63-outline.js) */
+	createSection() {
+		this.collapsed = !!WV.storage.get(WV.CONST.STORAGE_KEYS.EXPLORER_COLLAPSED, false);
+		this.header = WV.h('button', {
+			type: 'button',
+			class: 'wv2-sidebar-header wv2-outline-header wv2-explorer-header',
+			onclick: () => this.setCollapsed(!this.collapsed)
+		}, WV.icon('chevron', 'wv2-outline-chevron'), WV.h('span', null, '탐색기'));
+		this.body = WV.h('div', { class: 'wv2-sidebar-body' }, this.create());
+		return [this.header, this.body];
+	},
+
+	setCollapsed(collapsed) {
+		this.collapsed = collapsed;
+		WV.storage.set(WV.CONST.STORAGE_KEYS.EXPLORER_COLLAPSED, collapsed);
+		this.applyCollapsed();
+	},
+
+	/** Also called when the window gets narrow or wide (WV.app.applySidebar): a drawer is never folded */
+	applyCollapsed() {
+		const narrow = WV.narrow.drawers();
+		const folded = this.collapsed && !narrow;
+		this.header.classList.toggle('wv2-collapsed', folded);
+		this.header.setAttribute('aria-expanded', String(!folded));
+		this.header.title = narrow ? '' : folded ? '탐색기 펼치기' : '탐색기 접기';
+		this.header.disabled = narrow; // there it is only a title
+		this.body.hidden = folded;
+		WV.outlinePanel.setFill(folded);
+	},
 
 	create() {
 		const saved = WV.storage.get(this.STORAGE_KEY, {}) || {};
@@ -524,6 +554,7 @@ WV.explorer = {
 	 */
 	async reveal(spaceId, path) {
 		WV.drawers.show('explorer', true);
+		if (this.collapsed && !WV.narrow.drawers()) this.setCollapsed(false);
 		if (WV.wiki.exists(spaceId)) {
 			this.setSpace('wiki');
 			const table = await WV.wiki.table(spaceId);

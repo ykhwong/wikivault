@@ -66,9 +66,11 @@ WV.viewport = {
  * The sidebars. In a wide window they stand beside the tabs, shown as the user left them
  * (WV.settings); in a narrow one they are drawers, closed at first, and opening one changes
  * nothing of what is kept for wide windows. Whatever shows or hides a sidebar asks here.
- *   'explorer'  탐색기, in a wide window with 개요 under it
+ *   'explorer'  탐색기; in a wide window the left sidebar, with 개요 in it
  *   'outline'   개요 alone (narrow windows only)
- *   'changes'   최근 바뀜
+ *   'changes'   the right sidebar: 최근 바뀜, 많이 본 문서, 문서 정보
+ * In a wide window each section of a sidebar is folded by its title (setCollapsed of its panel);
+ * in a drawer 탐색기 and 최근 바뀜 are always unfolded, whatever is kept for wide windows.
  */
 WV.drawers = {
 	SETTINGS: { explorer: 'explorerVisible', changes: 'recentChangesVisible' },
@@ -126,7 +128,9 @@ WV.drawers = {
 		const outline = this.current === 'outline';
 		WV.outlinePanel.setAlone(outline);
 		this.app.sidebar.classList.toggle('wv2-drawer-outline', outline);
-		this.app.sidebar.setAttribute('aria-label', outline ? '개요' : '탐색기');
+		const narrow = WV.narrow.drawers();
+		this.app.sidebar.setAttribute('aria-label', outline ? '개요' : narrow ? '탐색기' : '왼쪽 사이드바');
+		WV.changesPanel.element.setAttribute('aria-label', narrow ? '최근 바뀜' : '오른쪽 사이드바');
 		// Drawers take the focus when they open; sidebars never do
 		[this.app.sidebar, WV.changesPanel.element].forEach((pane) => {
 			if (this.current) pane.tabIndex = -1;

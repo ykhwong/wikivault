@@ -7,6 +7,13 @@ WV.NARROW_CSS = `
 .wv2-shade, .wv2-status-pane, .wv2-status-short, .wv2-sheet-button { display: none; }
 .wv2-in-menu { display: none !important; } /* listed by the ⋯ (WV.toolbarMore) */
 
+/* A wide window shows and hides its sidebars with the buttons of the title bar */
+@media (min-width: ${WV.CONST.NARROW.DRAWERS + 1}px) {
+	.wv2-changes-close { display: none; }
+	/* When the title bar gets full, the search box gives way before the buttons are too small to hit */
+	.wv2-titlebar-button { min-width: 28px; }
+}
+
 /* The account button keeps its icon, so that the search box keeps its width */
 @media (max-width: 1100px) {
 	.wv2-account:not(.wv2-account-anon) > :is(.wv2-account-name, .wv2-account-arrow) { display: none; }
@@ -36,6 +43,12 @@ WV.NARROW_CSS = `
 	.wv2-sidebar.wv2-drawer-outline > .wv2-outline { flex: 1; max-height: none; border-top: 0; }
 	.wv2-drawer-outline .wv2-outline-header { padding: 0 12px 0 16px; cursor: default; }
 	.wv2-drawer-outline .wv2-outline-chevron { display: none; }
+	/* The titles of 탐색기 and 최근 바뀜 fold nothing here */
+	.wv2-pane-toggle { display: none; }
+	:is(.wv2-explorer-header, .wv2-changes-head) .wv2-outline-chevron { display: none; }
+	.wv2-sidebar > .wv2-explorer-header { padding: 0 12px 0 16px; cursor: default; }
+	.wv2-changes > .wv2-changes-head { padding: 0 6px 0 12px; }
+	.wv2-changes-head, .wv2-changes-head > .wv2-outline-header { cursor: default; }
 	/* The changes come first: what is under them scrolls in the rest */
 	.wv2-changes-list { min-height: 45%; }
 	.wv2-top:not(.wv2-collapsed) { flex-shrink: 1; min-height: 110px; }

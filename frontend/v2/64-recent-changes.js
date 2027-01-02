@@ -3,13 +3,14 @@
 // Gadget-RecentChangesSidebar (ykhwong).
 //
 // It is no tab, so it stays in view while pages are edited or translated (in a narrow window it
-// is a drawer over the tabs: WV.drawers, 42-narrow.js). 보기 → 최근 바뀜
-// shows and hides it (WV.settings.recentChangesVisible). 특수:최근바뀜 opens it too
+// is a drawer over the tabs: WV.drawers, 42-narrow.js). The button in the title bar and
+// 보기 → 오른쪽 사이드바 show and hide the sidebar (WV.settings.recentChangesVisible); the titles
+// fold its three sections, each for itself. 특수:최근바뀜 opens it too, unfolded
 // (WV.tabs.open asks takes()); the icon beside its title opens the list with filters and summaries
 // as a tab (57-changes-tab.js). With a query or on another wiki it is always a tab.
 //
-// Polling: every REFRESH_MS, only while the sidebar can be seen (WikiVault open, browser
-// tab in front); at once when it can be seen again. A poll asks for what is new since the
+// Polling: every REFRESH_MS, only while the list can be seen (WikiVault open, browser
+// tab in front, 최근 바뀜 not folded); at once when it can be seen again. A poll asks for what is new since the
 // newest known change (with an overlap: changes can come in late), now and then for the
 // whole list (changes of deleted pages go away). Errors: the list stays, polls get rarer.
 //
@@ -44,6 +45,7 @@ WV.changesPanel = {
 		const wiki = WV.CONST.HOME_WIKI;
 		this.bots = WV.storage.get(K.CHANGES_BOTS, true);
 		this.wikidata = WV.storage.get(K.CHANGES_WIKIDATA, true);
+		this.collapsed = !!WV.storage.get(K.CHANGES_COLLAPSED, false);
 
 		const filter = (label, title, name, key) => {
 			const box = WV.h('input', {
@@ -77,23 +79,36 @@ WV.changesPanel = {
 		this.list.addEventListener('focusout', () => setTimeout(() => this.show(), 0));
 		this.status = WV.h('div', { class: 'wv2-changes-status', role: 'status', hidden: true });
 
-		this.element = WV.h('aside', { class: 'wv2-sidebar wv2-changes', 'aria-label': '최근 바뀜' },
-			WV.h('div', { class: 'wv2-sidebar-header' },
-				WV.h('span', null, '최근 바뀜'),
-				WV.h('button', {
-					type: 'button',
-					class: 'wv2-changes-out',
-					title: '탭으로 보기: 필터, 이름공간, 편집 요약이 있는 목록을 탭으로 엽니다',
-					'aria-label': '최근 바뀜을 탭으로 보기',
-					onclick: () => WV.tabs.open(WV.uri.wiki(wiki, this.TITLE), { asTab: true })
-				}, WV.icon('openOut')),
-				WV.h('button', {
-					type: 'button',
-					class: 'wv2-changes-close',
-					title: '최근 바뀜 숨기기 (보기 메뉴에서 다시 표시)',
-					'aria-label': '최근 바뀜 숨기기',
-					onclick: () => WV.drawers.show('changes', false)
-				}, WV.icon('close'))),
+		this.header = WV.h('button', {
+			type: 'button',
+			class: 'wv2-sidebar-header wv2-outline-header'
+		}, WV.icon('chevron', 'wv2-outline-chevron'), WV.h('span', null, '최근 바뀜'));
+		const out = WV.h('button', {
+			type: 'button',
+			class: 'wv2-changes-out',
+			title: '탭으로 보기: 필터, 이름공간, 편집 요약이 있는 목록을 탭으로 엽니다',
+			'aria-label': '최근 바뀜을 탭으로 보기',
+			onclick: () => WV.tabs.open(WV.uri.wiki(wiki, this.TITLE), { asTab: true })
+		}, WV.icon('openOut'));
+		// Only in a drawer (31-narrow-styles.js), which it closes as a whole
+		const close = WV.h('button', {
+			type: 'button',
+			class: 'wv2-changes-close',
+			title: '최근 바뀜 숨기기 (보기 메뉴에서 다시 표시)',
+			'aria-label': '최근 바뀜 숨기기',
+			onclick: () => WV.drawers.show('changes', false)
+		}, WV.icon('close'));
+		// The whole line folds the section, but for the icons in it (as in 많이 본 문서)
+		const head = WV.h('div', {
+			class: 'wv2-sidebar-header wv2-top-head wv2-changes-head',
+			onclick: (e) => {
+				if (out.contains(e.target) || close.contains(e.target) || WV.narrow.drawers()) return;
+				this.setCollapsed(!this.collapsed);
+			}
+		}, this.header, out, close);
+
+		this.element = WV.h('aside', { class: 'wv2-sidebar wv2-changes', 'aria-label': '오른쪽 사이드바' },
+			head,
 			WV.h('div', { class: 'wv2-changes-bar' },
 				filter('봇', '봇 편집 표시', 'bots', K.CHANGES_BOTS),
 				filter('위키데이터', '한국어 위키백과 문서와 연결된 위키데이터 항목의 편집 표시', 'wikidata', K.CHANGES_WIKIDATA),
@@ -116,26 +131,59 @@ WV.changesPanel = {
 		return !!p && p.scheme === 'wiki' && WV.wiki.isHome(p.wiki) && WV.recentChanges.isListTitle(p.title);
 	},
 
-	/** 특수:최근바뀜 was opened: shows the sidebar, and marks it in case it was there already */
+	/** 특수:최근바뀜 was opened: shows the list, and marks it in case it was there already */
 	reveal() {
 		if (!WV.drawers.isShown('changes')) WV.drawers.show('changes', true);
+		if (this.folded()) this.setCollapsed(false);
 		this.element.classList.remove('wv2-flash');
 		void this.element.offsetWidth; // restarts the animation
 		this.element.classList.add('wv2-flash');
 	},
 
+	// --- Folding (the list with its boxes; the sections under it stay) ---
+
+	setCollapsed(collapsed) {
+		this.collapsed = collapsed;
+		WV.storage.set(WV.CONST.STORAGE_KEYS.CHANGES_COLLAPSED, collapsed);
+		this.applyCollapsed();
+		this.sync();
+	},
+
+	/** A drawer always has the list */
+	folded() {
+		return this.collapsed && !WV.narrow.drawers();
+	},
+
+	/** Also called when the window gets narrow or wide (WV.app.applyChanges) */
+	applyCollapsed() {
+		const folded = this.folded();
+		this.element.classList.toggle('wv2-changes-folded', folded);
+		this.header.setAttribute('aria-expanded', String(!folded));
+		this.header.disabled = WV.narrow.drawers(); // there it is only a title
+	},
+
 	// --- Polling ---
 
+	/** Can the sidebar be seen? (64-page-info.js asks too) */
 	canBeSeen() {
 		return !this.element.hidden && !WV.app.root.hidden && !document.hidden;
 	},
 
-	/** Starts or stops polling: called whenever the sidebar may have come into view or gone */
+	listCanBeSeen() {
+		return this.canBeSeen() && !this.folded();
+	},
+
+	/** Starts or stops polling: called whenever the sidebar or the list may have come into view or gone */
 	sync() {
 		clearTimeout(this.timer);
-		WV.pageInfoPanel.sync(); // seen and hidden together with the changes
-		if (!this.canBeSeen()) {
+		WV.pageInfoPanel.sync(); // seen and hidden together with the sidebar
+		if (!this.listCanBeSeen()) {
 			this.pointerInside = false; // a hidden list gets no pointerleave
+			if (this.canBeSeen()) {
+				// No polls that 많이 본 문서 could come along with: it looks for a newer day itself
+				this.loadTop();
+				this.timer = setTimeout(() => this.sync(), WV.CONST.CHANGES.REFRESH_MS);
+			}
 			return;
 		}
 		if (this.busy) return; // the running poll sets the next one itself
@@ -184,7 +232,7 @@ WV.changesPanel = {
 			this.showStatus('불러오지 못했습니다. 잠시 후 다시 시도합니다.');
 		}
 		this.busy = false;
-		if (!this.canBeSeen()) return;
+		if (!this.listCanBeSeen()) return;
 		this.timer = setTimeout(() => this.poll(), Math.min(C.MAX_WAIT_MS, C.REFRESH_MS * 2 ** this.fails));
 	},
 
@@ -314,11 +362,7 @@ WV.changesPanel = {
 		const head = WV.h('div', {
 			class: 'wv2-top-head',
 			onclick: (e) => {
-				if (out.contains(e.target)) return;
-				this.topCollapsed = !this.topCollapsed;
-				WV.storage.set(WV.CONST.STORAGE_KEYS.TOP_ARTICLES_COLLAPSED, this.topCollapsed);
-				this.applyTop();
-				this.loadTop();
+				if (!out.contains(e.target)) this.setTopCollapsed(!this.topCollapsed);
 			}
 		}, this.topHeader, out);
 		this.topList = WV.h('ol', { class: 'wv2-top-list' });
@@ -331,6 +375,13 @@ WV.changesPanel = {
 		const kept = WV.storage.get(WV.CONST.STORAGE_KEYS.TOP_ARTICLES, null);
 		if (kept && kept.date && Array.isArray(kept.articles)) this.showTop(kept);
 		return this.topElement;
+	},
+
+	setTopCollapsed(collapsed) {
+		this.topCollapsed = collapsed;
+		WV.storage.set(WV.CONST.STORAGE_KEYS.TOP_ARTICLES_COLLAPSED, collapsed);
+		this.applyTop();
+		this.loadTop();
 	},
 
 	applyTop() {
@@ -351,7 +402,7 @@ WV.changesPanel = {
 			}, title))));
 	},
 
-	/** Called after every poll; asks only when a newer day may be there */
+	/** Called after every poll, or in its place (sync); asks only when a newer day may be there */
 	async loadTop() {
 		const C = WV.CONST.CHANGES;
 		const days = WV.recentChanges.topDates(Date.now());

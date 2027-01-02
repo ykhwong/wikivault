@@ -323,14 +323,23 @@ WV.outlinePanel = {
 		this.refresh();
 	},
 
+	/** 탐색기 above it is folded (65-explorer.js): the whole sidebar is its own, no height to choose */
+	setFill(fill) {
+		if (!!this.fill === fill) return;
+		this.fill = fill;
+		this.applyLayout();
+	},
+
 	applyLayout() {
 		const collapsed = this.collapsed && !this.alone;
+		const whole = this.alone || this.fill;
 		this.element.classList.toggle('wv2-collapsed', collapsed);
 		this.header.setAttribute('aria-expanded', String(!collapsed));
 		this.header.title = this.alone ? '' : collapsed ? '개요 펼치기' : '개요 접기';
 		this.body.hidden = collapsed;
-		this.sash.hidden = collapsed || this.alone;
-		this.element.style.height = collapsed || this.alone ? '' : this.height + 'px';
+		this.element.classList.toggle('wv2-outline-fill', !!this.fill && !collapsed);
+		this.sash.hidden = collapsed || whole;
+		this.element.style.height = collapsed || whole ? '' : this.height + 'px';
 	},
 
 	setupSash() {

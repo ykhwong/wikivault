@@ -1,11 +1,16 @@
-// Full-screen layout (design §1, §10): title bar (logo, menus, search, light/dark, account, close),
-// sidebar (explorer), editor group (tabs, bar under the tabs, tab panels), 최근 바뀜 sidebar, status bar.
+// Full-screen layout (design §1, §10): title bar (logo, menus, search, sidebars, light/dark, account, close),
+// left sidebar (탐색기, 개요), editor group (tabs, bar under the tabs, tab panels), right sidebar
+// (최근 바뀜, 많이 본 문서, 문서 정보), status bar.
+//
+// A sidebar is shown and hidden as a whole, by its button in the title bar or in 보기; the
+// sections in it are folded one by one, by their titles or in 보기. Both are kept.
 
 WV.app = {
 	root: null,
 	sidebar: null,
 	sash: null,
 	changesSash: null,
+	paneButtons: {}, // name in WV.drawers -> what brings its button up to date
 	menubar: null,
 
 	build() {
@@ -24,6 +29,8 @@ WV.app = {
 				title: 'WikiVault v1(기존 창)으로 전환합니다. 마법사 아이콘도 v1을 엽니다.',
 				onclick: () => this.switchToV1()
 			}, 'v1으로 전환'),
+			this.paneButton('explorer', '왼쪽 사이드바', '탐색기, 개요', 'sidebarLeft'),
+			this.paneButton('changes', '오른쪽 사이드바', '최근 바뀜, 많이 본 문서, 문서 정보', 'sidebarRight'),
 			this.themeButton(),
 			WV.account.create(),
 			WV.h('button', {
@@ -36,9 +43,8 @@ WV.app = {
 		);
 
 		// Sidebar: explorer (65-explorer.js), and the active tab's outline under it (63-outline.js)
-		this.sidebar = WV.h('aside', { class: 'wv2-sidebar', 'aria-label': '탐색기' },
-			WV.h('div', { class: 'wv2-sidebar-header' }, '탐색기'),
-			WV.h('div', { class: 'wv2-sidebar-body' }, WV.explorer.create()),
+		this.sidebar = WV.h('aside', { class: 'wv2-sidebar', 'aria-label': '왼쪽 사이드바' },
+			WV.explorer.createSection(),
 			WV.outlinePanel.create()
 		);
 		this.sash = WV.h('div', { class: 'wv2-sash', role: 'separator', 'aria-orientation': 'vertical', title: '드래그해서 너비 조절' });
@@ -142,11 +148,15 @@ WV.app = {
 
 	applySidebar() {
 		this.applyPane(this.sidebar, this.sash, WV.drawers.isShown('explorer') || WV.drawers.current === 'outline', WV.CONST.SIDEBAR, WV.CONST.STORAGE_KEYS.SIDEBAR_WIDTH);
+		WV.explorer.applyCollapsed();
+		this.paneButtons.explorer();
 	},
 
 	applyChanges() {
 		this.applyPane(WV.changesPanel.element, this.changesSash, WV.drawers.isShown('changes'), WV.CONST.CHANGES, WV.CONST.STORAGE_KEYS.CHANGES_WIDTH);
+		WV.changesPanel.applyCollapsed();
 		WV.changesPanel.sync();
+		this.paneButtons.changes();
 	},
 
 	applyPane(pane, sash, visible, limits, widthKey) {
@@ -180,6 +190,23 @@ WV.app = {
 			sash.addEventListener('pointerup', up);
 			sash.addEventListener('pointercancel', up);
 		});
+	},
+
+	/** Shows and hides a whole sidebar (wide windows; in a narrow one the status bar has the drawers) */
+	paneButton(name, label, sections, icon) {
+		const button = WV.h('button', {
+			type: 'button',
+			class: 'wv2-titlebar-button wv2-pane-toggle',
+			'aria-label': label,
+			onclick: () => WV.drawers.toggle(name)
+		});
+		this.paneButtons[name] = () => {
+			const shown = WV.drawers.isShown(name);
+			button.replaceChildren(WV.icon(shown ? icon + 'On' : icon));
+			button.title = label + (shown ? ' 숨기기' : ' 표시') + ' (' + sections + ')';
+			button.setAttribute('aria-pressed', String(shown));
+		};
+		return button;
 	},
 
 	/** Light/dark toggle of the title bar (WV.theme): a moon in light mode, a sun in dark mode */
@@ -330,6 +357,44 @@ WV.app = {
 		];
 	},
 
+	/**
+	 * The panes in 보기: each sidebar with its sections under it. In a narrow window, where
+	 * 탐색기, 개요 and 최근 바뀜 are drawers of their own, those (as in the status bar).
+	 */
+	paneItems() {
+		const pane = (label, name) => ({
+			label,
+			run: () => WV.drawers.toggle(name),
+			checked: () => WV.drawers.isShown(name)
+		});
+		// In a hidden sidebar: shows it with the section unfolded
+		const section = (label, name, panel) => ({
+			label,
+			run: () => {
+				const shown = WV.drawers.isShown(name);
+				if (!shown) WV.drawers.show(name, true);
+				panel.setCollapsed(shown && !panel.collapsed);
+			},
+			checked: () => WV.drawers.isShown(name) && !panel.collapsed
+		});
+		const pageInfo = section('문서 정보', 'changes', WV.pageInfoPanel);
+		if (WV.narrow.drawers()) {
+			return [pane('탐색기', 'explorer'), pane('개요', 'outline'), pane('최근 바뀜', 'changes'), pageInfo];
+		}
+		const { changesPanel } = WV;
+		const top = {
+			get collapsed() { return changesPanel.topCollapsed; },
+			setCollapsed: (collapsed) => changesPanel.setTopCollapsed(collapsed)
+		};
+		const inside = (items) => items.map((item) => ({ ...item, indent: true }));
+		return [
+			pane('왼쪽 사이드바', 'explorer'),
+			...inside([section('탐색기', 'explorer', WV.explorer), section('개요', 'explorer', WV.outlinePanel)]),
+			pane('오른쪽 사이드바', 'changes'),
+			...inside([section('최근 바뀜', 'changes', changesPanel), section('많이 본 문서', 'changes', top), pageInfo])
+		];
+	},
+
 	// --- Menus (design §10.2) ---
 	// Entries without run are not built yet and show disabled.
 
@@ -382,56 +447,23 @@ WV.app = {
 			},
 			{
 				label: '보기',
-				items: [
-					{
-						label: '탐색기',
-						run: () => WV.drawers.toggle('explorer'),
-						checked: () => WV.drawers.isShown('explorer')
-					},
-					{
-						label: '개요',
-						run: () => {
-							if (WV.narrow.drawers()) {
-								WV.drawers.toggle('outline');
-							} else if (!WV.settings.explorerVisible) {
-								WV.settings.explorerVisible = true;
-								WV.outlinePanel.setCollapsed(false);
-							} else {
-								WV.outlinePanel.setCollapsed(!WV.outlinePanel.collapsed);
-							}
+				// Asked for each time the menu opens: it depends on the window's width
+				get items() {
+					return [
+						...WV.app.paneItems(),
+						'-',
+						{
+							label: '다크 모드',
+							run: () => WV.theme.toggle(),
+							checked: () => WV.theme.isDark()
 						},
-						checked: () => (WV.narrow.drawers() ? WV.drawers.isShown('outline')
-							: WV.settings.explorerVisible && !WV.outlinePanel.collapsed)
-					},
-					{
-						label: '최근 바뀜',
-						run: () => WV.drawers.toggle('changes'),
-						checked: () => WV.drawers.isShown('changes')
-					},
-					{
-						label: '문서 정보', // in the 최근 바뀜 sidebar, as 개요 is in the explorer's
-						run: () => {
-							if (!WV.drawers.isShown('changes')) {
-								WV.drawers.show('changes', true);
-								WV.pageInfoPanel.setCollapsed(false);
-							} else {
-								WV.pageInfoPanel.setCollapsed(!WV.pageInfoPanel.collapsed);
-							}
-						},
-						checked: () => WV.drawers.isShown('changes') && !WV.pageInfoPanel.collapsed
-					},
-					'-',
-					{
-						label: '다크 모드',
-						run: () => WV.theme.toggle(),
-						checked: () => WV.theme.isDark()
-					},
-					{
-						label: '자동 줄 바꿈',
-						run: () => { WV.settings.wordWrap = !WV.settings.wordWrap; },
-						checked: () => WV.settings.wordWrap
-					}
-				]
+						{
+							label: '자동 줄 바꿈',
+							run: () => { WV.settings.wordWrap = !WV.settings.wordWrap; },
+							checked: () => WV.settings.wordWrap
+						}
+					];
+				}
 			},
 			{
 				label: '터미널',
