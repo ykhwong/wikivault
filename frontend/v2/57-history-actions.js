@@ -1,11 +1,12 @@
-// What can be done with revisions in the 역사 tab (57-history.js): undo and rollback, change
-// tags, hiding parts of revisions, the IP addresses of temporary accounts.
+// What can be done with revisions in the 역사 tab (57-history.js): undo and rollback, thanks,
+// change tags, hiding parts of revisions, the IP addresses of temporary accounts.
 // The wiki decides in the end: what the buttons offer goes by the user's rights there, and
 // every refusal of the API is shown as it is.
 
 WV.historyActions = {
 	TAGS_TTL_MS: 24 * 60 * 60 * 1000,
 	BATCH: 50, // revisions in one request
+	THANKED_MAX: 100, // revisions remembered as thanked for, as many as the wiki does
 
 	ERRORS: {
 		undofailure: '그 뒤의 편집과 겹쳐서 취소할 수 없습니다. 문서를 직접 고쳐 주세요.',
@@ -14,6 +15,9 @@ WV.historyActions = {
 		protectedpage: '보호된 문서라 편집할 수 없습니다.',
 		permissiondenied: '이 작업을 할 권한이 없습니다.',
 		blocked: '차단되어 있어 이 작업을 할 수 없습니다.',
+		ratelimited: '짧은 시간에 너무 많이 요청했습니다. 잠시 뒤에 다시 해 주세요.',
+		revdeleted: '숨겨진 판이라 감사를 표할 수 없습니다.',
+		invalidrecipient: '감사를 받을 수 없는 사용자입니다.',
 		assertuserfailed: '로그인이 풀렸습니다. 다시 로그인한 뒤 해 주세요.'
 	},
 
@@ -127,6 +131,44 @@ WV.historyActions = {
 		} catch (e) {
 			await this.failed('되돌리기', e);
 		}
+	},
+
+	// --- 감사 표현 (the Thanks extension) ---
+
+	/**
+	 * Revisions the user has thanked for. The wiki tells nobody which ones those were; its
+	 * own pages keep them in this cookie, so on kowiki both show the same.
+	 * @returns {string[]} revision IDs
+	 */
+	thanked(wiki) {
+		if (!WV.wiki.isHome(wiki)) return WV.storage.get('wikivault2_thanked_' + wiki, []);
+		return decodeURIComponent(mw.cookie.get('thanks-thanked') || '').split(',').filter(Boolean);
+	},
+
+	hasThanked(wiki, revid) {
+		return this.thanked(wiki).includes(String(revid));
+	},
+
+	rememberThanked(wiki, revid) {
+		const ids = this.thanked(wiki).concat(String(revid)).slice(-this.THANKED_MAX);
+		if (WV.wiki.isHome(wiki)) mw.cookie.set('thanks-thanked', encodeURIComponent(ids.join(',')));
+		else WV.storage.set('wikivault2_thanked_' + wiki, ids);
+	},
+
+	/** Asks first, as the wiki does: thanks are public and cannot be taken back */
+	async thank(view, rev) {
+		if (!await WV.dialog.confirm(rev.user + '의 편집에 감사를 표합니다. 상대에게 알림이 가고, 누가 누구에게 감사했는지 공개 기록에 남습니다. 보낸 뒤에는 취소할 수 없습니다.',
+			{ title: '감사 표현', okLabel: '감사 표현' })) return;
+		try {
+			// (the wiki takes a second one for the same revision without sending it again)
+			await this.post(view, 'csrf', { action: 'thank', rev: rev.revid, source: 'history' });
+		} catch (e) {
+			await this.failed('감사 표현', e);
+			return;
+		}
+		this.rememberThanked(view.wiki, rev.revid);
+		WV.notify(rev.user + '의 편집에 감사를 표했습니다.', { type: 'success' });
+		view.redrawRevision(rev.revid);
 	},
 
 	// --- Change tags ---

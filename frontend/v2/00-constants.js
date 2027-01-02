@@ -67,7 +67,7 @@
  * 56-top-viewed.js  많이 본 문서 tab: kowiki's most viewed articles of a day or month, by access method
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 57-history.js     역사 tab: revisions of a page, moving through them, years and months in the 개요
- * 57-history-actions.js  … undo, rollback, change tags, hiding revisions, IP addresses of temporary accounts
+ * 57-history-actions.js  … undo, rollback, thanks, change tags, hiding revisions, IP addresses of temporary accounts
  * 57-history-page.js  … the page's tools in the bar of the 역사 tab
  * 57-revision-view.js  Diffs from the API; 특수:차이 and 특수:고유링크 of other wikis
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)

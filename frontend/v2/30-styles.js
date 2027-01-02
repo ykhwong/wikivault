@@ -1331,7 +1331,7 @@ ${WV.SECTION_ICON_CSS}
 .wv2-hist-rows { margin: 4px 0; container: wv2-hist / inline-size; }
 .wv2-hist-count { margin-left: 8px; font-size: 12px; font-weight: 400; }
 /* The columns are as wide in every row: arrow, 최신 이전, box, time, user, bytes, change, summary;
-   what 편집 취소 needs at the end is taken from the summary */
+   what 감사 표현 and 편집 취소 need at the end is taken from the summary */
 .wv2-special-rows .wv2-hist-row {
 	display: grid;
 	grid-template-columns: var(--wv2-hist-pick, 18px) 52px var(--wv2-hist-pick, 20px) 36px 178px 52px 56px minmax(0, 1fr) auto;
@@ -1363,7 +1363,8 @@ ${WV.SECTION_ICON_CSS}
 .wv2-hist-tags { align-self: center; line-height: 18px; }
 .wv2-hist-tools { font-size: 12px; white-space: nowrap; }
 .wv2-hist-tools .wv2-link-button { font-size: 12px; }
-.wv2-hist-tools > .wv2-link-button + .wv2-link-button { margin-left: 8px; }
+.wv2-hist-tools > :is(.wv2-link-button, .wv2-hist-thanked) + .wv2-link-button { margin-left: 8px; }
+.wv2-hist-thanked { color: var(--wv2-fg-muted); }
 .wv2-hist-narrow { display: none; }
 .wv2-hist-hidden { text-decoration: line-through; }
 .wv2-hist-tag {
@@ -1404,6 +1405,10 @@ ${WV.SECTION_ICON_CSS}
 	.wv2-special-rows .wv2-hist-row { grid-template-columns: var(--wv2-hist-pick, 18px) 52px var(--wv2-hist-pick, 20px) 36px 214px 52px 56px minmax(0, 1fr) auto; }
 	.wv2-hist-tags .wv2-hist-tag { max-width: 180px; }
 }
+/* Just wide enough for one line: a shorter tag leaves the summary some room */
+@container wv2-hist (min-width: 720px) and (max-width: 759.98px) {
+	.wv2-hist-tags .wv2-hist-tag { max-width: 70px; }
+}
 /* A narrow list: who and how much; the summary (two lines) and a tag; what can be done, and the bytes */
 @container wv2-hist (max-width: 719.98px) {
 	.wv2-special-rows .wv2-hist-row { grid-template-columns: var(--wv2-hist-pick, 20px) auto minmax(0, 1fr) auto var(--wv2-hist-pick, 24px); padding: 6px 0; }
@@ -1416,8 +1421,8 @@ ${WV.SECTION_ICON_CSS}
 	.wv2-hist-toggle[aria-expanded="true"] .wv2-icon { transform: rotate(-90deg); }
 	.wv2-hist-text { grid-area: 2 / 2 / auto / -1; align-items: center; margin: 3px 0; }
 	.wv2-hist-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
-	.wv2-hist-tools { grid-area: 3 / 2 / auto / 4; white-space: normal; }
-	.wv2-hist-tools > .wv2-link-button, .wv2-hist-narrow > * { display: inline-block; margin: 0 14px 0 0 !important; }
+	.wv2-hist-tools { grid-area: 3 / 2 / auto / 4; margin-right: -10px; white-space: normal; } /* (the space after the last one needs no room) */
+	.wv2-hist-tools > :is(.wv2-link-button, .wv2-hist-thanked), .wv2-hist-narrow > * { display: inline-block; margin: 0 10px 0 0 !important; }
 	.wv2-hist-size { grid-area: 3 / 4 / auto / -1; font-size: 12px; }
 	.wv2-hist-changes { grid-row: 4; padding-left: 8px; }
 	.wv2-hist-links, .wv2-hist-user .wv2-hist-talk { display: none; }

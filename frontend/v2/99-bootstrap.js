@@ -6,6 +6,7 @@
 	mw.loader.using([
 		'mediawiki.api',
 		'mediawiki.ForeignApi',
+		'mediawiki.cookie',
 		'mediawiki.util',
 		'mediawiki.user',
 		'oojs-ui-core',

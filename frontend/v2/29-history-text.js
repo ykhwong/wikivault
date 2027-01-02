@@ -96,6 +96,20 @@ WV.historyText = {
 		return { to: list[0].revid, from: oldest.parentid, count: list.length, newest: list[0], oldest };
 	},
 
+	TEMP_ACCOUNT_DAYS: 90, // how long a temporary account lives on Wikimedia's wikis
+
+	/**
+	 * Can the author of a revision be thanked for it? As the wiki decides it (the Thanks
+	 * extension): bots can, IPs, oneself and expired temporary accounts cannot.
+	 * @param {string} me the user's own name
+	 * @param {boolean} temp made by a temporary account
+	 */
+	canThank(rev, me, temp, now = Date.now()) {
+		if (!rev.user || rev.anon || rev.userhidden || rev.texthidden || rev.user === me) return false;
+		// (one that made an edit this long ago has expired for certain)
+		return !temp || now - Date.parse(rev.timestamp) < this.TEMP_ACCOUNT_DAYS * 24 * 60 * 60 * 1000;
+	},
+
 	/** Edit summary for undoing several revisions at once (for one, the wiki has its own) */
 	rangeSummary(range, korean) {
 		const diff = range.from + '/' + range.to;

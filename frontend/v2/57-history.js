@@ -2,7 +2,7 @@
 //
 //   rows      grouped by day, one line each, in columns: the arrow that unfolds it, 최신 / 이전
 //             (diffs), box, time (that revision, 특수:고유링크), user and 토론, bytes, change,
-//             summary and one tag, 편집 취소 / 되돌리기. What is cut (summary, name, the other
+//             summary and one tag, 감사 표현 / 편집 취소 / 되돌리기. What is cut (summary, name, the other
 //             tags) is whole in the unfolded part, over the changes. Where the list is narrow
 //             (by its own width, not the window's) a row has three lines instead. Tags
 //             filter by themselves.
@@ -34,6 +34,7 @@ WV.HistoryView = class extends WV.SpecialList {
 		this.index = new WV.HistoryIndex();
 		this.rights = new Set();
 		this.canEdit = false;
+		this.me = null;          // the user's name, null when not logged in
 		this.latestId = null;
 		this.tags = {};
 		this.names = {};
@@ -133,6 +134,7 @@ WV.HistoryView = class extends WV.SpecialList {
 		const user = query.userinfo || {};
 		this.rights = new Set(user.rights || []);
 		this.anon = !!user.anon;
+		this.me = this.anon ? null : user.name || null;
 		this.missing = !!(page.missing || page.invalid);
 		this.canEdit = !!(page.actions && page.actions.edit);
 		this.latestId = this.index.latestId = page.lastrevid || null;
@@ -488,6 +490,7 @@ WV.HistoryView = class extends WV.SpecialList {
 			WV.h('span', { class: 'wv2-hist-tools' },
 				// (only in a narrow list: 최신, 이전 and 토론 have no place in its first line)
 				WV.h('span', { class: 'wv2-hist-narrow' }, links(), this.talkLink(r)),
+				this.thanks(r), // first: not every row has it, and 편집 취소 stays in line
 				this.canEdit && WV.historyText.undoRange([r]) ? this.action('편집 취소', '이 편집만 취소', () => WV.historyActions.undo(this, [r])) : null,
 				this.canRollback(r) ? this.action('되돌리기', r.user + '의 잇따른 편집을 모두 되돌리기', () => WV.historyActions.rollback(this, r)) : null),
 			e.detailsEl || '');
@@ -497,6 +500,15 @@ WV.HistoryView = class extends WV.SpecialList {
 
 	action(label, title, run) {
 		return WV.h('button', { type: 'button', class: 'wv2-link-button', title, onclick: run }, label);
+	}
+
+	/** 감사 표현, or that it was done; only for users with an account */
+	thanks(r) {
+		const isTemp = (name) => this.isTemp({ user: name });
+		if (!this.me || isTemp(this.me) || !WV.historyText.canThank(r, this.me, this.isTemp(r))) return null;
+		return WV.historyActions.hasThanked(this.wiki, r.revid)
+			? WV.h('span', { class: 'wv2-hist-thanked', title: '이 편집에 감사를 표했습니다.' }, '감사 완료')
+			: this.action('감사 표현', r.user + '에게 이 편집에 대한 감사 알림 보내기', () => WV.historyActions.thank(this, r));
 	}
 
 	canRollback(r) {
@@ -698,6 +710,12 @@ WV.HistoryView = class extends WV.SpecialList {
 			this.can('deleterevision') && tool('보이기/숨기기', '', true, () => WV.historyActions.setVisibility(this, revs)),
 			tool('선택 해제', '', true, () => this.clearChosen())
 		].filter(Boolean));
+	}
+
+	/** Its row anew, when it is (still) in the list */
+	redrawRevision(revid) {
+		const e = this.entries.find((x) => x.rev.revid === revid);
+		if (e) this.drawRow(e);
 	}
 
 	/** Asks again for revisions just changed (tags, visibility) and draws their rows anew */

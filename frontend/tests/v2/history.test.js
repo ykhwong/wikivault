@@ -134,7 +134,7 @@ function actions({ values = {}, accept = true, answer = () => ({}), anon = false
 		spaces: { wiki: () => ({ reasonPresets: async () => [{ label: '특삭6: 스팸', reason: '[[백:특삭6|특삭6: 스팸]]' }] }) },
 		dialog: {
 			manager: { openWindow: () => ({ opened: Promise.resolve(), closed: Promise.resolve({ action: accept ? 'accept' : 'cancel' }) }) },
-			messageDialog: {}, alert: async (text) => { alerts.push(text); if (alerts.length > 3) throw new Error('loop'); }
+			messageDialog: {}, confirm: async () => accept, alert: async (text) => { alerts.push(text); if (alerts.length > 3) throw new Error('loop'); }
 		},
 		notify() {},
 		wiki: {
@@ -157,15 +157,16 @@ function actions({ values = {}, accept = true, answer = () => ({}), anon = false
 	widget.n = {};
 	const OO = { ui: { TextInputWidget: widget('text'), ComboBoxInputWidget: widget('combo'), DropdownInputWidget: widget('drop'), CheckboxInputWidget: widget('check'), FieldLayout: widget('field') } };
 	const rest = [];
-	const mw = { Rest: class { async post(url, body) { rest.push([url, body]); return answer({ rest: true }); } } };
+	const cookies = { 'thanks-thanked': escape('5,6') }; // as the wiki's own script writes it
+	const mw = { cookie: { get: (k) => cookies[k] || null, set: (k, v) => { cookies[k] = v; } }, Rest: class { async post(url, body) { rest.push([url, body]); return answer({ rest: true }); } } };
 	new Function('WV', 'OO', '$', 'mw', 'console', read('57-history-actions.js'))(WV, OO, () => $el, mw, { warn() {} });
 	WV.revisionDiff.load = async () => ({ element: null });
 	const seen = { edited: 0, refreshed: [], ips: null };
 	const view = {
 		wiki: 'kowiki', title: '세종', anon, latestId: 3,
-		edited() { seen.edited++; }, refreshRevisions: async (ids) => { seen.refreshed = ids; }, showIps(m) { seen.ips = m; }
+		edited() { seen.edited++; }, redrawRevision(id) { seen.redrawn = id; }, refreshRevisions: async (ids) => { seen.refreshed = ids; }, showIps(m) { seen.ips = m; }
 	};
-	return { WV, view, posts, alerts, rest, seen };
+	return { WV, view, posts, alerts, rest, seen, cookies };
 }
 const REVS = chain('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', '2026-01-03T00:00:00Z').map((r) => Object.assign(r, { user: 'A', tags: [] }));
 
@@ -194,6 +195,46 @@ test('rollback has its own token', async () => {
 	const t = actions({ values: { text: ['훼손'] } });
 	await t.WV.historyActions.rollback(t.view, REVS[0]);
 	assert.deepEqual(t.posts, [['rollback', { formatversion: 2, assert: 'user', action: 'rollback', title: '세종', user: 'A', summary: '훼손' }]]);
+});
+
+test('who can be thanked: not oneself, IPs, hidden revisions and expired temporary accounts', () => {
+	const { historyText: T } = setup();
+	const now = Date.parse('2027-01-02T00:00:00Z');
+	const can = (more, temp = false) => T.canThank(Object.assign({ user: 'A', timestamp: '2026-12-01T00:00:00Z' }, more), 'Me', temp, now);
+	assert.equal(can({}), true);
+	assert.equal(can({ timestamp: '2010-01-01T00:00:00Z' }), true);
+	assert.equal(can({ user: 'Me' }), false);
+	assert.equal(can({ user: '192.0.2.1', anon: true }), false);
+	assert.equal(can({ user: undefined, userhidden: true }), false);
+	assert.equal(can({ userhidden: true }), false);
+	assert.equal(can({ texthidden: true }), false);
+	assert.equal(can({ user: '~2026-1', temp: true }, true), true);
+	assert.equal(can({ user: '~2026-1', temp: true, timestamp: '2026-09-01T00:00:00Z' }, true), false);
+});
+
+test('thanks: sent after asking, and remembered as the wiki does', async () => {
+	const t = actions({ answer: () => ({ result: { success: 1, recipient: 'A' } }) });
+	const A = t.WV.historyActions;
+	assert.equal(A.hasThanked('kowiki', 5), true);
+	assert.equal(A.hasThanked('kowiki', 3), false);
+	await A.thank(t.view, REVS[0]);
+	assert.deepEqual(t.posts, [['csrf', { formatversion: 2, assert: 'user', action: 'thank', rev: 3, source: 'history' }]]);
+	assert.equal(A.hasThanked('kowiki', 3), true);
+	assert.equal(unescape(t.cookies['thanks-thanked']), '5,6,3');
+	assert.equal(t.seen.redrawn, 3);
+
+	const no = actions({ accept: false });
+	await no.WV.historyActions.thank(no.view, REVS[0]);
+	assert.deepEqual(no.posts, []);
+	assert.equal(no.WV.historyActions.hasThanked('kowiki', 3), false);
+});
+
+test('thanks the wiki refused are not remembered', async () => {
+	const t = actions({ answer: () => { throw Object.assign(new Error('x'), { code: 'ratelimited' }); } });
+	await t.WV.historyActions.thank(t.view, REVS[0]);
+	assert.match(t.alerts[0], /너무 많이/);
+	assert.equal(t.WV.historyActions.hasThanked('kowiki', 3), false);
+	assert.equal(t.seen.redrawn, undefined);
 });
 
 test('visibility: only what was chosen, the reason as the wiki writes it', async () => {
