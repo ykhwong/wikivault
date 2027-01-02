@@ -39,3 +39,30 @@ test('nothing is added to templates, sections and unfinished translations', asyn
 	assert.equal(await finish({ categories, section: true }), '본문');
 	assert.equal(await finish({ categories, state: 'stopped' }), '본문');
 });
+
+test('every category with a Korean one is found, also more than the 10 links the API gives by default', async () => {
+	const names = Array.from({ length: 60 }, (_, i) => 'Category:C' + i);
+	const requests = [];
+	const WV = {
+		wiki: {
+			siteinfo: async () => ({ namespaces: { 14: { id: 14, name: 'Category', canonical: 'Category' } } }),
+			api: () => ({ get: (params) => params }),
+			call: async (params) => {
+				const titles = params.titles.split('|');
+				requests.push(titles.length);
+				let room = params.lllimit === 'max' ? 500 : 10;
+				return {
+					query: {
+						pages: titles.map((title) => (room-- > 0
+							? { title, langlinks: [{ lang: 'ko', title: title.replace('Category:C', '분류:분류') }] }
+							: { title }))
+					}
+				};
+			}
+		}
+	};
+	new Function('WV', SOURCE)(WV);
+	const found = await WV.translate.koreanCategories('enwiki', names.map((n) => '[[' + n + '|key]]').join('\n'));
+	assert.deepEqual(found, names.map((n) => n.replace('Category:C', '분류:분류')));
+	assert.deepEqual(requests, [50, 10]);
+});

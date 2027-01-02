@@ -574,7 +574,7 @@ WV.translate = {
 		const result = [];
 		for (let i = 0; i < names.length; i += 50) {
 			const res = await WV.wiki.call(WV.wiki.api(wiki).get({
-				action: 'query', titles: names.slice(i, i + 50).join('|'), prop: 'langlinks', lllang: 'ko', redirects: 1, formatversion: 2
+				action: 'query', titles: names.slice(i, i + 50).join('|'), prop: 'langlinks', lllang: 'ko', lllimit: 'max', redirects: 1, formatversion: 2
 			}));
 			(res.query.pages || []).forEach((p) => {
 				if (p.langlinks && p.langlinks[0]) result.push(p.langlinks[0].title);
