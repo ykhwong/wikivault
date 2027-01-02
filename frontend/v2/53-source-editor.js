@@ -10,6 +10,7 @@
 //   editor.getValue() / setValue(text) / focus() / setWrap(bool) / destroy()
 //   editor.getCursorLine() / goToLine(n) / onCursor(fn) (for the outline, 63-outline.js)
 //   editor.getCursor() → { line, col, selected, lines } (for the status bar, 70-statusbar.js)
+//   editor.addTool(el)   puts a button at the right end of the toolbar (54-edit-notices.js)
 //   editor.onLayout(fn)  called when the text, the wrapping or the highlighting changed: what
 //                        is drawn over the text must be placed again (54-section-icons.js)
 // onChange(text) is called on every edit made by the user or the toolbar (not by setValue).
@@ -181,6 +182,22 @@ WV.SourceEditor = class {
 				}
 			}
 		});
+	}
+
+	/** Puts el at the right end of the toolbar, before its search icon; without a toolbar, on a line of its own */
+	addTool(el) {
+		const toolbar = this.wrapper.querySelector('.wikiEditor-ui-toolbar');
+		if (toolbar) {
+			const end = toolbar.querySelector(':scope > .section-secondary');
+			(end || toolbar).prepend(el);
+		} else {
+			if (!this.toolLine) {
+				this.toolLine = WV.h('div', { class: 'wv2-source-tools' });
+				this.wrapper.prepend(this.toolLine);
+			}
+			this.toolLine.append(el);
+		}
+		this.layoutChanged();
 	}
 
 	/** Turns syntax highlighting (CodeMirror) on or off; the text and the cursor stay */

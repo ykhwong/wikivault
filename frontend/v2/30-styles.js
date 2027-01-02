@@ -1270,6 +1270,27 @@ button.wv2-catedit-name:hover { text-decoration: underline; }
 	line-height: 1.5;
 }
 .wv2-nowrap .wv2-source-textarea { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+/* Edit notices (54-edit-notices.js): ⚠ in the toolbar, and its box */
+.wv2-edit-notices-button {
+	float: left;
+	width: 32px;
+	height: 32px;
+	padding: 6px;
+	border: 0;
+	background: none;
+	color: var(--color-base, var(--wv2-fg));
+	cursor: pointer;
+}
+.wikiEditor-ui-toolbar > .wv2-edit-notices-button { float: right; }
+.wv2-edit-notices-button:hover { background: var(--wv2-hover-bg); }
+.wv2-edit-notices-button.wv2-selected { background: var(--wv2-current-bg); color: var(--wv2-current-fg); }
+.wv2-edit-notices-button .wv2-icon, .wv2-edit-notices-button svg { display: block; width: 20px; height: 20px; }
+.wv2-source-tools { flex: none; display: flex; justify-content: flex-end; border-bottom: 1px solid var(--wv2-border); }
+.wv2-source-tools:empty { display: none; }
+.wv2-edit-notices { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; font-size: 13px; overflow-wrap: anywhere; }
+.wv2-edit-notice + .wv2-edit-notice { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--wv2-border); }
+/* (the visual editor leaves these out too: the box is narrow) */
+.wv2-edit-notice :is(.editnotice-redlink, .mbox-image, .mbox-imageright) { display: none !important; }
 /* Icons beside the headings (54-section-icons.js) */
 ${WV.SECTION_ICON_CSS}
 .wv2-source-editor { position: relative; }

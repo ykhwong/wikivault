@@ -2,7 +2,8 @@
 // and what the box shows is read again when it opens (70-statusbar.js).
 //
 //   WV.statusPopup  the box itself: above its item, one at a time, closed by a click outside,
-//                   Escape, or a second click on the item. Also used by 71-notifications.js.
+//                   Escape, or a second click on the item. Also used by 71-notifications.js, and
+//                   by 54-edit-notices.js under its icon.
 //   WV.infoPopup    a box with numbers: heading, when they were read, a refresh icon, the
 //                   numbers, and a line when they could not be read
 
@@ -12,6 +13,7 @@ WV.statusPopup = {
 	el: null,
 	anchor: null,
 	align: 'right',
+	below: false,
 	onClose: null,
 
 	/** Is the box of this item open? */
@@ -21,15 +23,17 @@ WV.statusPopup = {
 
 	/**
 	 * @param {Element} anchor the item of the status bar
-	 * @param {{ label: string, className?: string, align?: 'left'|'right', onClose?: Function }} options
-	 *   align: the edges of the item and the box that are together
+	 * @param {{ label: string, className?: string, align?: 'left'|'right', below?: boolean, onClose?: Function }} options
+	 *   align: the edges of the item and the box that are together;
+	 *   below: under the item, for one at the top of the window
 	 * @param {...Element} children
 	 * @returns {Element} the box
 	 */
-	open(anchor, { label, className, align = 'right', onClose }, ...children) {
+	open(anchor, { label, className, align = 'right', below = false, onClose }, ...children) {
 		this.close();
 		this.anchor = anchor;
 		this.align = align;
+		this.below = below;
 		this.onClose = onClose || null;
 		this.el = WV.h('div', {
 			class: 'wv2-notif-popup' + (className ? ' ' + className : ''), role: 'dialog', 'aria-label': label
@@ -53,7 +57,7 @@ WV.statusPopup = {
 		return this.el;
 	},
 
-	// Above the item, inside the window. (On a phone the style sheet puts it at the bottom.)
+	// Above (or below) the item, inside the window. (On a phone the style sheet puts it at the bottom.)
 	place() {
 		if (!this.el) return;
 		// The item went away: narrower window, login lost
@@ -64,7 +68,12 @@ WV.statusPopup = {
 		const r = this.anchor.getBoundingClientRect();
 		const most = window.innerWidth - this.el.offsetWidth - this.MARGIN;
 		const inside = (distance) => Math.max(this.MARGIN, Math.min(distance, most)) + 'px';
-		this.el.style.bottom = Math.max(4, window.innerHeight - r.top + 2) + 'px';
+		if (this.below) {
+			this.el.style.top = r.bottom + 2 + 'px';
+			this.el.style.maxHeight = 'min(70vh, 560px, ' + Math.max(120, window.innerHeight - r.bottom - this.MARGIN) + 'px)';
+		} else {
+			this.el.style.bottom = Math.max(4, window.innerHeight - r.top + 2) + 'px';
+		}
 		if (this.align === 'left') this.el.style.left = inside(r.left);
 		else this.el.style.right = inside(window.innerWidth - r.right);
 	},

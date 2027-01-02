@@ -69,6 +69,7 @@ WV.WikiPageView = class extends WV.PageTools {
 		this.outline = new WV.Outline(); // sidebar 개요 + breadcrumb (63-outline.js)
 		this.shortDesc = new WV.ShortDesc(this); // under the title in read mode (52-short-desc.js)
 		this.reply = new WV.ReplyBox(this); // [답변] of a comment in read mode (55-reply.js)
+		this.notices = new WV.EditNotices(this); // ⚠ in the source editor's toolbar (54-edit-notices.js)
 		// 링크 중요도 in read mode of other Wikipedias' pages (55-link-priority.js)
 		this.linkMarks = WV.linkPriority.supports(this.wiki) ? new WV.LinkPriorityMarks(this) : null;
 	}
@@ -524,6 +525,7 @@ WV.WikiPageView = class extends WV.PageTools {
 		this.readEl.hidden = mode !== 'read';
 		this.sourceEl.hidden = mode !== 'source';
 		this.frameEl.hidden = mode !== 'visual';
+		this.notices.update();
 		if (mode === 'read') {
 			if (this.readStale) {
 				this.readStale = false;
@@ -564,12 +566,14 @@ WV.WikiPageView = class extends WV.PageTools {
 			this.outline.showMessage('시각 편집기에서는 개요를 표시하지 않습니다. 읽기나 원본 편집 모드에서 볼 수 있습니다.');
 			this.showVisual(); // tells the user itself when it fails
 		} else {
+			this.notices.load(); // while the editor starts
 			await (this.section ? this.ensureSectionEditor() : this.ensureEditor());
 			if (token !== this.modeToken) return;
 			if (this.editorHost) this.editorHost.hidden = !!this.section;
 			const editor = this.activeEditor();
 			this.outline.showEditor(editor);
 			editor.focus();
+			this.notices.show(editor);
 		}
 		this.updateModeButtons();
 		WV.events.emit('cursor');
@@ -1501,6 +1505,7 @@ WV.WikiPageView = class extends WV.PageTools {
 		this.outline.dispose();
 		this.shortDesc.dispose();
 		this.reply.dispose();
+		this.notices.dispose();
 		if (this.linkMarks) this.linkMarks.dispose();
 		clearTimeout(this.draftTimer);
 		clearTimeout(this.previewTimer);

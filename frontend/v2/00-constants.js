@@ -52,6 +52,7 @@
  * 52-short-desc.js  짧은 설명 under the title of a page tab: Wikidata's (enwiki: the page's), edited in place
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
  * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)
+ * 54-edit-notices.js   ⚠ in the source editor's toolbar: the page's edit notices, as the visual editor shows them
  * 54-frame-editor.js   kowiki's own editors in an iframe
  * 54-section-icons.js  ✎ / 번역 icons beside the section headings, also over the text of the editors
  * 54-visual-frame.js   The visual editor (veaction=edit), sharing its text with the source editor

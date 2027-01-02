@@ -43,6 +43,8 @@ WV.ICONS = {
 	tray: '<svg viewBox="0 0 16 16"><path d="M2 9l2-6h8l2 6v4H2zM2 9h3.5l1 1.5h3l1-1.5H14" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	page: '<svg viewBox="0 0 16 16"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5zM9.5 1.5v3h3" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	newPage: '<svg viewBox="0 0 16 16"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5zM9.5 1.5v3h3" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8.25 7.5v5M5.75 10h5" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
+	// Edit notices (54-edit-notices.js)
+	warning: '<svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 1.5L19.5 18.5H.5zM9 7.5v5h2v-5zM9 14v2h2v-2z" fill="currentColor"/></svg>',
 	trash: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9M7 7v4.5M9 7v4.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	lock: '<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	move: '<svg viewBox="0 0 16 16"><path d="M10.5 5V1.5H3v13h7.5V11M6 8h8M11.5 5.5L14 8l-2.5 2.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
