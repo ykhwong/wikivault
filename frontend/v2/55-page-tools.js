@@ -1,6 +1,6 @@
 // The tools of a wiki page in the bar under the tabs, the same in the page's own tab
 // (55-wiki-page.js) and in its 역사 tab (57-history-page.js): 읽기 / 원본 편집 / 시각 편집,
-// 번역 or 출처 찾기, 일반 문서로 게시, languages, 기여, 토론, 역사, 가리키는 문서, 주시 (☆),
+// 번역 or 번역 보강 and 출처 찾기, 일반 문서로 게시, languages, 기여, 토론, 역사, 가리키는 문서, 주시 (☆),
 // 저장된 항목 (55-page-marks.js), 보호, 이동, 삭제, ☰.
 //
 // Which of them show is a matter of the page and the user's rights on it (this.doc, as
@@ -29,6 +29,15 @@ WV.PageTools = class {
 			disabled: true,
 			onclick: () => this.translatePage()
 		}, WV.icon('translate'), '번역') : '';
+		// 번역 보강 (59-supplement.js): in the same place on articles of the Korean one that other
+		// Wikipedias have, too (updateSupplementButton)
+		this.supplementButton = WV.supplement.supports(this.wiki) ? WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-action wv2-tab-action-translate',
+			'aria-haspopup': 'menu',
+			hidden: true,
+			onclick: () => WV.supplement.choose(this.supplementButton, this)
+		}, WV.icon('translate'), '번역 보강') : '';
 		// 출처 찾기 (59-cite.js): in the same place on articles of the Korean one
 		this.citeButton = WV.cite.supports(this.wiki) ? WV.h('button', {
 			type: 'button',
@@ -99,6 +108,7 @@ WV.PageTools = class {
 				this.modeButtons.read, this.modeButtons.source, this.modeButtons.visual),
 			...(more.afterModes || []),
 			this.translateButton,
+			this.supplementButton,
 			this.citeButton,
 			this.publishButton,
 			...(more.afterPublish || []),
@@ -222,12 +232,24 @@ WV.PageTools = class {
 			this.translateButton.disabled = !doc.exists || doc.contentModel !== 'wikitext';
 			this.translateButton.title = doc.exists ? '한국어로 번역해 새 탭(제목 없음)에 넣기' : '없는 문서는 번역할 수 없습니다';
 		}
+		this.updateSupplementButton();
 		if (this.citeButton) {
 			this.citeButton.hidden = !doc.exists || doc.ns !== 0 || doc.redirect || doc.contentModel !== 'wikitext';
 			this.citeButton.disabled = !this.canEdit();
 			this.citeButton.title = this.canEdit() ? '출처가 없는 문장의 출처를 ' + WV.cite.SOURCE_WIKIS.map((w) => WV.cite.language(w)).join('·') + ' 위키백과 문서의 각주에서 찾기'
 				: '편집 권한이 없는 문서에는 출처를 넣을 수 없습니다';
 		}
+	}
+
+	/** 번역 보강: there once the page is known to have other languages (drawLangs), also one linked just now */
+	updateSupplementButton() {
+		if (!this.supplementButton) return;
+		const { doc } = this;
+		const info = WV.explorer.langCache.get(this.wiki + '|' + doc.title);
+		this.supplementButton.hidden = !doc.exists || doc.ns !== 0 || doc.redirect || doc.contentModel !== 'wikitext' || !(info && info.count);
+		this.supplementButton.disabled = !this.canEdit();
+		this.supplementButton.title = this.canEdit() ? '다른 언어 위키백과의 문서에서 이 문서에 없는 내용만 번역해 추가하기'
+			: '편집 권한이 없는 문서는 보강할 수 없습니다';
 	}
 
 	/** @returns {{level: string|null, tips: string[]}} the edit protection, and what there is to know about the page */
@@ -299,6 +321,7 @@ WV.PageTools = class {
 		const { title } = this.doc;
 		const info = WV.explorer.langCache.get(this.wiki + '|' + title);
 		if (!info) return;
+		this.updateSupplementButton();
 		const drawn = JSON.stringify([info.count, info.ko, info.langs]);
 		if (drawn === this.drawnLangs) return;
 		// A list open under the 🌐 would lose the button it belongs to

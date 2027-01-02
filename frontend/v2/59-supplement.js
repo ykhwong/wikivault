@@ -1,6 +1,8 @@
 // 기존 한국어 문서 보강: what another Wikipedia's page says and its Korean counterpart does
 // not is translated and added to the Korean page, which otherwise stays as it is. An option
-// of the 번역 dialog (59-translate.js) when the page has a Korean counterpart.
+// of the 번역 dialog (59-translate.js) when the page has a Korean counterpart. 번역 보강 of the
+// Korean article's own tab (55-page-tools.js) lists its other languages and opens the same
+// dialog for the one chosen, with the option checked (choose, startFrom).
 //
 //   1. start: the Korean page is read with its revision (target), cut into numbered blocks and
 //      sent along with the source page (POST /api/translate, supplement.additions).
@@ -18,6 +20,48 @@
 //     present: categories of the page, lang, sourceText, reviewTemplate, notes: [text] }
 
 WV.supplement = {
+	/** Is there a 번역 보강 button on this wiki's articles? Only the Korean one's are supplemented */
+	supports(wiki) {
+		return WV.wiki.isHome(wiki);
+	},
+
+	/** 번역 보강 of the tab of a Korean article: which language to take from? */
+	choose(anchor, view) {
+		WV.langLinks.toggle(anchor, view.wiki, view.doc.title, {
+			head: '번역해 올 언어 고르기',
+			pick: (link) => this.startFrom(view, link)
+		});
+	},
+
+	/**
+	 * The 번역 dialog for a page of another language, to supplement the Korean one of view.
+	 * @param {Object} link { db, name, title } (WV.langLinks.load)
+	 */
+	async startFrom(view, link) {
+		const options = { title: '번역 보강' };
+		const koTitle = view.doc.title;
+		if (!WV.wikiList.ensure(link.db) || !WV.translate.supports(link.db)) {
+			await WV.dialog.alert(link.name + ' 위키백과의 문서는 번역할 수 없습니다.', options);
+			return;
+		}
+		// The saved page is supplemented; better said now than after the translation (openInArticle)
+		const tab = WV.tabs.findByUri(view.uri);
+		if (tab && tab.dirty && !await WV.dialog.confirm('"' + koTitle + '" 문서에 저장하지 않은 편집이 있습니다. ' +
+			'보강은 저장된 문서를 바탕으로 하므로 이 편집은 들어가지 않습니다. 계속할까요?', { ...options, okLabel: '계속' })) return;
+		let doc;
+		try {
+			// (a link can name a section or a redirect)
+			let uri = WV.uri.wiki(link.db, link.title.replace(/#.*$/, ''));
+			const redirect = await WV.redirects.resolve(uri);
+			if (redirect) uri = WV.uri.wiki(link.db, redirect.to);
+			doc = await WV.spaces.wiki(link.db).read(uri);
+		} catch (e) {
+			await WV.dialog.alert(link.name + ' 위키백과의 문서를 불러오지 못했습니다: ' + ((e && e.message) || e), options);
+			return;
+		}
+		await WV.translate.start({ wiki: link.db, doc }, null, null, koTitle);
+	},
+
 	/**
 	 * The Korean page to supplement, following a redirect.
 	 * @returns {Promise<Object>} Document (26-spaces.js); throws an Error with a message for the user

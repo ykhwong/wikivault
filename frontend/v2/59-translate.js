@@ -41,7 +41,8 @@
 // AI finds those names and needs the login. The other two work for both.
 //
 // 기존 한국어 문서 보강 (whole pages with a Korean counterpart): only what the Korean page
-// does not say is translated and added to it (59-supplement.js).
+// does not say is translated and added to it (59-supplement.js). Checked already when the
+// dialog was opened by 번역 보강 of the Korean page.
 //
 // WikiVault login: only /api/translate (GEMINI_API_KEY) needs it, so it is asked for when
 // 번역 시작 is chosen without 고속 번역. /api/fast-translate (GOOGLE_API_KEY) never needs it.
@@ -63,8 +64,9 @@ WV.translate = {
 	 * @param {Object} [section] only this part of the page: { heading, text, page: the whole
 	 *   page's text, lead: true for what is before the first heading } (view.sectionSource(), view.translateLead())
 	 * @param {string} [wanted] the Korean title that led here, of a page that does not exist (52-missing-page.js)
+	 * @param {string} [supplementTitle] the Korean page to supplement (59-supplement.js); view is then only { wiki, doc }
 	 */
-	async start(view, section = null, wanted = null) {
+	async start(view, section = null, wanted = null, supplementTitle = null) {
 		if (!this.supports(view.wiki)) { // the button is only on such tabs; the target is always Korean
 			await WV.dialog.alert('번역은 한국어 위키백과가 아닌 위키백과 문서에서만 할 수 있습니다.', { title: '번역' });
 			return;
@@ -76,16 +78,16 @@ WV.translate = {
 		}
 		const filled = section ? WV.refText.fill(section.text, section.page) : null;
 		if (section) section = { ...section, missingRefs: filled.count };
-		let koTitle = null;
+		let koTitle = supplementTitle;
 		try {
-			koTitle = await this.koreanTitle(view.wiki, doc.title);
+			if (!koTitle) koTitle = await this.koreanTitle(view.wiki, doc.title);
 		} catch (e) {
 			koTitle = null;
 		}
 		let options = null;
 		do {
 			// Again with the same input when the login was declined or failed: 고속 번역 works without it
-			options = await this.optionsDialog(view.wiki, doc.title, koTitle, section, options, wanted);
+			options = await this.optionsDialog(view.wiki, doc.title, koTitle, section, options, wanted, !!supplementTitle);
 			if (!options) return;
 		} while (!options.fast && !await this.ensureLogin());
 		let target = null;
@@ -182,9 +184,10 @@ WV.translate = {
 	 *   (all of the above but the removal of templates and media, and the footnotes)
 	 * @param {Object} [previous] what this returned before, to fill the fields with
 	 * @param {string} [wanted] the title of a missing Korean page: filled in, to be checked against this page
+	 * @param {boolean} [supplement] is 기존 한국어 문서 보강 checked at first?
 	 * @returns {Promise<{koTitle: string, request: string, removeMissing: boolean, removeMedia: boolean, matchParams: boolean, fillRefs: boolean, supplement: boolean, fast: boolean}|null>}
 	 */
-	async optionsDialog(wiki, title, koTitle, section, previous = null, wanted = null) {
+	async optionsDialog(wiki, title, koTitle, section, previous = null, wanted = null, supplement = false) {
 		const wikiLabel = WV.CONST.WIKIS[wiki].label;
 		const koInput = new OO.ui.TextInputWidget({ value: previous ? previous.koTitle : koTitle || wanted || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
 		const requestInput = new OO.ui.MultilineTextInputWidget({ value: previous ? previous.request : '', rows: 3, placeholder: '선택: 번역할 때 추가로 요청할 사항' });
@@ -195,7 +198,7 @@ WV.translate = {
 			? new OO.ui.CheckboxInputWidget({ selected: !!(previous && previous.fillRefs) }) : null;
 		const fastInput = new OO.ui.CheckboxInputWidget({ selected: false });
 		const supplementInput = section || !koTitle ? null
-			: new OO.ui.CheckboxInputWidget({ selected: !!(previous && previous.supplement) });
+			: new OO.ui.CheckboxInputWidget({ selected: previous ? !!previous.supplement : supplement });
 		const supplementing = () => !!(supplementInput && supplementInput.isSelected());
 		const titleStatus = $('<p>').addClass('wv2-dialog-help').hide();
 		let titleBusy = false;

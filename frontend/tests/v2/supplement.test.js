@@ -133,3 +133,37 @@ test('기존 문서에서 열기: other unsaved edits are only given up when the
 	assert.equal(yes.drafts.get(URI).text, yes.view.text);
 	assert.deepEqual(yes.log.closed, [3, 'untitled']);
 });
+
+test('번역 보강 of the Korean page: the dialog for the language chosen, with the option checked', async () => {
+	const start = async (options, link = { db: 'enwiki', name: '영어', title: 'Seoul#History' }) => {
+		const t = setup(options);
+		const read = [];
+		const started = [];
+		t.WV.wikiList = { ensure: (db) => db !== 'xxwiki' };
+		t.WV.spaces.wiki = (wiki) => ({ read: async (uri) => { read.push(uri); return { title: 'Seoul', exists: true, wiki }; } });
+		t.WV.translate.start = async (...args) => { started.push(args); };
+		await t.WV.supplement.startFrom({ uri: URI, wiki: 'kowiki', doc: { title: '서울' } }, link);
+		return { read, started, alerts: t.log.alerts };
+	};
+	const ok = await start({});
+	assert.deepEqual(ok.read, ['wiki://enwiki/Seoul']);
+	assert.deepEqual(ok.started, [[{ wiki: 'enwiki', doc: { title: 'Seoul', exists: true, wiki: 'enwiki' } }, null, null, '서울']]);
+	// Unsaved edits are not in what is supplemented: asked before anything is read
+	assert.deepEqual((await start({ tab: { dirty: true }, confirm: false })).read, []);
+	assert.equal((await start({ tab: { dirty: true } })).started.length, 1);
+	const unknown = await start({}, { db: 'xxwiki', name: '어떤 언어', title: 'X' });
+	assert.deepEqual([unknown.started.length, unknown.alerts.length], [0, 1]);
+});
+
+test('번역 보강: the Korean title is taken as given, not looked up', async () => {
+	const { WV } = setup();
+	let given = null;
+	WV.translate.koreanTitle = async () => { throw new Error('looked up'); };
+	WV.translate.optionsDialog = async (...args) => { given = args; return null; };
+	const view = { wiki: 'enwiki', doc: { exists: true, title: 'Seoul', text: '' } };
+	await WV.translate.start(view, null, null, '서울');
+	assert.deepEqual([given[2], given[6]], ['서울', true]);
+	WV.translate.koreanTitle = async () => '서울특별시';
+	await WV.translate.start(view);
+	assert.deepEqual([given[2], given[6]], ['서울특별시', false]);
+});

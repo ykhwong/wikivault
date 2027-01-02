@@ -664,7 +664,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-tab-action.wv2-open { background: var(--wv2-hover-bg); } /* ☰ of a page tab while its menu is open */
 .wv2-tab-action-primary { background: var(--wv2-selection-bg) !important; color: var(--wv2-selection-fg) !important; }
 .wv2-tab-action-primary:not(:disabled):hover { filter: brightness(1.1); }
-/* 번역: the main action of other Wikipedias' pages, in its own color so it stands out */
+/* 번역: the main action of other Wikipedias' pages, in its own color so it stands out; 번역 보강 of Korean articles */
 .wv2-tab-action.wv2-tab-action-translate {
 	height: 24px;
 	margin: 0 4px;

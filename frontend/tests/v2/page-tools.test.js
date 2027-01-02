@@ -124,3 +124,19 @@ test('names: IPv6 addresses cut in the middle, nothing else', () => {
 	assert.equal(shortName('2001:4430:410E:2E65:0:0:2DF:CB1E'), '2001:4430…CB1E');
 	['192.0.2.1', '~2026-12345-67', 'Renamed user 48a4133f735ce1d67f2518b54f01660e', '1:2:3:4:5:6:7:8', 'a:b'].forEach((n) => assert.equal(shortName(n), n));
 });
+
+test('번역 보강: on articles with other languages, once those are known', () => {
+	const shown = (doc, info) => {
+		const { WV, page } = setup();
+		WV.explorer = { langCache: new Map(info ? [['kowiki|세종', info]] : []) };
+		page.supplementButton = {};
+		page.doc = { title: '세종', exists: true, ns: 0, redirect: false, contentModel: 'wikitext', actions: { edit: true }, ...doc };
+		page.updateSupplementButton();
+		const { hidden, disabled } = page.supplementButton;
+		return hidden ? 'hidden' : disabled ? 'disabled' : 'shown';
+	};
+	assert.equal(shown({}, { count: 3 }), 'shown');
+	assert.equal(shown({ actions: {} }, { count: 3 }), 'disabled');
+	[[{}, null], [{}, { count: 0 }], [{ ns: 14 }, { count: 3 }], [{ redirect: true }, { count: 3 }], [{ exists: false }, { count: 3 }]]
+		.forEach(([doc, info]) => assert.equal(shown(doc, info), 'hidden'));
+});

@@ -1219,19 +1219,22 @@ WV.explorer = {
 // opens that page as a tab (the wiki is added to WV.CONST.WIKIS, 21-wiki-list.js);
 // Ctrl/Shift+click opens it in a browser tab. The pencil in the head opens the page's
 // Wikidata item at its Wikipedia links, to edit them there.
+// With options { head, pick } it is a list to choose from instead (번역 보강, 59-supplement.js):
+// head is its title, and a click calls pick(link).
 WV.langLinks = {
 	popup: null,
 	anchor: null,
 
-	toggle(anchor, wiki, title) {
+	toggle(anchor, wiki, title, options = {}) {
 		if (this.popup && this.anchor === anchor) {
 			this.close();
 			return;
 		}
-		this.open(anchor, wiki, title);
+		this.open(anchor, wiki, title, options);
 	},
 
-	async open(anchor, wiki, title) {
+	async open(anchor, wiki, title, options = {}) {
+		this.pick = options.pick || null;
 		this.listEl = WV.h('div', { class: 'wv2-lang-list', role: 'menu' }, WV.h('div', { class: 'wv2-lang-status' }, WV.loading.bar()));
 		this.filterEl = WV.h('input', {
 			type: 'search',
@@ -1251,7 +1254,7 @@ WV.langLinks = {
 				}
 			}
 		});
-		const head = [WV.h('span', {}, '다른 언어로 보기'), WV.h('button', {
+		const head = options.head ? [WV.h('span', {}, options.head)] : [WV.h('span', {}, '다른 언어로 보기'), WV.h('button', {
 			type: 'button',
 			class: 'wv2-lang-edit',
 			title: '위키데이터에서 언어 링크 수정 (새 탭)',
@@ -1361,7 +1364,7 @@ WV.langLinks = {
 				type: 'button',
 				class: 'wv2-menu-entry wv2-lang-entry',
 				role: 'menuitem',
-				title: '[' + l.db + '] ' + l.title + ' (Ctrl/Shift+클릭: 브라우저 탭)',
+				title: '[' + l.db + '] ' + l.title + (this.pick ? '' : ' (Ctrl/Shift+클릭: 브라우저 탭)'),
 				onclick: (e) => this.follow(l, e)
 			},
 			WV.h('span', { class: 'wv2-lang-name' }, l.name),
@@ -1374,6 +1377,10 @@ WV.langLinks = {
 
 	follow(link, e) {
 		this.close();
+		if (this.pick) {
+			this.pick(link);
+			return;
+		}
 		if (e.ctrlKey || e.shiftKey || e.metaKey || !WV.wikiList.ensure(link.db)) {
 			WV.openExternal(link.url);
 			return;
