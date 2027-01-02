@@ -13,8 +13,9 @@
 //   abuselog  편집필터기록 and 편집필터기록/번호 of every wiki (57-abuse-log.js)
 //   contribs  기여 of every wiki (57-contributions.js), with the search and the links of the wiki's own page
 //   revision  차이/… and 고유링크/… of other wikis (57-revision-view.js)
-//   list   often used ones drawn from the API (56-special-lists.js): 새문서,
-//          주시문서목록, 가리키는문서, 알림
+//   newpages  새문서 of every wiki (57-new-pages.js)
+//   list   often used ones drawn from the API (56-special-lists.js): 주시문서목록,
+//          가리키는문서, 알림
 //   move   이동/문서: a form that moves the page through the API (56-special-move.js)
 //   html   any other one on kowiki: its HTML is fetched (same origin; the header only
 //          stops framing, not reading) and its content put in the tab. The page's own
@@ -48,7 +49,7 @@ WV.special = {
 
 	// Pages with a class of their own, which is made with (view, parts) like the rest: canonical name -> WV.…
 	VIEWS: {
-		Recentchanges: 'ChangesView', Recentchangeslinked: 'LinkedChangesView', Contributions: 'ContribsView', Log: 'LogView', AbuseLog: 'AbuseLogView'
+		Recentchanges: 'ChangesView', Recentchangeslinked: 'LinkedChangesView', Contributions: 'ContribsView', Log: 'LogView', AbuseLog: 'AbuseLogView', Newpages: 'NewPagesView'
 	},
 
 	/** The class that draws the page, or null */

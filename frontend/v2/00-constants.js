@@ -68,7 +68,7 @@
  * 55-page-tools.js  The bar under the tabs for a wiki page: its own tab and its 역사 tab
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
  * 56-search.js      Search tab (list=search): images, sister projects, making the page that is missing
- * 56-special-lists.js  Often used special pages drawn from the API (새문서, 주시문서목록, 알림 …)
+ * 56-special-lists.js  Often used special pages drawn from the API (주시문서목록, 가리키는문서, 알림)
  * 56-special-move.js  특수:이동/문서: a form that moves the page through the API
  * 56-special-revisions.js  What the 역사, 최근 바뀜 and 기여 tabs have in common: users, summaries, tags, 감사 표현 / 편집 취소
  * 56-special-stream.js  What the 최근 바뀜 and the log tabs have in common: loading, 실시간 업데이트, rows grouped
@@ -84,6 +84,7 @@
  * 57-history.js     역사 tab: revisions of a page, moving through them, years and months in the 개요
  * 57-history-actions.js  … undo, rollback, thanks, change tags, hiding revisions, IP addresses of temporary accounts
  * 57-history-page.js  … the page's tools in the bar of the 역사 tab
+ * 57-new-pages.js   새 문서 tab: pages just made, what they lack (분류, links to them …), how they begin
  * 57-revision-view.js  Diffs from the API; 특수:차이 and 특수:고유링크 of other wikis
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
  * 59-cite.js        출처 찾기 tab: footnotes of the linked English article for sentences without a source
@@ -246,6 +247,8 @@ WV.CONST = {
 		LOG_TAB_LIVE: 'wikivault2_log_tab_live',
 		LOG_TAB_GROUPED: 'wikivault2_log_tab_grouped',
 		ABUSE_LOG_LIVE: 'wikivault2_abuse_log_live',
+		NEW_PAGES_LIVE: 'wikivault2_new_pages_live',
+		NEW_PAGES_GROUPED: 'wikivault2_new_pages_grouped',
 		WELCOME_VIEW: 'wikivault2_welcome_view', // 'cards' | 'list'
 		TOP_ARTICLES: 'wikivault2_top_articles',
 		TOP_ARTICLES_COLLAPSED: 'wikivault2_top_articles_collapsed',
@@ -282,6 +285,8 @@ WV.CONST = {
 	LINKED_TAB: { LIVE_MS: 30 * 1000, CHECK_MS: 60 * 1000, MAX_LIMIT: 5000 },
 	// 기록 and 편집 필터 기록 tabs (57-log-tab.js, 57-abuse-log.js)
 	LOG_TAB: { LIVE_MS: 10 * 1000, CHECK_MS: 60 * 1000 },
+	// 새 문서 tab (57-new-pages.js; LOG_TAB's times): most parts an answer about 50 pages is read in, and such requests at once
+	NEW_PAGES: { PARTS: 6, AT_ONCE: 3 },
 	// Widest windows (px) in which the sidebars are drawers over the tabs, and which get the
 	// layout of a phone (31-narrow-styles.js, 42-narrow.js). Half a full HD screen (960) is a wide window.
 	NARROW: { DRAWERS: 900, PHONE: 600 },

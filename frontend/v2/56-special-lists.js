@@ -1,9 +1,8 @@
 // Often used special pages drawn from the API (56-special.js picks them):
-//   새문서 list=recentchanges rctype=new
 //   주시문서목록 list=watchlist
 //   가리키는문서 list=backlinks / embeddedin / imageusage
 //   알림 meta=notifications
-// (최근바뀜, 기여, 기록 and 편집필터기록 have tabs with more to them: 57-*.js)
+// (최근바뀜, 새문서, 기여, 기록 and 편집필터기록 have tabs with more to them: 57-*.js)
 // Each tab says at the top that it is a simple view, with a link to the full page
 // in a new browser tab. Rows link to page tabs, diff tabs (특수:차이, framed) and
 // contribution tabs (57-contributions.js).
@@ -232,7 +231,7 @@ WV.SpecialList = class {
 	}
 };
 
-// --- 새문서, 주시문서목록: one row format ---
+// --- 주시문서목록 ---
 
 WV.specialLists.changeRow = (c, L) => {
 	const row = WV.h('li');
@@ -257,65 +256,43 @@ WV.specialLists.changeRow = (c, L) => {
 	return row;
 };
 
-WV.specialLists.changes = (kind) => ({
-	needsLogin: kind === 'watchlist',
+WV.specialLists.defs.Watchlist = {
+	needsLogin: true,
 	initial: (parts) => ({
-		namespace: parts.query.get('namespace') || (kind === 'new' ? '0' : ''),
-		hidebots: kind === 'new' ? false : true,
-		hideminor: false,
-		hideredirs: true
+		namespace: parts.query.get('namespace') || '',
+		hidebots: true,
+		hideminor: false
 	}),
-	heading: () => ({ new: '새 문서', watchlist: '주시문서 목록' })[kind],
+	heading: () => '주시문서 목록',
 	controls: (L) => [
 		L.namespaceSelect(L.state.namespace, (v) => {
 			L.state.namespace = v;
 			L.reload();
 		}),
-		kind !== 'new' && L.checkbox('봇 숨기기', L.state.hidebots, (v) => {
+		L.checkbox('봇 숨기기', L.state.hidebots, (v) => {
 			L.state.hidebots = v;
 			L.reload();
 		}),
-		kind !== 'new' && L.checkbox('사소한 편집 숨기기', L.state.hideminor, (v) => {
+		L.checkbox('사소한 편집 숨기기', L.state.hideminor, (v) => {
 			L.state.hideminor = v;
 			L.reload();
-		}),
-		kind === 'new' && L.checkbox('넘겨주기 숨기기', L.state.hideredirs, (v) => {
-			L.state.hideredirs = v;
-			L.reload();
 		})
-	].filter(Boolean),
+	],
 	params: (L) => {
 		const s = L.state;
-		const show = [];
-		if (s.hidebots && kind !== 'new') show.push('!bot');
-		if (s.hideminor && kind !== 'new') show.push('!minor');
-		if (s.hideredirs && kind === 'new') show.push('!redirect');
-		if (kind === 'watchlist') {
-			return {
-				list: 'watchlist',
-				wlprop: 'ids|title|flags|user|parsedcomment|timestamp|sizes|loginfo',
-				wltype: 'edit|new|log',
-				wllimit: 50,
-				wlshow: show.join('|') || undefined,
-				wlnamespace: s.namespace || undefined
-			};
-		}
 		return {
-			list: 'recentchanges',
-			rcprop: 'title|ids|sizes|flags|user|parsedcomment|timestamp|loginfo',
-			rctype: 'new',
-			rclimit: 50,
-			rcshow: show.join('|') || undefined,
-			rcnamespace: s.namespace || undefined
+			list: 'watchlist',
+			wlprop: 'ids|title|flags|user|parsedcomment|timestamp|sizes|loginfo',
+			wltype: 'edit|new|log',
+			wllimit: 50,
+			wlshow: [s.hidebots && '!bot', s.hideminor && '!minor'].filter(Boolean).join('|') || undefined,
+			wlnamespace: s.namespace || undefined
 		};
 	},
-	items: (res) => res.query && (kind === 'watchlist' ? res.query.watchlist : res.query.recentchanges),
+	items: (res) => res.query && res.query.watchlist,
 	rowTime: (c) => c.timestamp,
 	row: WV.specialLists.changeRow
-});
-
-WV.specialLists.defs.Newpages = WV.specialLists.changes('new');
-WV.specialLists.defs.Watchlist = WV.specialLists.changes('watchlist');
+};
 
 // --- 가리키는문서 ---
 

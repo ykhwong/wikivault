@@ -1666,6 +1666,33 @@ ${WV.SECTION_ICON_CSS}
 	.wv2-log-row > .wv2-hist-user { grid-area: 3 / 2 / auto / -1; }
 	.wv2-al-vars th { width: 120px; }
 }
+/* 새 문서 tab (57-new-pages.js): arrow, time, page, size, user, what it lacks and the summary */
+.wv2-special-rows .wv2-np-row, .wv2-rc-tooled .wv2-np-row { grid-template-columns: 18px 36px minmax(0, 1fr) 56px 150px minmax(0, 1.8fr); }
+.wv2-np-label { align-self: center; margin-right: 4px; font-size: 13px; color: var(--wv2-fg-muted); }
+#wv2-root .wv2-np-size { width: 110px; }
+.wv2-np-bytes { color: var(--wv2-fg-muted); font-weight: normal; }
+.wv2-np-first { margin-left: 6px; font-size: 12px; color: var(--wv2-fg-muted); }
+.wv2-np-lacks { display: inline-flex; flex: none; gap: 4px; }
+.wv2-np-lacks:empty { display: none; }
+.wv2-np-row > .wv2-hist-text { overflow: hidden; }
+.wv2-np-row > .wv2-hist-text > .wv2-hist-about { flex: 0 1000 auto; min-width: 40px; } /* (gives way before the tag) */
+.wv2-np-row > .wv2-hist-text > .wv2-hist-tags:not(:empty) { display: inline-flex; flex: 0 1 auto; min-width: 24px; }
+.wv2-np-row > .wv2-hist-text .wv2-hist-tag { flex: 0 1 auto; min-width: 0; }
+.wv2-np-row > .wv2-hist-text .wv2-hist-more { flex: none; }
+.wv2-np-page { display: flex; align-items: flex-start; gap: 14px; max-width: 760px; }
+.wv2-np-page img { flex: none; max-width: 120px; max-height: 160px; border: 1px solid var(--wv2-border); }
+.wv2-np-page > div { min-width: 0; }
+.wv2-np-page p { margin: 0 0 6px; font-size: 13px; }
+.wv2-np-text { line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+@container wv2-hist (min-width: 900px) {
+	.wv2-special-rows .wv2-np-row, .wv2-rc-tooled .wv2-np-row { grid-template-columns: 18px 36px minmax(0, 1fr) 62px 206px minmax(0, 1.9fr); }
+}
+@container wv2-hist (max-width: 719.98px) {
+	.wv2-special-rows .wv2-np-row, .wv2-rc-tooled .wv2-np-row { grid-template-columns: auto minmax(0, 1fr) auto var(--wv2-hist-pick, 24px); }
+	.wv2-np-row > .wv2-hist-text { flex-wrap: wrap; }
+	.wv2-np-row > .wv2-hist-user { grid-area: 3 / 2 / auto / -1; }
+	.wv2-np-lacks { flex-wrap: wrap; }
+}
 /* 링크 최근 바뀜 tab (57-linked-changes.js) */
 .wv2-lc-controls { margin-bottom: 8px; }
 #wv2-root .wv2-lc-target { width: 260px; max-width: 100%; }
