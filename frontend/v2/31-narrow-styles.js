@@ -90,7 +90,7 @@ WV.NARROW_CSS = `
 	.wv2-tab-action.wv2-tab-action-translate { height: 32px; }
 	.wv2-tab-modes { gap: 0; padding: 0; }
 	.wv2-tab-more { flex: none; margin-left: auto; padding: 0 10px; }
-	.wv2-tabbar { padding: 6px 6px 0; }
+	.wv2-tabbar { padding: 6px 0 0 6px; }
 
 	/* The status bar becomes a row of buttons */
 	.wv2-statusbar { height: 52px; padding: 0; align-items: stretch; justify-content: space-around; }
@@ -137,7 +137,8 @@ WV.NARROW_CSS = `
 	.wv2-catedit-dropdown li { padding: 10px; }
 
 	/* Tabs and the bar under them */
-	.wv2-tabbar { height: 46px; }
+	.wv2-tabstrip { height: 46px; }
+	.wv2-tab-new { width: 40px; height: 40px; margin: 6px 2px 0; padding: 12px; }
 	.wv2-tab { padding-right: 2px; gap: 2px; }
 	.wv2-tab-close { width: 36px; height: 36px; padding: 10px; }
 	.wv2-tab-toolbar { height: 44px; }

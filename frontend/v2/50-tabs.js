@@ -74,6 +74,13 @@ WV.tabs = {
 		return this.get(this.activeId);
 	},
 
+	/** Is the whole tab to be seen in the tab bar? */
+	inView(tab) {
+		const bar = this.tabbar.getBoundingClientRect();
+		const r = tab.tabEl.getBoundingClientRect();
+		return r.left >= bar.left - 1 && r.right <= bar.right + 1;
+	},
+
 	hasDirty() {
 		return this.list.some((t) => t.dirty);
 	},
@@ -141,8 +148,12 @@ WV.tabs = {
 		const ctx = {
 			setDirty: (dirty) => this.setDirty(tab.id, dirty),
 			setTitle: (title) => {
+				const active = this.active();
+				const shown = active && this.inView(active);
 				tab.view.title = title;
 				this.renderTab(tab);
+				// A longer title may push the active tab out of the bar
+				if (shown) active.tabEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 				WV.recentTabs.rename(tab.uri, title);
 			},
 			setBadge: (badge) => {

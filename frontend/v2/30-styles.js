@@ -518,17 +518,38 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 
 /* Tab bar. Its bottom line is an inset shadow, so the active tab (the content's own
    background) covers it: the tab, the bar under it and the content are one plane. */
-.wv2-tabbar {
+.wv2-tabstrip {
 	flex: none;
 	display: flex;
 	height: 42px;
-	padding: 6px 12px 0;
 	background: var(--wv2-tabbar-bg);
 	box-shadow: inset 0 -1px 0 var(--wv2-tabbar-line);
+}
+.wv2-tabbar {
+	flex: 0 1 auto;
+	min-width: 0;
+	display: flex;
+	padding: 6px 0 0 12px;
 	overflow-x: auto;
 	overflow-y: hidden;
 	scrollbar-width: none; /* it would cut the tab off from the content; the wheel scrolls (50-tabs.js) */
 }
+.wv2-tab-new {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	margin: 10px 8px 0 4px;
+	padding: 6px;
+	border: 0;
+	border-radius: var(--wv2-radius);
+	background: none;
+	color: var(--wv2-tabbar-fg);
+	cursor: pointer;
+}
+.wv2-tab-new:hover { background: var(--wv2-hover-bg); color: var(--wv2-fg); }
 .wv2-tab {
 	flex: none;
 	display: flex;

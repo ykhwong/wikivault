@@ -1,8 +1,13 @@
 // Untitled tabs and "save as" (design §9, §10.2).
 //
-//   wv://untitled/3   text that has no place yet: 파일 → 새 페이지, or a translation
-//                     (59-translate.js). Its text lives in the drafts store (23-drafts.js)
-//                     under its URI, so a reload keeps it. Saving asks where to put it.
+//   wv://untitled/57/2   a new page (파일 → 새 페이지, + beside the tabs), shown as '제목 없음 2'
+//   wv://untitled/58     text with a name of its own: a translation (59-translate.js)
+//
+// The text has no place yet: it lives in the drafts store (23-drafts.js) under its URI, so a
+// reload keeps it. Saving asks where to put it.
+// The first number only tells the drafts apart. It is never used again: a draft left by a
+// closed window, or open in another one, would be overwritten. The second is the one the
+// user sees: one more than the highest among the open tabs, so 1 when there is none.
 //
 // The text is edited as source or in kowiki's visual editor (54-visual-hosted.js), two views
 // of one text as in the page tabs (55-wiki-page.js): going back to the source, comparing and
@@ -32,6 +37,7 @@ WV.attribution = (srcUri, srcDoc, targetWiki, verb) => {
 
 WV.untitled = {
 	jobs: {}, // uri -> function(view): work to start once the tab is shown (a translation)
+	opening: new Set(), // numbers of the new pages whose tab is not there yet
 
 	/**
 	 * Opens a new untitled tab.
@@ -40,10 +46,28 @@ WV.untitled = {
 	async open(options = {}) {
 		const n = WV.storage.get(WV.CONST.STORAGE_KEYS.UNTITLED_NEXT, 1);
 		WV.storage.set(WV.CONST.STORAGE_KEYS.UNTITLED_NEXT, n + 1);
-		const uri = WV.uri.internal('untitled/' + n);
-		await WV.drafts.put({ uri, untitled: true, text: options.text || '', meta: options.meta || {} });
-		if (options.job) this.jobs[uri] = options.job;
-		return WV.tabs.open(uri);
+		const meta = options.meta || {};
+		const number = meta.label ? null : this.nextNumber();
+		const uri = WV.uri.internal('untitled/' + n + (number ? '/' + number : ''));
+		if (number) this.opening.add(number);
+		try {
+			await WV.drafts.put({ uri, untitled: true, text: options.text || '', meta });
+			if (options.job) this.jobs[uri] = options.job;
+			return WV.tabs.open(uri);
+		} finally {
+			this.opening.delete(number);
+		}
+	},
+
+	/** The number in '제목 없음 2' for the next new page */
+	nextNumber() {
+		return Math.max(0, ...this.opening, ...WV.tabs.list.map((t) => this.numberOf(t.uri))) + 1;
+	},
+
+	/** @returns {number} 0 for what is no numbered new page */
+	numberOf(uri) {
+		const match = /^wv:\/\/untitled\/\d+\/(\d+)$/.exec(uri);
+		return match ? Number(match[1]) : 0;
 	}
 };
 
@@ -51,8 +75,8 @@ WV.UntitledView = class {
 	constructor(uri, parsed, ctx) {
 		this.uri = uri;
 		this.ctx = ctx;
-		this.number = parsed.name.split('/')[1];
-		this.title = '제목 없음 ' + this.number;
+		this.title = ['제목 없음', WV.untitled.numberOf(uri)].filter(Boolean).join(' ');
+		this.tooltip = this.title;
 		this.breadcrumb = '제목 없음 (저장하면 위치를 고릅니다)';
 		this.text = '';
 		this.meta = {};
@@ -94,6 +118,15 @@ WV.UntitledView = class {
 		this.compareEl = WV.h('div', { class: 'wv2-compare wv2-page-surface', hidden: true });
 		panel.classList.add('wv2-page-panel');
 		panel.append(this.banner, this.streamEl, this.sourceEl, this.frameEl, this.compareEl);
+		this.showLabel();
+	}
+
+	/** The name of a translation, also while its tab is in the background after a reload */
+	async showLabel() {
+		const draft = await WV.drafts.get(this.uri);
+		if (this.started || this.disposed || !draft || !draft.meta || !draft.meta.label) return; // load() shows it
+		this.title = this.tooltip = draft.meta.label;
+		this.ctx.setTitle(this.title);
 	}
 
 	modeButton(mode, label) {
@@ -349,6 +382,7 @@ WV.UntitledView = class {
 	}
 
 	async endStream(text, message) {
+		if (this.disposed) return; // closed during the translation
 		this.streaming = false;
 		this.text = text;
 		this.applyMeta();
@@ -437,6 +471,7 @@ WV.UntitledView = class {
 
 	writeDraft() {
 		clearTimeout(this.draftTimer);
+		if (this.disposed) return Promise.resolve(); // dispose() removed it for good
 		return WV.drafts.put({ uri: this.uri, untitled: true, text: this.text, meta: this.meta });
 	}
 
@@ -496,7 +531,7 @@ WV.UntitledView = class {
 };
 
 WV.untitledTabType = {
-	test: (parsed) => !!parsed && parsed.scheme === 'wv' && /^untitled\/\d+$/.test(parsed.name),
+	test: (parsed) => !!parsed && parsed.scheme === 'wv' && /^untitled\/\d+(\/\d+)?$/.test(parsed.name),
 	create: (uri, parsed, ctx) => new WV.UntitledView(uri, parsed, ctx)
 };
 

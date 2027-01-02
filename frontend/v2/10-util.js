@@ -36,6 +36,7 @@ WV.h = (tag, props, ...children) => {
 WV.ICONS = {
 	logo: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="9" width="2" height="10" transform="rotate(55 12 12)" fill="currentColor"/><path d="M11.5 4.5h1.5v1.5h-1.5zM14.5 6h1.5v1.5h-1.5zM12.5 7.5h1.5v1.5h-1.5zM9.5 6h1.5v1.5h-1.5z" fill="currentColor"/></svg>',
 	close: '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
+	plus: '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
 	dot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="currentColor"/></svg>',
 	check: '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>',
 	explorer: '<svg viewBox="0 0 16 16"><path d="M2 3.5h4l1.2 1.5H14v7.5H2z" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',

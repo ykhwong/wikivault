@@ -62,8 +62,16 @@ WV.app = {
 					class: 'wv2-link-button',
 					onclick: () => WV.tabs.open(WV.WELCOME_URI)
 				}, '환영합니다 탭 열기'))));
+		// + stays beside the tabs when they scroll, and when there is none
+		const newTab = WV.h('button', {
+			type: 'button',
+			class: 'wv2-tab-new',
+			title: '새 페이지',
+			'aria-label': '새 페이지',
+			onclick: () => WV.untitled.open()
+		}, WV.icon('plus'));
 		const editorGroup = WV.h('main', { class: 'wv2-editor-group' },
-			tabbar,
+			WV.h('div', { class: 'wv2-tabstrip' }, tabbar, newTab),
 			WV.h('div', { class: 'wv2-tab-toolbar' }, breadcrumb, actions, WV.toolbarMore.create(actions)),
 			panels,
 			WV.terminalPanel.create() // design §8, under the editors
