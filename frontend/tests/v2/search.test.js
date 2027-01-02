@@ -147,6 +147,33 @@ test('what the line over the results says', () => {
 	assert.deepEqual(say('a', { totalhits: 0, rewrittenquery: 'b' }, false), ['검색어와 일치하는 결과가 없습니다.', 'a']);
 });
 
+test('편집 and 역사 beside a result', async () => {
+	const { WV } = setup();
+	const log = [];
+	WV.wikiUrl = (wiki, title, query) => wiki + '/' + title + '?' + new URLSearchParams(query);
+	WV.tabs.openLink = async (uri, from, follow) => {
+		log.push(['open', uri, from, follow]);
+		return { tab: { view: { requestMode: (mode) => log.push(['mode', mode]) } } };
+	};
+	WV.special = { openAbout: (...args) => log.push(['about', ...args]) };
+	const [edit, history] = new WV.SearchView('', 'enwiki', 'x').actions('Who?').children;
+	assert.deepEqual([edit.props.href, history.props.href], ['enwiki/Who??action=edit', 'enwiki/Who??action=history']);
+	let prevented = 0;
+	const click = (link, keys) => link.props.onclick(Object.assign({ button: 0, currentTarget: 'el', preventDefault: () => { prevented++; } }, keys));
+	click(edit, { ctrlKey: true }); // the browser's own
+	click(history, { shiftKey: true });
+	assert.deepEqual([log, prevented], [[], 0]);
+	click(edit);
+	await new Promise(setImmediate);
+	click(history);
+	assert.equal(prevented, 2);
+	assert.deepEqual(log, [
+		['open', 'wiki://enwiki/Who?', 'el', false],
+		['mode', 'source'],
+		['about', 'enwiki', 'History', 'Who?', 'el']
+	]);
+});
+
 test('media: not where the wiki leaves them out', async () => {
 	const { WV, calls } = setup(() => ({ query: { pages: [
 		{ ns: 6, title: '파일:B', index: 2, thumbnail: { source: 'b' } },

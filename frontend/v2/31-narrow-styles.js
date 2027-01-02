@@ -172,7 +172,7 @@ WV.NARROW_CSS = `
 	.wv2-term-tab { height: 34px; }
 	.wv2-term-tab-close { width: 30px; height: 30px; align-items: center; justify-content: center; }
 	/* (not the icons over an editor's text: they would cover the line) */
-	.wv2-wiki-html .wv2-section-icon { width: 32px; height: 32px; }
+	:is(.wv2-wiki-html, .wv2-search-actions) .wv2-section-icon { width: 32px; height: 32px; }
 
 	/* Borders to drag: wider, and dragged instead of scrolled */
 	.wv2-sash, .wv2-outline-sash, .wv2-term-sash { touch-action: none; }

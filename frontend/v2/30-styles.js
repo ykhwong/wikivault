@@ -1408,7 +1408,10 @@ ${WV.SECTION_ICON_CSS}
 .wv2-search-results { margin: 0 0 16px; padding: 0; list-style: none; }
 .wv2-search-results li { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 14px; }
 .wv2-search-result { flex: 1; min-width: 0; }
-.wv2-search-result .wv2-search-title { max-width: 100%; }
+.wv2-search-line { display: flex; align-items: center; gap: 8px; }
+.wv2-search-line .wv2-search-title { min-width: 0; }
+.wv2-search-actions { flex: none; display: inline-flex; gap: 2px; }
+#wv2-root .wv2-search-actions a:not(:hover, :focus-visible) { color: var(--wv2-fg-muted); } /* links that look like the icons beside headings */
 #wv2-root .wv2-search-image {
 	flex: none;
 	display: flex;

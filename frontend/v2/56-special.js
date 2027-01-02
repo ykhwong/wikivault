@@ -142,8 +142,10 @@ WV.special = {
 	 * Special page URIs end the subpage at '?' (split), which would name another page
 	 * (누구? -> 누구): such a title goes in the form's own parameter, or for the history,
 	 * which has none, to a browser tab.
+	 * from: the clicked link, when it is inside a tab and follows 기본 설정 → 링크 열기
+	 * (WV.tabs.openLink); without it always a tab of its own.
 	 */
-	async openAbout(wiki, real, title) {
+	async openAbout(wiki, real, title, from) {
 		const question = title.includes('?');
 		if (question && real === 'History') {
 			WV.openExternal(WV.wikiUrl(wiki, title, { action: 'history' }));
@@ -151,7 +153,9 @@ WV.special = {
 		}
 		// The wiki's own name (특수:역사), so the same page is always the same tab
 		await this.aliases(wiki).catch(() => {});
-		WV.tabs.open(question ? this.uri(wiki, real, '', { target: title }) : this.uri(wiki, real, title));
+		const uri = question ? this.uri(wiki, real, '', { target: title }) : this.uri(wiki, real, title);
+		if (from) WV.tabs.openLink(uri, from, false);
+		else WV.tabs.open(uri);
 	},
 
 	/** The page on the wiki itself (for "open in a browser tab") */

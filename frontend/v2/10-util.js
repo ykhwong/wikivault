@@ -61,6 +61,8 @@ WV.ICONS = {
 	more: '<svg viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>',
 	outline: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11M5 6.5h8.5M5 9.5h8.5M2.5 12.5h11" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	changes: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8 4.5V8l2.5 1.8" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
+	// A clock turned back: the history of a page (56-search.js)
+	history: '<svg viewBox="0 0 16 16"><path d="M3.2 5.2A5.6 5.6 0 112.4 8M2.8 2.2v3.2H6M8 5v3.2l2.2 1.4" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	refresh: '<svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 11-1.5-3.5L13 6M13 2.5V6H9.5" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	translate: '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h7M5 2v1.5M3 3.5c.6 2.4 2.2 4.3 4.5 5.3M7 3.5c-.6 2.6-2.4 4.7-5 5.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M8.5 14.5l3-7.5 3 7.5M9.6 12h3.8" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
 	// An arrow out of a box: opens the whole list elsewhere (64-recent-changes.js)

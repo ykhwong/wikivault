@@ -6,6 +6,7 @@
 //   - no page of that title: a button that makes it, whether there are results or not
 //   - nothing found, but a corrected spelling finds something: the results of that
 //   - an image beside each result; 그림 표시 turns them off (kept in the browser)
+//   - (not in 특수:검색) ✎ and 역사 beside each title: straight to the source editor or the history
 //   - the best result of each sister project, and media. Wikipedia has them in a column on
 //     the right; here they are cards under the results, named in one line over them.
 
@@ -152,10 +153,33 @@ WV.SearchView = class {
 		const image = WV.h('button', { type: 'button', class: 'wv2-search-image', tabindex: '-1', 'aria-hidden': 'true', onclick: open }, WV.icon('image'));
 		this.noImage.set(r.title, (this.noImage.get(r.title) || []).concat(image));
 		return WV.h('li', null, image, WV.h('div', { class: 'wv2-search-result' },
-			WV.h('button', { type: 'button', class: 'wv2-link-button wv2-search-title', onclick: open }, r.title),
+			WV.h('div', { class: 'wv2-search-line' },
+				WV.h('button', { type: 'button', class: 'wv2-link-button wv2-search-title', onclick: open }, r.title),
+				this.actions(r.title)),
 			snippet,
 			WV.h('div', { class: 'wv2-search-meta' },
 				Math.round(r.size / 1024 * 10) / 10 + ' KB · ' + new Date(r.timestamp).toLocaleDateString('ko-KR'))));
+	}
+
+	/** ✎ and 역사 of a result: links, so Ctrl/Shift+click opens the wiki's own page */
+	actions(title) {
+		const link = (icon, label, action, run) => WV.h('a', {
+			class: 'wv2-section-icon',
+			href: WV.wikiUrl(this.wiki, title, { action }),
+			title: label,
+			'aria-label': title + ' ' + label,
+			onclick: (e) => {
+				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+				e.preventDefault();
+				run(e.currentTarget);
+			}
+		}, WV.icon(icon));
+		return WV.h('span', { class: 'wv2-search-actions' },
+			link('edit', '편집', 'edit', async (from) => {
+				const { tab } = await WV.tabs.openLink(WV.uri.wiki(this.wiki, title), from, false);
+				if (tab && tab.view.requestMode) tab.view.requestMode('source');
+			}),
+			link('history', '역사', 'history', (from) => WV.special.openAbout(this.wiki, 'History', title, from)));
 	}
 
 	// --- Images ---
