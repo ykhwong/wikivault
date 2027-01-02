@@ -1,5 +1,5 @@
 // Often used special pages drawn from the API (56-special.js picks them):
-//   최근바뀜 list=recentchanges      새문서 list=recentchanges rctype=new
+//   새문서 list=recentchanges rctype=new
 //   주시문서목록 list=watchlist       기여 list=usercontribs
 //   기록 list=logevents              편집필터기록 list=abuselog
 //   가리키는문서 list=backlinks / embeddedin / imageusage
@@ -233,7 +233,7 @@ WV.SpecialList = class {
 	}
 };
 
-// --- 최근바뀜, 새문서, 주시문서목록: one row format ---
+// --- 새문서, 주시문서목록: one row format (최근바뀜 has a tab of its own, 57-changes-tab.js) ---
 
 WV.specialLists.changeRow = (c, L) => {
 	const row = WV.h('li');
@@ -266,7 +266,7 @@ WV.specialLists.changes = (kind) => ({
 		hideminor: false,
 		hideredirs: true
 	}),
-	heading: () => ({ recent: '최근 바뀜', new: '새 문서', watchlist: '주시문서 목록' })[kind],
+	heading: () => ({ new: '새 문서', watchlist: '주시문서 목록' })[kind],
 	controls: (L) => [
 		L.namespaceSelect(L.state.namespace, (v) => {
 			L.state.namespace = v;
@@ -304,7 +304,7 @@ WV.specialLists.changes = (kind) => ({
 		return {
 			list: 'recentchanges',
 			rcprop: 'title|ids|sizes|flags|user|parsedcomment|timestamp|loginfo',
-			rctype: kind === 'new' ? 'new' : 'edit|new|log',
+			rctype: 'new',
 			rclimit: 50,
 			rcshow: show.join('|') || undefined,
 			rcnamespace: s.namespace || undefined
@@ -315,7 +315,6 @@ WV.specialLists.changes = (kind) => ({
 	row: WV.specialLists.changeRow
 });
 
-WV.specialLists.defs.Recentchanges = WV.specialLists.changes('recent');
 WV.specialLists.defs.Newpages = WV.specialLists.changes('new');
 WV.specialLists.defs.Watchlist = WV.specialLists.changes('watchlist');
 

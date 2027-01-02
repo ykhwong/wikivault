@@ -15,11 +15,12 @@
 //             보이기/숨기기. They stay chosen when another part of the history is shown.
 //   tools     those of the page's own tab (57-history-page.js)
 // What needs a right shows only to users who have it on that wiki. The dialogs and the
-// requests that change something are in 57-history-actions.js.
+// requests that change something are in 57-history-actions.js, the pieces of a row that the
+// 최근 바뀜 tab has too in 56-special-revisions.js.
 
-WV.HistoryView = class extends WV.SpecialList {
+WV.HistoryView = class extends WV.RevisionList {
 	constructor(view, parts) {
-		super(view, parts, {});
+		super(view, parts);
 		this.title = parts.sub.replace(/_/g, ' ');
 		this.filter = { user: '', tag: parts.query.get('tagfilter') || '' };
 		this.start = { time: WV.historyText.offsetTime(parts.query.get('offset')) };
@@ -36,8 +37,6 @@ WV.HistoryView = class extends WV.SpecialList {
 		this.canEdit = false;
 		this.me = null;          // the user's name, null when not logged in
 		this.latestId = null;
-		this.tags = {};
-		this.names = {};
 		view.outline = new WV.Outline();
 		this.timeline = new WV.HistoryTimeline(this);
 		this.page = new WV.HistoryPage(this);
@@ -159,10 +158,7 @@ WV.HistoryView = class extends WV.SpecialList {
 		this.newerButton.disabled = this.olderButton.disabled = true;
 		let answer;
 		try {
-			if (!this.names.user) {
-				const info = await WV.wiki.siteinfo(this.wiki);
-				this.names = { user: info.namespaces[2].name, talk: info.namespaces[3].name };
-			}
+			await this.loadNames();
 			answer = await ask();
 		} catch (e) {
 			if (token !== this.token) return false;
@@ -382,35 +378,6 @@ WV.HistoryView = class extends WV.SpecialList {
 		this.show();
 	}
 
-	// --- Tags ---
-
-	async loadTags() {
-		try {
-			this.tags = await WV.historyActions.tags(this.wiki);
-		} catch (e) {
-			console.warn('WikiVault v2: tags not loaded', this.wiki, e);
-			return;
-		}
-		const active = Object.keys(this.tags).filter((t) => this.tags[t].active && this.tags[t].text)
-			.sort((a, b) => this.tags[a].text.localeCompare(this.tags[b].text, 'ko'));
-		this.tagSelect.append(...active.map((t) => WV.h('option', { value: t }, this.tags[t].text)));
-		this.showTagFilter();
-		this.entries.forEach((e) => this.drawTags(e));
-	}
-
-	showTagFilter() {
-		const tag = this.filter.tag;
-		if (tag && !Array.from(this.tagSelect.options).some((o) => o.value === tag)) {
-			this.tagSelect.append(WV.h('option', { value: tag }, this.tagText(tag) || tag));
-		}
-		this.tagSelect.value = tag;
-	}
-
-	/** '' for tags the wiki keeps out of sight */
-	tagText(tag) {
-		return this.tags[tag] ? this.tags[tag].text : tag;
-	}
-
 	// --- Rows ---
 
 	/** Rows under their days; also after rows were added */
@@ -490,68 +457,10 @@ WV.HistoryView = class extends WV.SpecialList {
 			WV.h('span', { class: 'wv2-hist-tools' },
 				// (only in a narrow list: 최신, 이전 and 토론 have no place in its first line)
 				WV.h('span', { class: 'wv2-hist-narrow' }, links(), this.talkLink(r)),
-				this.thanks(r), // first: not every row has it, and 편집 취소 stays in line
-				this.canEdit && WV.historyText.undoRange([r]) ? this.action('편집 취소', '이 편집만 취소', () => WV.historyActions.undo(this, [r])) : null,
-				this.canRollback(r) ? this.action('되돌리기', r.user + '의 잇따른 편집을 모두 되돌리기', () => WV.historyActions.rollback(this, r)) : null),
+				this.revisionTools(r)),
 			e.detailsEl || '');
 		if (e.detailsEl) this.drawInfo(e);
 		this.showToggle(e);
-	}
-
-	action(label, title, run) {
-		return WV.h('button', { type: 'button', class: 'wv2-link-button', title, onclick: run }, label);
-	}
-
-	/** 감사 표현, or that it was done; only for users with an account */
-	thanks(r) {
-		const isTemp = (name) => this.isTemp({ user: name });
-		if (!this.me || isTemp(this.me) || !WV.historyText.canThank(r, this.me, this.isTemp(r))) return null;
-		return WV.historyActions.hasThanked(this.wiki, r.revid)
-			? WV.h('span', { class: 'wv2-hist-thanked', title: '이 편집에 감사를 표했습니다.' }, '감사 완료')
-			: this.action('감사 표현', r.user + '에게 이 편집에 대한 감사 알림 보내기', () => WV.historyActions.thank(this, r));
-	}
-
-	canRollback(r) {
-		return this.can('rollback') && this.canEdit && r.revid === this.latestId && !!r.parentid && !!r.user && !r.userhidden;
-	}
-
-	isTemp(r) {
-		return !!r.temp || (!!r.user && !!mw.util.isTemporaryUser && mw.util.isTemporaryUser(r.user));
-	}
-
-	toPage(text, title) {
-		return this.link(text, WV.uri.wiki(this.wiki, title), WV.wikiUrl(this.wiki, title));
-	}
-
-	isNamed(r) {
-		return !r.anon && !this.isTemp(r);
-	}
-
-	/** To the user's own page, for an IP or a temporary account to its edits; cut to fit unless whole */
-	userName(r, whole) {
-		if (!r.user) return WV.h('span', { class: 'wv2-sp-muted wv2-hist-hidden' }, '(숨겨진 사용자)');
-		const text = whole ? r.user : WV.historyText.shortName(r.user);
-		const name = this.isNamed(r) ? this.toPage(text, this.names.user + ':' + r.user) : this.special(text, 'Contributions', r.user);
-		name.title = r.user;
-		if (r.userhidden) name.classList.add('wv2-hist-hidden');
-		return name;
-	}
-
-	talkLink(r) {
-		if (!r.user) return null;
-		const link = this.toPage('토론', this.names.talk + ':' + r.user);
-		link.title = r.user + ' 사용자의 토론 문서';
-		link.classList.add('wv2-hist-talk');
-		return link;
-	}
-
-	comment(r) {
-		if (!r.parsedcomment) return r.commenthidden ? WV.h('span', { class: 'wv2-sp-muted wv2-hist-hidden' }, '(숨겨진 편집 요약)') : null;
-		const span = WV.h('span', { class: 'wv2-sp-comment' });
-		span.innerHTML = r.parsedcomment; // HTML from the wiki; no brackets: it has a column of its own
-		WV.wikiHtml.absolutize(span, 'https://' + WV.wiki.host(this.wiki));
-		if (r.commenthidden) span.classList.add('wv2-hist-hidden');
-		return span;
 	}
 
 	drawDelta(e) {
@@ -559,33 +468,6 @@ WV.HistoryView = class extends WV.SpecialList {
 		const before = r.parentid ? this.sizes.get(r.parentid) : 0;
 		const known = typeof r.size === 'number' && typeof before === 'number';
 		e.deltaEl.replaceChildren(known ? this.size(r.size - before) : '');
-	}
-
-	/** The most telling tag and how many more there are; all of them in the unfolded part */
-	drawTags(e) {
-		const tags = WV.historyText.sortTags((e.rev.tags || []).filter((t) => this.tagText(t)));
-		const more = tags.slice(1);
-		e.tagsEl.replaceChildren(...tags.slice(0, 1).map((t) => this.tag(t)));
-		if (more.length) {
-			e.tagsEl.append(WV.h('button', {
-				type: 'button',
-				class: 'wv2-hist-tag wv2-hist-more',
-				title: more.map((t) => this.tagText(t)).join(', '),
-				'aria-label': '태그 ' + more.length + '개 더 보기',
-				onclick: () => this.toggleDetails(e)
-			}, '+' + more.length));
-		}
-		if (e.allTagsEl) e.allTagsEl.replaceChildren(...tags.map((t) => this.tag(t)));
-	}
-
-	tag(name) {
-		const text = this.tagText(name);
-		return WV.h('button', {
-			type: 'button',
-			class: 'wv2-hist-tag',
-			title: text + '\n이 태그가 붙은 판만 보기: ' + name,
-			onclick: () => this.setFilter({ tag: name })
-		}, text);
 	}
 
 	// --- IP addresses of temporary accounts ---
@@ -655,13 +537,6 @@ WV.HistoryView = class extends WV.SpecialList {
 			comment ? WV.h('p', null, comment) : '',
 			e.allTagsEl);
 		this.drawTags(e);
-	}
-
-	showToggle(e) {
-		const open = !!e.detailsEl && !e.detailsEl.hidden;
-		e.toggle.title = open ? '접기' : '펼치기: 요약 전체, 태그, 바뀐 내용';
-		e.toggle.setAttribute('aria-label', open ? '접기' : '펼치기');
-		e.toggle.setAttribute('aria-expanded', String(open));
 	}
 
 	// --- Chosen revisions ---

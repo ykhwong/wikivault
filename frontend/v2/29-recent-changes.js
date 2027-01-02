@@ -1,4 +1,4 @@
-// What the 최근 바뀜 sidebar shows (64-recent-changes.js): merging polls, one row per page,
+// What the 최근 바뀜 sidebar shows (64-recent-changes.js; its tab: 29-changes-filter.js): merging polls, one row per page,
 // the most viewed articles without the pages that are no articles; also for the tab with
 // all of those (56-top-viewed.js).
 //

@@ -7,8 +7,9 @@
 //          list or html below.
 //   history  역사/문서 of every wiki (57-history.js). action=history may be framed only
 //          logged out; drawn from the API it is the same for everybody, and fills the 개요.
+//   changes  최근바뀜 of every wiki (57-changes-tab.js), with the filters of the wiki's own page
 //   revision  차이/… and 고유링크/… of other wikis (57-revision-view.js)
-//   list   often used ones drawn from the API (56-special-lists.js): 최근바뀜, 새문서,
+//   list   often used ones drawn from the API (56-special-lists.js): 새문서,
 //          주시문서목록, 기여, 기록, 편집필터기록, 가리키는문서, 알림
 //   move   이동/문서: a form that moves the page through the API (56-special-move.js)
 //   html   any other one on kowiki: its HTML is fetched (same origin; the header only
@@ -393,6 +394,8 @@ WV.SpecialView = class {
 			this.inner = new WV.StatsFrame(this);
 		} else if (real === 'History' && parts.sub) {
 			this.inner = new WV.HistoryView(this, parts);
+		} else if (real === 'Recentchanges') {
+			this.inner = new WV.ChangesView(this, parts);
 		} else if (WV.RevisionView.accepts(this.wiki, parts)) {
 			this.inner = new WV.RevisionView(this, parts);
 		} else if (WV.special.canFrame(this.wiki, parts) && await WV.special.frameAllowed(WV.SpecialFrame.url(parts))) {

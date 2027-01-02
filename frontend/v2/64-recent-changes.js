@@ -6,7 +6,7 @@
 // is a drawer over the tabs: WV.drawers, 42-narrow.js). 보기 → 최근 바뀜
 // shows and hides it (WV.settings.recentChangesVisible). 특수:최근바뀜 opens it too
 // (WV.tabs.open asks takes()); the icon beside its title opens the list with filters and summaries
-// as a tab (56-special-lists.js). With a query or on another wiki it is always a tab.
+// as a tab (57-changes-tab.js). With a query or on another wiki it is always a tab.
 //
 // Polling: every REFRESH_MS, only while the sidebar can be seen (WikiVault open, browser
 // tab in front); at once when it can be seen again. A poll asks for what is new since the
@@ -83,7 +83,7 @@ WV.changesPanel = {
 				WV.h('button', {
 					type: 'button',
 					class: 'wv2-changes-out',
-					title: '탭으로 보기: 이름공간 필터와 편집 요약이 있는 목록을 탭으로 엽니다',
+					title: '탭으로 보기: 필터, 이름공간, 편집 요약이 있는 목록을 탭으로 엽니다',
 					'aria-label': '최근 바뀜을 탭으로 보기',
 					onclick: () => WV.tabs.open(WV.uri.wiki(wiki, this.TITLE), { asTab: true })
 				}, WV.icon('openOut')),

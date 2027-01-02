@@ -1428,6 +1428,79 @@ ${WV.SECTION_ICON_CSS}
 	.wv2-hist-links, .wv2-hist-user .wv2-hist-talk { display: none; }
 	.wv2-hist-narrow { display: inline; }
 }
+/* 최근 바뀜 tab (57-changes-tab.js): the pieces of a row are those of the 역사 tab */
+.wv2-rc-opener { display: inline-flex; align-items: center; gap: 4px; }
+.wv2-rc-opener .wv2-icon { width: 11px; height: 11px; transform: rotate(90deg); }
+.wv2-rc-opener[aria-expanded="true"] { background: var(--wv2-hover-bg); }
+.wv2-rc-opener[aria-expanded="true"] .wv2-icon { transform: rotate(-90deg); }
+.wv2-rc-live { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.wv2-rc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wv2-fg-muted); opacity: 0.5; }
+.wv2-rc-live[aria-pressed="true"] { border-color: var(--wv2-accent); font-weight: 600; }
+.wv2-rc-live[aria-pressed="true"] .wv2-rc-dot { background: var(--wv2-plus); opacity: 1; animation: wv2-rc-pulse 2s ease-in-out infinite; }
+@keyframes wv2-rc-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .wv2-rc-live[aria-pressed="true"] .wv2-rc-dot { animation: none; } }
+.wv2-rc-panel { margin: -4px 0 12px; padding: 10px 12px; border: 1px solid var(--wv2-border); border-radius: var(--wv2-radius); background: var(--wv2-sidebar-bg); }
+.wv2-rc-panel[hidden] { display: none; }
+.wv2-rc-help { margin: 0 0 8px; font-size: 12px; color: var(--wv2-fg-muted); }
+.wv2-rc-groups { columns: 230px; column-gap: 20px; }
+.wv2-rc-group { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; break-inside: avoid; min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+.wv2-rc-group legend { padding: 0 0 3px; font-size: 13px; font-weight: 600; color: var(--wv2-fg); }
+.wv2-rc-options { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid var(--wv2-border); }
+.wv2-rc-spaces { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 3px 12px; }
+.wv2-rc-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12px; }
+:is(.wv2-rc-summary, .wv2-rc-summary + .wv2-search-info):empty { display: none; }
+.wv2-rc-chip { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; border: 1px solid var(--wv2-border); border-radius: 11px; color: var(--wv2-fg); }
+.wv2-rc-chip > span { padding: 1px 0 1px 9px; overflow-wrap: anywhere; }
+.wv2-rc-chip button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 20px; padding: 0; border: 0; background: none; color: var(--wv2-fg-muted); cursor: pointer; }
+.wv2-rc-chip button:hover { color: var(--wv2-fg); }
+.wv2-rc-chip .wv2-icon { width: 11px; height: 11px; }
+.wv2-rc-pending-line { position: sticky; top: 8px; z-index: 1; height: 0; text-align: center; }
+#wv2-root .wv2-rc-pending { border-color: var(--wv2-selection-bg); border-radius: 13px; background: var(--wv2-selection-bg); color: var(--wv2-selection-fg); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.wv2-rc-pending[hidden] { display: none; }
+/* arrow, 차이 역사, time, page, change, user, summary */
+.wv2-special-rows .wv2-rc-row {
+	display: grid;
+	grid-template-columns: 18px 52px 36px minmax(0, 1fr) 52px 150px minmax(0, 1.2fr);
+	column-gap: 7px;
+	align-items: baseline;
+}
+.wv2-rc-row:hover { background: var(--wv2-hover-bg); }
+.wv2-rc-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-rc-title .wv2-sp-flag { margin-right: 4px; }
+.wv2-rc-kind { flex: none; }
+.wv2-rc-count { font-size: 12px; color: var(--wv2-fg-muted); white-space: nowrap; }
+.wv2-special-rows .wv2-rc-pages { padding: 0; }
+.wv2-rc-head { padding: 2px 0; font-size: 13px; line-height: 1.55; }
+.wv2-rc-head .wv2-rc-title { font-weight: 600; }
+.wv2-rc-pages > ul { margin: 0 0 6px 8px; padding: 0 0 0 9px; border-left: 2px solid var(--wv2-border); }
+.wv2-rc-pages > ul[hidden] { display: none; }
+.wv2-special-rows .wv2-rc-pages li { padding-left: 0; }
+.wv2-rc-guess { font-size: 12px; color: var(--wv2-fg-muted); }
+.wv2-rc-actions { margin: 0 0 8px; }
+.wv2-rc-actions:empty { display: none; }
+.wv2-rc-actions > * { margin-right: 12px; font-size: 12px; }
+@container wv2-hist (min-width: 720px) and (max-width: 899.98px) {
+	.wv2-rc-row > .wv2-hist-user .wv2-rc-edits { display: none; } /* (it is in the unfolded part) */
+}
+@container wv2-hist (min-width: 900px) {
+	.wv2-special-rows .wv2-rc-row { grid-template-columns: 18px 52px 36px minmax(0, 1fr) 56px 206px minmax(0, 1.2fr); }
+}
+/* A narrow list: what and how much; the summary (two lines) and a tag; who, and the links */
+@container wv2-hist (max-width: 719.98px) {
+	.wv2-special-rows .wv2-rc-row { grid-template-columns: auto minmax(0, 1fr) auto var(--wv2-hist-pick, 24px); padding: 6px 0; }
+	.wv2-rc-row > .wv2-hist-time { grid-area: 1 / 1; }
+	.wv2-rc-title { grid-area: 1 / 2; }
+	.wv2-rc-row > .wv2-hist-delta { grid-area: 1 / 3; }
+	.wv2-rc-row > .wv2-hist-toggle { grid-area: 1 / 4; }
+	.wv2-rc-row > .wv2-hist-toggle .wv2-icon { transform: rotate(90deg); }
+	.wv2-rc-row > .wv2-hist-toggle[aria-expanded="true"] .wv2-icon { transform: rotate(-90deg); }
+	.wv2-rc-row > .wv2-hist-text { grid-area: 2 / 2 / auto / -1; align-items: center; margin: 2px 0; }
+	.wv2-rc-row > .wv2-hist-text .wv2-hist-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+	.wv2-rc-row > :is(.wv2-hist-user, .wv2-rc-count) { grid-area: 3 / 2; }
+	.wv2-rc-row > .wv2-hist-user .wv2-hist-talk { display: inline; }
+	.wv2-rc-row > .wv2-hist-links { display: inline; grid-area: 3 / 3 / auto / -1; text-align: right; }
+	.wv2-rc-row > .wv2-hist-changes { grid-row: 4; padding-left: 8px; }
+}
 /* Revisions and diffs of other wikis (57-revision-view.js) */
 .wv2-hist-title { margin: 0 0 12px; font-size: 20px; font-weight: 400; border: 0; font-family: inherit; }
 .wv2-hist-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 0 12px; font-size: 13px; }

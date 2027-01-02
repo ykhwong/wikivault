@@ -155,6 +155,9 @@ WV.NARROW_CSS = `
 	.wv2-sister-all { min-height: 32px; }
 	.wv2-topviewed-table :is(th, td) { padding-top: 9px; padding-bottom: 9px; }
 	.wv2-special-rows .wv2-hist-row { padding: 8px 0; }
+	.wv2-rc-chip button { width: 36px; height: 34px; }
+	.wv2-rc-chip { border-radius: 18px; }
+	.wv2-rc-actions > * { line-height: 32px; }
 	.wv2-hist-rows { --wv2-hist-pick: 32px; }
 	:is(.wv2-hist-pick, .wv2-hist-toggle) { height: 32px; margin: -6px 0; }
 	.wv2-hist-toggle .wv2-icon { width: 16px; height: 16px; }
