@@ -159,7 +159,8 @@ WV.drawers = {
  * In a wide window they only move closer together when there is no room (.wv2-tight).
  */
 WV.toolbarMore = {
-	// What stays longest; everything else goes first, from the right
+	// What stays longest; everything else goes first, from the right; before all others 보호, 이동
+	// and 삭제 (.wv2-tab-action-rare): the ☰ to the right of them is needed more often
 	KEEP: ['.wv2-tab-modes', '.wv2-tab-action-primary', '.wv2-tab-action-translate', '.wv2-tab-action-preview', '.wv2-tab-action-talk'],
 	BREADCRUMB_MIN: 140, // px left for the title beside the actions (a phone has none)
 
@@ -192,7 +193,7 @@ WV.toolbarMore = {
 	/** Position in the queue for a place in the toolbar */
 	rank(el, index) {
 		const kept = this.KEEP.findIndex((selector) => el.matches(selector));
-		return kept === -1 ? this.KEEP.length + index : kept;
+		return kept === -1 ? this.KEEP.length + index + (el.matches('.wv2-tab-action-rare') ? 100 : 0) : kept;
 	},
 
 	fit() {

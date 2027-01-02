@@ -1517,6 +1517,7 @@ WV.WikiPageView = class extends WV.PageTools {
 	}
 
 	dispose() {
+		this.disposeTools();
 		this.categories.dispose();
 		this.categoryBar.dispose();
 		this.outline.dispose();

@@ -65,10 +65,11 @@
  * 55-link-priority.js  링크 중요도: links without a Korean page marked in read mode of other Wikipedias' pages
  * 55-new-topic.js   New topic tab (새 주제 links of kowiki): the wiki's new topic tool in an iframe
  * 55-reply.js       [답변] after the comments of discussion pages: the wiki's reply tool in an iframe under the comment
+ * 55-page-marks.js  ☆ (주시) and the bookmark (저장된 항목) in the bar of a page
  * 55-page-tools.js  The bar under the tabs for a wiki page: its own tab and its 역사 tab
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
  * 56-search.js      Search tab (list=search): images, sister projects, making the page that is missing
- * 56-special-lists.js  Often used special pages drawn from the API (주시문서목록, 가리키는문서, 알림)
+ * 56-special-lists.js  Often used special pages drawn from the API (가리키는문서, 알림)
  * 56-special-move.js  특수:이동/문서: a form that moves the page through the API
  * 56-special-revisions.js  What the 역사, 최근 바뀜 and 기여 tabs have in common: users, summaries, tags, 감사 표현 / 편집 취소
  * 56-special-stream.js  What the 최근 바뀜 and the log tabs have in common: loading, 실시간 업데이트, rows grouped
@@ -85,6 +86,8 @@
  * 57-history-actions.js  … undo, rollback, thanks, change tags, hiding revisions, IP addresses of temporary accounts
  * 57-history-page.js  … the page's tools in the bar of the 역사 tab
  * 57-new-pages.js   새 문서 tab: pages just made, what they lack (분류, links to them …), how they begin
+ * 57-saved-pages.js  저장된 항목 tab: the wiki's saved pages and their 모음집
+ * 57-watchlist.js   주시문서에 대한 바뀜 목록 tab: 최근 바뀜 of the watched pages, what was seen, 주시 해제
  * 57-revision-view.js  Diffs from the API; 특수:차이 and 특수:고유링크 of other wikis
  * 58-untitled.js    Untitled tabs (새 페이지, translations), save as (place picker, attribution)
  * 59-cite.js        출처 찾기 tab: footnotes of the linked English article for sentences without a source
@@ -109,7 +112,7 @@
  * 71-notifications.js Notification boxes of the status bar (Echo alerts / notices)
  * 72-preferences.js 파일 → 기본 설정 (AI / 일반 설정, shared with v1)
  * 73-publish.js     일반 문서로 게시 (move a reviewed translation to an article, interwiki)
- * 74-account.js     Account button in the title bar: WikiVault login, own user page, talk page, contributions
+ * 74-account.js     Account button in the title bar: WikiVault login, own user page, talk page, contributions, saved pages, watchlist
  * 75-searchbox.js   Search box in the title bar (autocomplete)
  * 80-shell.js       Full-screen layout, open/close, menu definitions, Ctrl+S
  * 99-bootstrap.js   Startup (must be last)
@@ -243,6 +246,8 @@ WV.CONST = {
 		CHANGES_WIKIDATA: 'wikivault2_changes_wikidata',
 		CHANGES_TAB: 'wikivault2_changes_tab', // wiki -> filter, as the query of 특수:최근바뀜
 		CHANGES_TAB_LIVE: 'wikivault2_changes_tab_live',
+		WATCHLIST_TAB: 'wikivault2_watchlist_tab', // the same of 특수:주시문서목록
+		WATCHLIST_TAB_LIVE: 'wikivault2_watchlist_tab_live',
 		LINKED_TAB_LIVE: 'wikivault2_linked_tab_live',
 		LOG_TAB_LIVE: 'wikivault2_log_tab_live',
 		LOG_TAB_GROUPED: 'wikivault2_log_tab_grouped',
@@ -281,6 +286,8 @@ WV.CONST = {
 		ROUNDS: 5,               // requests of 500 changes at a time when they are sorted out here
 		MAX_ROWS: 1000           // rows a list left open grows to by itself
 	},
+	// 주시문서에 대한 바뀜 목록 tab (57-watchlist.js): far fewer changes than on the whole wiki
+	WATCHLIST_TAB: { LIVE_MS: 15 * 1000, CHECK_MS: 60 * 1000 },
 	// 링크 최근 바뀜 tab (57-linked-changes.js): the wiki makes the whole page for every request
 	LINKED_TAB: { LIVE_MS: 30 * 1000, CHECK_MS: 60 * 1000, MAX_LIMIT: 5000 },
 	// 기록 and 편집 필터 기록 tabs (57-log-tab.js, 57-abuse-log.js)

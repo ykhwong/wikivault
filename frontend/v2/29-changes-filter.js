@@ -1,6 +1,7 @@
 // The filters of the 최근 바뀜 tab (57-changes-tab.js): those of the wiki's own 특수:최근바뀜, and
 // how each is asked for. What list=recentchanges can filter by itself goes in the request
-// (params); the rest is sorted out here from what it answers (matches…).
+// (params); the rest is sorted out here from what it answers (matches…). The tab 주시문서에 대한
+// 바뀜 목록 (57-watchlist.js) has the same filters and one more, asked of list=watchlist (watchParams).
 //
 // Pure functions: nothing here touches mw, the DOM or the network, so
 // frontend/tests/v2/changes-filter.test.js runs this file under Node as it is.
@@ -13,6 +14,12 @@
 WV.changesFilter = (() => {
 	// options: [name, label, explanation, parameter of the wiki's page that hides it, hidden there unless asked for]
 	const GROUPS = [
+		{
+			key: 'watchlistactivity', title: '주시문서 활동', watchlist: true, options: [
+				['unseen', '안 본 바뀜', '문서를 마지막으로 본 뒤의 바뀜'],
+				['seen', '본 바뀜', '']
+			]
+		},
 		{
 			key: 'damaging', title: '기여 품질 예측', scores: true, options: [
 				['likelygood', '양호할 가능성이 매우 높음', '문제가 거의 없는 편집'],
@@ -115,22 +122,43 @@ WV.changesFilter = (() => {
 		return chosen.length && chosen.length < group(key).options.length ? chosen : null;
 	}
 
-	/** The groups a wiki can offer a user. @param {string|null} me the user's name */
-	function groupsFor(wiki, me) {
-		return GROUPS.filter((g) => (!g.scores || THRESHOLDS[wiki]) && (!g.login || me)).map((g) => (g.scores
+	/**
+	 * What the wiki's watchlist shows when nothing was asked for: as the user's preferences say.
+	 * @param {function(string): *} option a preference of the wiki
+	 */
+	function watchDefaults(option) {
+		const on = (name) => !!Number(option(name));
+		const filter = defaults();
+		filter.automated = on('watchlisthidebots') ? ['human'] : [];
+		filter.significance = on('watchlisthideminor') ? ['major'] : [];
+		filter.authorship = on('watchlisthideown') ? ['others'] : [];
+		if (on('watchlisthideanons') !== on('watchlisthideliu')) filter.userExpLevel = [on('watchlisthideanons') ? 'registered' : 'unregistered'];
+		filter.lastRevision = on('extendwatchlist') ? [] : ['latest'];
+		const left = [on('watchlisthidecategorization') && 'categorize', !on('wlshowwikibase') && 'external'];
+		filter.changeType = left.some(Boolean) ? names(group('changeType')).filter((t) => !left.includes(t)) : [];
+		filter.days = nearest(DAYS.map((d) => d[0]), Number(option('watchlistdays')) || Infinity);
+		filter.limit = nearest(LIMITS, Number(option('wllimit')) || 50);
+		filter.grouped = on('usenewrc');
+		return filter;
+	}
+
+	/** The groups a wiki can offer a user. @param {string|null} me the user's name; watchlist: for the watchlist? */
+	function groupsFor(wiki, me, watchlist = false) {
+		return GROUPS.filter((g) => (!g.watchlist || watchlist) && (!g.scores || THRESHOLDS[wiki]) && (!g.login || me)).map((g) => (g.scores
 			? Object.assign({}, g, { options: g.options.filter((o) => THRESHOLDS[wiki][g.key][o[0]]) })
 			: g));
 	}
 
-	const nearest = (list, value) => list.reduce((a, b) => (Math.abs(b - value) < Math.abs(a - value) ? b : a));
+	const nearest = (list, value) => (value === Infinity ? Math.max(...list)
+		: list.reduce((a, b) => (Math.abs(b - value) < Math.abs(a - value) ? b : a)));
 
 	/**
 	 * The filter an address of 특수:최근바뀜 asks for.
 	 * @param {URLSearchParams} query
 	 * @param {string} [sub] 특수:최근바뀜/100
+	 * @param {Object} [filter] what it starts from; it is changed
 	 */
-	function fromQuery(query, sub = '') {
-		const filter = defaults();
+	function fromQuery(query, sub = '', filter = defaults()) {
 		const number = (value) => (value !== null && value !== '' && Number(value) > 0 ? Number(value) : null);
 		GROUPS.forEach((g) => {
 			if (g.options[0][3]) {
@@ -161,8 +189,11 @@ WV.changesFilter = (() => {
 		return filter;
 	}
 
-	/** The same as the query of an address (an object): the wiki's page then shows the same */
-	function toQuery(filter) {
+	/**
+	 * The same as the query of an address (an object): the wiki's page then shows the same.
+	 * whole: also what 특수:최근바뀜 does anyway, for a page that starts from something else
+	 */
+	function toQuery(filter, whole = false) {
 		const query = {};
 		GROUPS.forEach((g) => {
 			const chosen = active(filter, g.key);
@@ -173,7 +204,7 @@ WV.changesFilter = (() => {
 			g.options.forEach(([name, , , param, hidden]) => {
 				let hide = !!chosen && !chosen.includes(name);
 				if (name === 'log' && chosen && chosen.includes('newusers')) hide = false; // or it would hide those, too
-				if (hide !== !!hidden) query[param] = hide ? '1' : '0';
+				if (whole || hide !== !!hidden) query[param] = hide ? '1' : '0';
 			});
 		});
 		if (filter.namespaces.length) {
@@ -235,6 +266,23 @@ WV.changesFilter = (() => {
 			rcexcludeuser: author === 'others' ? me : undefined,
 			// (log entries have no page they could be the latest revision of: they are not left out)
 			rctoponly: only('lastRevision') === 'latest' && types.every((t) => t === 'edit' || t === 'new') ? 1 : undefined
+		};
+	}
+
+	/** The same for list=watchlist, which cannot filter by tag but knows what the user has seen */
+	function watchParams(filter, wiki) {
+		const rc = params(filter, wiki);
+		if (!rc) return null;
+		const activity = active(filter, 'watchlistactivity');
+		const revision = active(filter, 'lastRevision');
+		return {
+			list: 'watchlist',
+			wltype: rc.rctype,
+			wlnamespace: rc.rcnamespace,
+			wlshow: [rc.rcshow, activity && (activity[0] === 'unseen' ? 'unread' : '!unread')].filter(Boolean).join('|') || undefined,
+			wluser: rc.rcuser,
+			wlexcludeuser: rc.rcexcludeuser,
+			wlallrev: revision && revision[0] === 'latest' ? undefined : 1 // without it: log entries, and the latest revision of each page
 		};
 	}
 
@@ -348,7 +396,7 @@ WV.changesFilter = (() => {
 	}
 
 	return {
-		GROUPS, THRESHOLDS, LIMITS, DAYS, defaults, active, groupsFor, fromQuery, toQuery, namespacesOf, params, sifts,
+		GROUPS, THRESHOLDS, LIMITS, DAYS, defaults, watchDefaults, active, groupsFor, fromQuery, toQuery, namespacesOf, params, watchParams, sifts,
 		needsUsers, needsLatest, matches, levels, matchesUser, matchesLatest, newestFirst, groups, summary
 	};
 })();

@@ -47,6 +47,11 @@ WV.ICONS = {
 	// Edit notices (54-edit-notices.js)
 	warning: '<svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 1.5L19.5 18.5H.5zM9 7.5v5h2v-5zM9 14v2h2v-2z" fill="currentColor"/></svg>',
 	trash: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9M7 7v4.5M9 7v4.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	// The marks of a page (55-page-marks.js), as the wiki draws them: empty, and filled when it has them
+	star: '<svg viewBox="0 0 20 20"><path d="M12.9 7H19v1.588l-4.593 3.589L16.5 19h-2L10 15.5 5.5 19h-2l2.092-6.823L1 8.587V7h6.1l1.945-5.995h1.91zM8.6 9H4.5l3.415 2.435-1.289 4.17L10 13l3.373 2.605-1.288-4.17L15.5 9h-4.05L10 4.687z" fill="currentColor"/></svg>',
+	starOn: '<svg viewBox="0 0 20 20"><path d="M12.9 7H19v1.588l-4.593 3.589L16.5 19h-2L10 15.5 5.5 19h-2l2.092-6.823L1 8.587V7h6.1l1.945-5.995h1.91z" fill="currentColor"/></svg>',
+	bookmark: '<svg viewBox="0 0 20 20"><path d="M17 19h-2l-5-5-5 5H3V1h14zM5 16l5-5 5 5V3H5z" fill="currentColor"/></svg>',
+	bookmarkOn: '<svg viewBox="0 0 20 20"><path d="M17 19h-2l-5-5-5 5H3V1h14z" fill="currentColor"/></svg>',
 	lock: '<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	move: '<svg viewBox="0 0 16 16"><path d="M10.5 5V1.5H3v13h7.5V11M6 8h8M11.5 5.5L14 8l-2.5 2.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	chart: '<svg viewBox="0 0 16 16"><path d="M2.5 13.5h11M4 13.5V9M7 13.5V5M10 13.5V7.5M13 13.5V3" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
@@ -200,7 +205,8 @@ WV.Emitter = class {
 };
 
 // App-wide events: 'settings' (key, value), 'tabs' (), 'doc' (page tab's view: it has the page, or a new revision),
-// 'login' (loggedIn: the WikiVault login changed, 24-login.js)
+// 'login' (loggedIn: the WikiVault login changed, 24-login.js), 
+// 'watched' (wiki, title, watched) and 'saved' (): the marks of a page changed (55-page-marks.js)
 WV.events = new WV.Emitter();
 
 // User settings kept in localStorage (per browser)

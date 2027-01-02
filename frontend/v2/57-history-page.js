@@ -126,6 +126,7 @@ WV.HistoryPage = class extends WV.PageTools {
 	}
 
 	dispose() {
+		this.disposeTools();
 		this.token++;
 	}
 };

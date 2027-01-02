@@ -163,6 +163,7 @@ WV.NARROW_CSS = `
 	.wv2-input, .wv2-explorer .wv2-input, .wv2-special-input, .wv2-special-select { height: 36px; }
 	.wv2-button, .wv2-shortdesc .wv2-button { height: 36px; padding: 0 12px; }
 	.wv2-icon-button, .wv2-shortdesc .wv2-icon-button { width: 36px; height: 36px; }
+	#wv2-root .wv2-wl-star, #wv2-root .wv2-saved-marks .wv2-wl-star { width: 36px; height: 32px; }
 	.wv2-check, .wv2-special-check, .wv2-switch, .wv2-create-page { min-height: 36px; }
 	.wv2-missing-others .wv2-link-button, .wv2-missing-uploads a { line-height: 32px; }
 	.wv2-sister-links .wv2-link-button, .wv2-sister-title { line-height: 32px; }

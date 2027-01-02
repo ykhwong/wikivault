@@ -1,7 +1,7 @@
 // The tools of a wiki page in the bar under the tabs, the same in the page's own tab
 // (55-wiki-page.js) and in its 역사 tab (57-history-page.js): 읽기 / 원본 편집 / 시각 편집,
-// 번역 or 출처 찾기, 일반 문서로 게시, languages, 기여, 토론, 역사, 가리키는 문서, ☰, 보호,
-// 이동, 삭제.
+// 번역 or 출처 찾기, 일반 문서로 게시, languages, 기여, 토론, 역사, 가리키는 문서, 주시 (☆),
+// 저장된 항목 (55-page-marks.js), 보호, 이동, 삭제, ☰.
 //
 // Which of them show is a matter of the page and the user's rights on it (this.doc, as
 // read() of 26-spaces.js gives it): updateTools() once it is known. The dialogs
@@ -48,7 +48,7 @@ WV.PageTools = class {
 		// Delete dialog (design §7.2, 69-delete.js); shown once the page is known to exist
 		this.deleteButton = WV.h('button', {
 			type: 'button',
-			class: 'wv2-tab-action',
+			class: 'wv2-tab-action wv2-tab-action-rare',
 			title: '삭제 / 빠른 삭제 요청',
 			'aria-label': '삭제',
 			hidden: true,
@@ -57,7 +57,7 @@ WV.PageTools = class {
 		// Protect dialog (69-protect.js); shown only to users who may protect the page
 		this.protectButton = WV.h('button', {
 			type: 'button',
-			class: 'wv2-tab-action',
+			class: 'wv2-tab-action wv2-tab-action-rare',
 			title: '보호 설정',
 			'aria-label': '보호',
 			hidden: true,
@@ -82,6 +82,7 @@ WV.PageTools = class {
 		});
 		// 특수:이동/문서; shown only for existing pages the user may move
 		this.moveLink = this.movePageLink();
+		this.marks = new WV.PageMarks(this); // ☆ and the bookmark
 		// Other-language count and (outside kowiki) the Korean page and the translation
 		// priority, as in the explorer
 		this.langsEl = WV.h('span', { class: 'wv2-explorer-meta wv2-tab-langs' });
@@ -109,7 +110,12 @@ WV.PageTools = class {
 			this.specialLink('Whatlinkshere', '가리키는 문서', '이 문서를 가리키는 문서',
 				WV.wikiUrl(this.wiki, 'Special:WhatLinksHere/' + this.pageTitle),
 				(link, title) => WV.linksHere.toggle(link, this.wiki, title)),
-			// ☰: 위키백과에서 열기, 위키데이터에서 보기, searches elsewhere (52-wiki-html.js)
+			this.marks.watchButton,
+			this.marks.saveButton,
+			this.protectButton,
+			this.moveLink,
+			this.deleteButton,
+			// ☰, always the last one: 위키백과에서 열기, 위키데이터에서 보기, searches elsewhere (52-wiki-html.js)
 			WV.wikiHtml.pageMenu(this.wiki, () => {
 				const title = this.doc ? this.doc.title : this.pageTitle;
 				return { title, text: this.shownTitle() || title };
@@ -120,10 +126,7 @@ WV.PageTools = class {
 				{ label: '이 문서의 기록', run: () => WV.special.openLog(this.wiki, this.doc ? this.doc.title : this.pageTitle) },
 				{ label: '링크된 문서의 최근 바뀜', run: () => WV.special.openAbout(this.wiki, 'Recentchangeslinked', this.doc ? this.doc.title : this.pageTitle) },
 				'-'
-			]),
-			this.protectButton,
-			this.moveLink,
-			this.deleteButton
+			])
 		];
 	}
 
@@ -133,6 +136,11 @@ WV.PageTools = class {
 	}
 
 	protectionChanged() {}
+
+	/** For dispose() of the tab */
+	disposeTools() {
+		if (this.marks) this.marks.dispose();
+	}
 
 	modeButton(mode, label) {
 		return WV.h('button', {
@@ -166,7 +174,7 @@ WV.PageTools = class {
 	/** The move icon: 특수:이동/문서 as a tab (56-special-move.js) */
 	movePageLink() {
 		return WV.h('a', {
-			class: 'wv2-tab-action wv2-tab-action-icon',
+			class: 'wv2-tab-action wv2-tab-action-icon wv2-tab-action-rare',
 			href: WV.wikiUrl(this.wiki, 'Special:MovePage/' + this.pageTitle),
 			title: '문서 이동',
 			'aria-label': '이동',
@@ -204,6 +212,7 @@ WV.PageTools = class {
 			this.contribsLink.title = this.pageUser + ' 사용자의 기여';
 		}
 		this.updateTalkLink();
+		this.marks.update();
 		// The template, or (사용자:이름/WikiVault/…) v1's publish summary in the history
 		this.publishButton.hidden = true;
 		WV.publish.applies(this).then((shown) => {

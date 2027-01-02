@@ -5,8 +5,8 @@
 //
 //   logged out of the wiki   "로그인", a link to the wiki's login page in a new browser tab
 //   logged in to the wiki    the user name and a menu: WikiVault login or logout, and the
-//                            user's own page, talk page and contributions on kowiki, which
-//                            need no WikiVault login. A dot on the icon: not logged in to
+//                            user's own page, talk page, contributions, saved pages and
+//                            watchlist on kowiki, which need no WikiVault login. A dot on the icon: not logged in to
 //                            WikiVault. It is only a hint, as much works without it.
 //
 // Temporary accounts have a name and pages of their own, but no OAuth: they get the wiki's
@@ -64,7 +64,7 @@ WV.account = {
 
 	/** For WV.popupMenu */
 	entries() {
-		return [...this.loginEntries(), '-', ...this.pageEntries(), ...this.logoutEntries()];
+		return [...this.loginEntries(), '-', ...this.pageEntries(), ...this.listEntries(), ...this.logoutEntries()];
 	},
 
 	loginEntries() {
@@ -106,6 +106,14 @@ WV.account = {
 				run: () => WV.special.openAbout(wiki, 'Contributions', name)
 			}
 		];
+	},
+
+	/** What the wiki keeps for the user (57-saved-pages.js, 57-watchlist.js); temporary accounts have neither */
+	listEntries() {
+		if (!mw.user.isNamed()) return [];
+		const wiki = WV.CONST.HOME_WIKI;
+		const list = (label, real) => ({ label, href: WV.wikiUrl(wiki, 'Special:' + real), run: () => WV.special.openPage(wiki, real) });
+		return ['-', list('저장된 항목', 'Saved'), list('주시문서에 대한 바뀜 목록', 'Watchlist')];
 	},
 
 	/** For the ☰ of a phone (sheetExtras, 80-shell.js): the entries folded under the name */

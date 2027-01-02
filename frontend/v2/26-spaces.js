@@ -83,7 +83,7 @@ WV.WikiSpace = class {
 			clprop: text ? 'hidden' : undefined,
 			cllimit: text ? 'max' : undefined,
 			rvslots: text ? 'main' : undefined,
-			inprop: 'protection|associatedpage|talkid|subjectid',
+			inprop: 'protection|watched|associatedpage|talkid|subjectid',
 			intestactions: 'edit|create|move|protect|delete',
 			meta: 'userinfo',
 			curtimestamp: 1,
@@ -110,6 +110,7 @@ WV.WikiSpace = class {
 			protection: page.protection || [],
 			actions,
 			redirect: !!page.redirect,
+			watched: !!page.watched, // by the user
 			associated: page.associatedpage
 				? { title: page.associatedpage, talk: !isTalk, exists: !!(isTalk ? page.subjectid : page.talkid) }
 				: null,

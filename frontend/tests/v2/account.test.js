@@ -41,7 +41,10 @@ function setup({ user = 'Tester', named = !!user, session = false, login = async
 		uri: { wiki: (wiki, title) => 'wiki://' + wiki + '/' + title },
 		wikiUrl: (wiki, title) => 'https://' + wiki + '/' + title,
 		redirects: { open: (uri) => log.push('open ' + uri) },
-		special: { openAbout: (...args) => log.push('about ' + args.join(' ')) }
+		special: {
+			openAbout: (...args) => log.push('about ' + args.join(' ')),
+			openPage: (...args) => log.push('page ' + args.join(' '))
+		}
 	};
 	const mw = {
 		config: { get: (k) => ({ wgUserName: user, wgFormattedNamespaces: { 2: '사용자', 3: '사용자토론' } })[k] },
@@ -59,6 +62,7 @@ function setup({ user = 'Tester', named = !!user, session = false, login = async
 
 const labels = (entries) => entries.map((e) => (e === '-' ? '-' : e.label));
 const PAGES = ['사용자 문서', '토론', '기여'];
+const LISTS = ['-', '저장된 항목', '주시문서에 대한 바뀜 목록']; // not for temporary accounts
 
 test('logged out of the wiki: a link to its login page in a new browser tab', () => {
 	const { account } = setup({ user: null });
@@ -75,7 +79,7 @@ test('without a WikiVault login: a dot, the login first, and the pages all the s
 	await null; await null;
 	assert.equal(account.dot.hidden, false);
 	assert.match(button.attributes['aria-label'], /Tester · WikiVault에 로그인하지 않음/);
-	assert.deepEqual(labels(account.entries()), ['WikiVault 로그인', '-', ...PAGES]);
+	assert.deepEqual(labels(account.entries()), ['WikiVault 로그인', '-', ...PAGES, ...LISTS]);
 });
 
 test('with a WikiVault login: no dot, and the logout; the button follows it', async () => {
@@ -84,7 +88,7 @@ test('with a WikiVault login: no dot, and the logout; the button follows it', as
 	await null; await null;
 	assert.equal(account.dot.hidden, true);
 	const entries = account.entries();
-	assert.deepEqual(labels(entries), ['WikiVault 로그인됨', '-', ...PAGES, '-', 'WikiVault 로그아웃']);
+	assert.deepEqual(labels(entries), ['WikiVault 로그인됨', '-', ...PAGES, ...LISTS, '-', 'WikiVault 로그아웃']);
 	assert.equal(entries[0].enabled, false);
 	entries.at(-1).run();
 	assert.equal(account.dot.hidden, false);
@@ -106,6 +110,14 @@ test('the pages are those of kowiki, as tabs and as links', () => {
 		['https://kowiki/사용자:A?B', 'https://kowiki/사용자토론:A?B', 'https://kowiki/Special:Contributions/A?B']);
 	pages.forEach((p) => p.run());
 	assert.deepEqual(log, ['open wiki://kowiki/사용자:A?B', 'open wiki://kowiki/사용자토론:A?B', 'about kowiki Contributions A?B']);
+});
+
+test('the saved pages and the watchlist: tabs of kowiki', () => {
+	const { account, log } = setup();
+	const lists = account.listEntries().slice(1);
+	assert.deepEqual(lists.map((p) => p.href), ['https://kowiki/Special:Saved', 'https://kowiki/Special:Watchlist']);
+	lists.forEach((p) => p.run());
+	assert.deepEqual(log, ['page kowiki Saved', 'page kowiki Watchlist']);
 });
 
 test('login: the popup at once, then what came of it', async () => {

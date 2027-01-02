@@ -8,14 +8,15 @@
 //   history  역사/문서 of every wiki (57-history.js). action=history may be framed only
 //          logged out; drawn from the API it is the same for everybody, and fills the 개요.
 //   changes  최근바뀜 of every wiki (57-changes-tab.js), with the filters of the wiki's own page
+//   watchlist  주시문서목록 of every wiki (57-watchlist.js): the same for the pages the user watches
+//   saved  Saved, 저장된 항목 (57-saved-pages.js)
 //   linked  링크최근바뀜 of every wiki (57-linked-changes.js): the same for the pages linked from one
 //   log    기록 of every wiki (57-log-tab.js), with the search of the wiki's own page and more
 //   abuselog  편집필터기록 and 편집필터기록/번호 of every wiki (57-abuse-log.js)
 //   contribs  기여 of every wiki (57-contributions.js), with the search and the links of the wiki's own page
 //   revision  차이/… and 고유링크/… of other wikis (57-revision-view.js)
 //   newpages  새문서 of every wiki (57-new-pages.js)
-//   list   often used ones drawn from the API (56-special-lists.js): 주시문서목록,
-//          가리키는문서, 알림
+//   list   often used ones drawn from the API (56-special-lists.js): 가리키는문서, 알림
 //   move   이동/문서: a form that moves the page through the API (56-special-move.js)
 //   html   any other one on kowiki: its HTML is fetched (same origin; the header only
 //          stops framing, not reading) and its content put in the tab. The page's own
@@ -49,12 +50,15 @@ WV.special = {
 
 	// Pages with a class of their own, which is made with (view, parts) like the rest: canonical name -> WV.…
 	VIEWS: {
-		Recentchanges: 'ChangesView', Recentchangeslinked: 'LinkedChangesView', Contributions: 'ContribsView', Log: 'LogView', AbuseLog: 'AbuseLogView', Newpages: 'NewPagesView'
+		Recentchanges: 'ChangesView', Recentchangeslinked: 'LinkedChangesView', Contributions: 'ContribsView', Log: 'LogView', AbuseLog: 'AbuseLogView', Newpages: 'NewPagesView',
+		Watchlist: 'WatchlistView', Saved: 'SavedView'
 	},
 
 	/** The class that draws the page, or null */
 	viewOf(parts) {
 		if (parts.real === 'AbuseLog' && !/^\d*$/.test(parts.sub)) return null; // 편집필터기록/hide: a form
+		if (parts.real === 'Watchlist' && parts.sub) return null; // 주시문서목록/edit, /raw, /clear: forms
+		if (parts.real === 'Saved' && (parts.query.has('limport') || parts.query.has('lexport'))) return null; // a list somebody shared
 		return WV[this.VIEWS[parts.real]] || null;
 	},
 
@@ -180,6 +184,12 @@ WV.special = {
 		const uri = question ? this.uri(wiki, real, '', { target: title }) : this.uri(wiki, real, title);
 		if (from) WV.tabs.openLink(uri, from, false);
 		else WV.tabs.open(uri);
+	},
+
+	/** A special page that is about the user or the whole wiki, as a tab: 'Saved', 'Watchlist' */
+	async openPage(wiki, real) {
+		await this.aliases(wiki).catch(() => {});
+		WV.tabs.open(this.uri(wiki, real));
 	},
 
 	/** What was done to a page (moves, deletions, protection …) as a tab: 특수:기록?page=… */

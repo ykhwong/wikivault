@@ -660,6 +660,7 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 #wv2-root a.wv2-tab-action.wv2-tab-action-none { color: var(--wv2-fg-muted); } /* 토론 of a page that has none yet */
 .wv2-tab-action:disabled { opacity: 0.45; cursor: default; }
 .wv2-tab-action.wv2-selected { color: var(--wv2-current-fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--wv2-accent); }
+.wv2-tab-mark[aria-pressed="true"] { color: var(--wv2-accent); } /* ★ and the filled bookmark (55-page-marks.js) */
 .wv2-tab-action.wv2-open { background: var(--wv2-hover-bg); } /* ☰ of a page tab while its menu is open */
 .wv2-tab-action-primary { background: var(--wv2-selection-bg) !important; color: var(--wv2-selection-fg) !important; }
 .wv2-tab-action-primary:not(:disabled):hover { filter: brightness(1.1); }
@@ -1487,6 +1488,7 @@ ${WV.SECTION_ICON_CSS}
 	.wv2-hist-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 	.wv2-hist-tools { grid-area: 3 / 2 / auto / 4; margin-right: -10px; white-space: normal; } /* (the space after the last one needs no room) */
 	.wv2-hist-tools > :is(.wv2-link-button, .wv2-hist-thanked), .wv2-hist-narrow > * { display: inline-block; margin: 0 10px 0 0 !important; }
+	#wv2-root .wv2-hist-tools > .wv2-wl-star { margin: 0 8px 0 0; }
 	.wv2-hist-size { grid-area: 3 / 4 / auto / -1; font-size: 12px; }
 	.wv2-hist-changes { grid-row: 4; padding-left: 8px; }
 	.wv2-hist-links, .wv2-hist-user .wv2-hist-talk { display: none; }
@@ -1581,6 +1583,31 @@ ${WV.SECTION_ICON_CSS}
 	.wv2-rc-row > .wv2-hist-changes { grid-row: 4; padding-left: 8px; }
 }
 .wv2-uc-head ~ .wv2-search-info:empty { display: none; }
+/* 주시문서에 대한 바뀜 목록 (57-watchlist.js): a dot before what was not seen, ★ at the end of the row */
+.wv2-wl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; font-size: 13px; }
+.wv2-wl-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--wv2-accent); vertical-align: 1px; }
+.wv2-wl-dot[hidden] { display: none; }
+.wv2-wl-unseen > .wv2-rc-title a { font-weight: 600; }
+#wv2-root .wv2-wl-star { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--wv2-fg-muted); vertical-align: -4px; cursor: pointer; }
+#wv2-root .wv2-wl-star[aria-pressed="true"] { color: var(--wv2-accent); }
+#wv2-root .wv2-wl-star:not(:disabled):hover { color: var(--wv2-fg); }
+.wv2-wl-star:disabled { opacity: 0.45; cursor: default; }
+.wv2-wl-star .wv2-icon { width: 14px; height: 14px; }
+/* 저장된 항목 (57-saved-pages.js): picture, title and what it is, 모음집 and bookmark */
+.wv2-log-quick[hidden] { display: none; }
+.wv2-saved { margin: 0 0 16px; padding: 0; list-style: none; }
+.wv2-saved li { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 4px; border-bottom: 1px solid var(--wv2-border); }
+.wv2-saved li:hover { background: var(--wv2-hover-bg); }
+.wv2-saved-picture { flex: none; display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: var(--wv2-radius); overflow: hidden; background: var(--wv2-hover-bg); color: var(--wv2-fg-muted); }
+.wv2-saved-picture img { width: 100%; height: 100%; object-fit: cover; }
+.wv2-saved-text { flex: 1; min-width: 0; }
+.wv2-saved-title { font-size: 15px; overflow-wrap: anywhere; }
+.wv2-saved-title .wv2-sp-muted { font-size: 13px; }
+.wv2-saved-about { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv2-saved-marks { flex: none; display: inline-flex; align-items: center; }
+#wv2-root .wv2-saved-marks .wv2-wl-star { width: 28px; height: 28px; }
+.wv2-saved-marks .wv2-icon { width: 16px; height: 16px; }
+.wv2-saved-gone > :not(.wv2-saved-marks) { opacity: 0.5; }
 /* 기여 tab (57-contributions.js): arrow, 차이 역사, time, page, change, (address,) summary */
 .wv2-uc-head { display: flex; align-items: flex-start; gap: 12px; }
 .wv2-uc-head h1 { flex: 1; min-width: 0; overflow-wrap: anywhere; }

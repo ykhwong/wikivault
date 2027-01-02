@@ -19,14 +19,17 @@
 WV.ChangesView = class extends WV.StreamList {
 	static get NOUN() { return '바뀜'; }
 	static get LIVE_KEY() { return WV.CONST.STORAGE_KEYS.CHANGES_TAB_LIVE; }
+	static get FILTER_KEY() { return WV.CONST.STORAGE_KEYS.CHANGES_TAB; }
+	static get PAGE() { return 'Recentchanges'; }
 	static get TIMES() { return WV.CONST.CHANGES_TAB; }
+	static get DEFAULTS_HELP() { return '봇, 분류 차이, 위키데이터 편집만 뺀 처음 상태로'; }
 
 	constructor(view, parts) {
 		super(view, parts);
 		const query = parts.query.toString();
 		this.remembers = !query && !parts.sub;
-		const kept = this.remembers && WV.storage.get(WV.CONST.STORAGE_KEYS.CHANGES_TAB, {})[this.wiki];
-		this.filter = WV.changesFilter.fromQuery(new URLSearchParams(kept || query), parts.sub);
+		const kept = this.remembers && WV.storage.get(this.constructor.FILTER_KEY, {})[this.wiki];
+		this.filter = WV.changesFilter.fromQuery(new URLSearchParams(kept || query), parts.sub, this.defaults());
 		this.users = new Map();   // name -> { editcount, registration }
 		this.ready = null;        // promise: what is asked once for the tab
 	}
@@ -85,6 +88,16 @@ WV.ChangesView = class extends WV.StreamList {
 		this.load(true);
 	}
 
+	/** The filter to start from */
+	defaults() {
+		return WV.changesFilter.defaults();
+	}
+
+	/** The filter as the query of the wiki's page (an object) */
+	toQuery() {
+		return WV.changesFilter.toQuery(this.filter);
+	}
+
 	/** The groups of filters this user is offered on this wiki */
 	groups() {
 		return WV.changesFilter.groupsFor(this.wiki, this.me);
@@ -92,27 +105,27 @@ WV.ChangesView = class extends WV.StreamList {
 
 	/** The same list on the wiki itself. @param {URLSearchParams} query */
 	wikiUrl(query) {
-		return WV.special.url(this.wiki, { base: WV.special.title(this.wiki, 'Recentchanges'), query });
+		return WV.special.url(this.wiki, { base: WV.special.title(this.wiki, this.constructor.PAGE), query });
 	}
 
 	/** Remembers the filter, and shows what is set */
 	filterChanged() {
 		const F = WV.changesFilter;
-		const query = new URLSearchParams(F.toQuery(this.filter));
+		const query = new URLSearchParams(this.toQuery());
 		if (this.remembers) {
-			const key = WV.CONST.STORAGE_KEYS.CHANGES_TAB;
+			const key = this.constructor.FILTER_KEY;
 			WV.storage.set(key, Object.assign({}, WV.storage.get(key, {}), { [this.wiki]: query.toString() }));
 		}
 		this.view.setOpenUrl(this.wikiUrl(query));
 		const parts = F.summary(this.filter, this.groups(), (id) => this.spaceName(id));
 		if (this.filter.tag) parts.push({ key: 'tag', text: '태그: ' + (this.tagText(this.filter.tag) || this.filter.tag) });
-		const start = F.defaults();
+		const start = this.defaults();
 		const keys = F.GROUPS.map((g) => g.key).concat('namespaces', 'tag');
 		const changed = keys.some((key) => String(this.filter[key]) !== String(start[key]));
 		this.summaryEl.replaceChildren(
 			...parts.map(({ key, text }) => this.chip(text,
 				() => this.setFilter(key === 'tag' ? { tag: '' } : key === 'namespaces' ? { namespaces: [], invert: false, associated: false } : { [key]: [] }))),
-			changed ? this.action('기본 필터로', '봇, 분류 차이, 위키데이터 편집만 뺀 처음 상태로',
+			changed ? this.action('기본 필터로', this.constructor.DEFAULTS_HELP,
 				() => this.setFilter(Object.fromEntries(keys.concat('invert', 'associated').map((key) => [key, start[key]])))) : '');
 	}
 
@@ -173,10 +186,15 @@ WV.ChangesView = class extends WV.StreamList {
 		return { list: (res.query && res.query.recentchanges) || [], next: res.continue || null, now: res.curtimestamp };
 	}
 
+	/** The filter as far as it is for sift(): a list may leave out what the wiki has sorted out */
+	sifted() {
+		return this.filter;
+	}
+
 	/** Those of a list that match, each only once */
 	async sift(list) {
 		const F = WV.changesFilter;
-		const filter = this.filter;
+		const filter = this.sifted();
 		// (no title: hidden by an administrator)
 		let found = this.unseen(list).filter((c) => c.title && F.matches(c, filter, this.wiki));
 		if (F.needsUsers(filter)) {
@@ -236,7 +254,7 @@ WV.ChangesView = class extends WV.StreamList {
 	}
 
 	sifts() {
-		return WV.changesFilter.sifts(this.filter);
+		return WV.changesFilter.sifts(this.sifted());
 	}
 
 	oldest() {

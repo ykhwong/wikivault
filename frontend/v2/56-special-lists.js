@@ -1,8 +1,7 @@
 // Often used special pages drawn from the API (56-special.js picks them):
-//   주시문서목록 list=watchlist
 //   가리키는문서 list=backlinks / embeddedin / imageusage
 //   알림 meta=notifications
-// (최근바뀜, 새문서, 기여, 기록 and 편집필터기록 have tabs with more to them: 57-*.js)
+// (최근바뀜, 주시문서목록, Saved, 새문서, 기여, 기록 and 편집필터기록 have tabs with more to them: 57-*.js)
 // Each tab says at the top that it is a simple view, with a link to the full page
 // in a new browser tab. Rows link to page tabs, diff tabs (특수:차이, framed) and
 // contribution tabs (57-contributions.js).
@@ -229,69 +228,6 @@ WV.SpecialList = class {
 		}, () => {});
 		return el;
 	}
-};
-
-// --- 주시문서목록 ---
-
-WV.specialLists.changeRow = (c, L) => {
-	const row = WV.h('li');
-	row.append(L.time(c.timestamp), ' ');
-	if (c.type === 'log') {
-		row.append(WV.h('span', { class: 'wv2-sp-muted' }, '(기록: ' + c.logtype + '/' + c.logaction + ')'), ' ');
-	} else {
-		row.append('(', c.type === 'new' ? WV.h('span', { class: 'wv2-sp-muted' }, '차이') : L.diff(c.revid, c.old_revid), ') ');
-	}
-	row.append(...L.flags([
-		c.type === 'new' && ['새', '새 문서'],
-		c.minor && ['잔', '사소한 편집'],
-		c.bot && ['봇', '봇 편집']
-	]), ' ');
-	row.append(L.page(c.title));
-	if (c.type !== 'log' && typeof c.newlen === 'number') {
-		row.append(L.sep(), L.size(c.newlen - (c.oldlen || 0)));
-	}
-	row.append(L.sep(), L.user(c.user), ' ');
-	const comment = L.comment(c.parsedcomment);
-	if (comment) row.append(comment);
-	return row;
-};
-
-WV.specialLists.defs.Watchlist = {
-	needsLogin: true,
-	initial: (parts) => ({
-		namespace: parts.query.get('namespace') || '',
-		hidebots: true,
-		hideminor: false
-	}),
-	heading: () => '주시문서 목록',
-	controls: (L) => [
-		L.namespaceSelect(L.state.namespace, (v) => {
-			L.state.namespace = v;
-			L.reload();
-		}),
-		L.checkbox('봇 숨기기', L.state.hidebots, (v) => {
-			L.state.hidebots = v;
-			L.reload();
-		}),
-		L.checkbox('사소한 편집 숨기기', L.state.hideminor, (v) => {
-			L.state.hideminor = v;
-			L.reload();
-		})
-	],
-	params: (L) => {
-		const s = L.state;
-		return {
-			list: 'watchlist',
-			wlprop: 'ids|title|flags|user|parsedcomment|timestamp|sizes|loginfo',
-			wltype: 'edit|new|log',
-			wllimit: 50,
-			wlshow: [s.hidebots && '!bot', s.hideminor && '!minor'].filter(Boolean).join('|') || undefined,
-			wlnamespace: s.namespace || undefined
-		};
-	},
-	items: (res) => res.query && res.query.watchlist,
-	rowTime: (c) => c.timestamp,
-	row: WV.specialLists.changeRow
 };
 
 // --- 가리키는문서 ---
