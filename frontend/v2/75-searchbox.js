@@ -4,7 +4,10 @@
 // user's 환경 설정 → 검색 완성 (cirrussearch-pref-completion-profile), each with its
 // image, short description and the redirect it was found by ("X에서 넘어옴").
 // Nothing opens while typing. Enter on a suggestion opens it; Enter on the typed text
-// opens that page when it exists (redirects followed), else the search tab (56-search.js).
+// opens that page when it exists (redirects followed; upper and lower case aside, as the
+// wiki's own 보기 does), a user page also when it does not (52-missing-user.js says whether
+// there is such a user), else the search tab (56-search.js).
+// A namespace may be typed by any of its names: 사:A and User:A search for 사용자:A.
 // Each suggestion also shows, as v1 did, in how many other languages it exists, and
 // outside kowiki whether kowiki has it and its translation priority: the explorer's
 // marks (65-explorer.js langParts, sharing its cache). The ko mark opens the Korean page.
@@ -58,16 +61,17 @@ WV.searchbox = {
 			this.show([]);
 			return;
 		}
-		const [pages, missing] = await Promise.all([
+		const [pages, missing, local] = await Promise.all([
 			WV.searchbox.complete(wiki, query, { limit: this.LIMIT, ns: 0, details: true }).catch((e) => {
 				console.warn('WikiVault v2: completion search failed', e);
 				return [];
 			}),
-			this.creatable(wiki, query)
+			this.creatable(wiki, query),
+			this.localQuery(wiki, query)
 		]);
 		if (token !== this.token) return; // a newer query is on its way
 		this.show(pages.map((p) => Object.assign({ kind: 'page' }, p))
-			.concat([{ kind: 'search', title: query }])
+			.concat([{ kind: 'search', title: local }])
 			.concat(missing ? [{ kind: 'create', title: missing.title, canCreate: missing.canCreate }] : []), wiki);
 		this.annotate(token, wiki, this.items);
 	},
@@ -112,6 +116,27 @@ WV.searchbox = {
 			if (e.target.closest('button')) this.close();
 		}, true);
 		return slot;
+	},
+
+	/**
+	 * The query with its namespace by the wiki's own name (WV.searchText.localQuery). Every
+	 * wiki has its own names and aliases (siteinfo). Some have two names for users, by the
+	 * user's gender (Benutzer / Benutzerin): only the wiki can tell which one it is.
+	 */
+	async localQuery(wiki, query) {
+		if (!query.includes(':')) return query;
+		try {
+			const table = await WV.wiki.table(wiki);
+			const local = WV.searchText.localQuery(query, table);
+			if (WV.wiki.isHome(wiki) || ![2, 3].includes(WV.titlePath.splitTitle(local, table).ns.id)) return local;
+			const res = await WV.wiki.call(WV.wiki.api(wiki).get({ action: 'query', titles: local, formatversion: 2 }));
+			const page = res.query && res.query.pages && res.query.pages[0];
+			if (!page || page.invalid) return local;
+			return page.title.slice(0, page.title.indexOf(':')) + local.slice(local.indexOf(':'));
+		} catch (e) {
+			console.warn('WikiVault v2: namespaces not loaded', e);
+			return query;
+		}
 	},
 
 	/** The user's 검색 완성 preference (completion profile), or null for the wiki's default */
@@ -281,7 +306,7 @@ WV.searchbox = {
 		else WV.tabs.open(item.kind === 'search' ? WV.searchUri(wiki, item.title) : WV.uri.wiki(wiki, item.title));
 	},
 
-	// Enter on the typed text: the page itself if it exists, else a search
+	// Enter on the typed text: the page itself if it exists, a user page in any case, else a search
 	async go(query) {
 		if (!query) return;
 		const wiki = this.wiki;
@@ -298,10 +323,28 @@ WV.searchbox = {
 			if (page && !page.missing && !page.invalid) title = page.title;
 			// Special pages are "missing" but real: open them as they are
 			if (page && page.special) title = page.title;
+			if (page && page.missing && !page.invalid && !title) {
+				title = page.ns === 2 ? page.title : await this.nearMatch(wiki, query);
+			}
 		} catch (e) {
 			console.warn('WikiVault v2: title lookup failed', e);
 		}
-		WV.tabs.open(title ? WV.uri.wiki(wiki, title) : WV.searchUri(wiki, query));
+		WV.tabs.open(title ? WV.uri.wiki(wiki, title) : WV.searchUri(wiki, await this.localQuery(wiki, query)));
+	},
+
+	/** The page the wiki's own 보기 goes to for a title that is written otherwise ("ALBERT einstein"), or null */
+	async nearMatch(wiki, query) {
+		const res = await WV.wiki.call(WV.wiki.api(wiki).get({
+			action: 'query',
+			generator: 'search',
+			gsrwhat: 'nearmatch',
+			gsrsearch: query,
+			gsrlimit: 1,
+			redirects: 1,
+			formatversion: 2
+		}));
+		const page = res.query && res.query.pages && res.query.pages[0];
+		return page && !page.missing && !page.invalid ? page.title : null;
 	},
 
 	close() {

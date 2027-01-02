@@ -149,7 +149,10 @@ WV.NARROW_CSS = `
 	.wv2-input, .wv2-explorer .wv2-input, .wv2-special-input, .wv2-special-select { height: 36px; }
 	.wv2-button, .wv2-shortdesc .wv2-button { height: 36px; padding: 0 12px; }
 	.wv2-icon-button, .wv2-shortdesc .wv2-icon-button { width: 36px; height: 36px; }
-	.wv2-check, .wv2-special-check { min-height: 36px; }
+	.wv2-check, .wv2-special-check, .wv2-switch, .wv2-create-page { min-height: 36px; }
+	.wv2-sister-links .wv2-link-button, .wv2-sister-title { line-height: 32px; }
+	.wv2-sister-jump { line-height: 32px; }
+	.wv2-sister-all { min-height: 32px; }
 	.wv2-topviewed-table :is(th, td) { padding-top: 9px; padding-bottom: 9px; }
 	:is(.wv2-check, .wv2-special-check) input { width: 18px; height: 18px; }
 	.wv2-seg-button { height: 40px; }

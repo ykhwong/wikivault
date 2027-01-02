@@ -200,6 +200,14 @@ WV.settings = {
 		WV.storage.set(WV.CONST.STORAGE_KEYS.WORD_WRAP, !!value);
 		WV.events.emit('settings', 'wordWrap', !!value);
 	},
+	// 그림 표시 in search tabs (56-search.js)
+	get searchImages() {
+		return WV.storage.get(WV.CONST.STORAGE_KEYS.SEARCH_IMAGES, true);
+	},
+	set searchImages(value) {
+		WV.storage.set(WV.CONST.STORAGE_KEYS.SEARCH_IMAGES, !!value);
+		WV.events.emit('settings', 'searchImages', !!value);
+	},
 	// 구문 강조 (CodeMirror) in source editors: off unless turned on (53-source-editor.js)
 	get syntaxHighlight() {
 		return WV.storage.get(WV.CONST.STORAGE_KEYS.SYNTAX_HIGHLIGHT, false);

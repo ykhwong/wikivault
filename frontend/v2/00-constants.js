@@ -26,6 +26,7 @@
  * 29-cite-text.js   Sentences without a source in a Korean page, putting footnotes behind them (pure; tested)
  * 29-page-info.js   Lines of 문서 정보, addresses of the XTools API (pure; tested)
  * 29-recent-changes.js  Rows of the 최근 바뀜 sidebar, most viewed articles (pure; tested)
+ * 29-search-text.js  Words of a search: its namespace in the wiki's own name, results of sister projects (pure; tested)
  * 29-short-desc-text.js  {{Short description}} in wikitext, edit summaries (pure; tested)
  * 29-supplement-text.js  Putting translated additions into a Korean page: places, footnotes, categories (pure; tested)
  * 29-welcome-cards.js  What the cards of the welcome tab show: pages, sentences, drafts (pure; tested)
@@ -43,6 +44,7 @@
  * 52-category-list.js  Members of category pages (하위 분류 / 문서 / 미디어) under their text
  * 52-file-media.js  File pages (파일:): the file itself above the text, Commons' description for shared files
  * 52-global-user.js  User pages a wiki has not itself: Meta's global one, as the wiki shows it
+ * 52-missing-user.js  User pages that do not exist: whether the account does, a button that makes the page
  * 52-short-desc.js  짧은 설명 under the title of a page tab: Wikidata's (enwiki: the page's), edited in place
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab
  * 53-source-editor.js  Wikitext editor (the wiki's CodeMirror, or a textarea)
@@ -55,7 +57,7 @@
  * 55-new-topic.js   New topic tab (새 주제 links of kowiki): the wiki's new topic tool in an iframe
  * 55-reply.js       [답변] after the comments of discussion pages: the wiki's reply tool in an iframe under the comment
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
- * 56-search.js      Search tab (list=search)
+ * 56-search.js      Search tab (list=search): images, sister projects, making the page that is missing
  * 56-special-lists.js  Often used special pages drawn from the API (최근바뀜, 기여, 기록, 알림 …)
  * 56-special-move.js  특수:이동/문서: a form that moves the page through the API
  * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
@@ -139,6 +141,8 @@ WV.CONST = {
 	//   elsewhere the short description is the Wikidata item's.
 	// visual: namespaces whose pages can be edited in the visual editor too, as on the wiki
 	//   itself (its wgVisualEditorConfig.namespaces); 54-visual-other-wiki.js. kowiki needs none.
+	// searchMedia: false = no 멀티미디어 among the sister projects of a search (56-search.js),
+	//   as the wiki itself asked for ($wgCirrusSearchCrossProjectShowMultimedia)
 	// categories: the wiki's own HotCat settings (52-category-edit.js), from its
 	//   MediaWiki:Gadget-HotCat.js and /local_defaults; all optional.
 	//   redirect / disambig: the category that marks category redirects / disambiguation categories
@@ -170,6 +174,7 @@ WV.CONST = {
 			lang: 'en',
 			label: '영어 위키백과',
 			localShortDesc: true,
+			searchMedia: false,
 			categories: {
 				redirect: 'Wikipedia soft redirected categories',
 				disambig: 'Disambiguation categories',
@@ -194,6 +199,7 @@ WV.CONST = {
 	},
 	STORAGE_KEYS: {
 		WORD_WRAP: 'wikivault2_word_wrap',
+		SEARCH_IMAGES: 'wikivault2_search_images',
 		SYNTAX_HIGHLIGHT: 'wikivault2_syntax_highlight',
 		EXPLORER_VISIBLE: 'wikivault2_explorer_visible',
 		SIDEBAR_WIDTH: 'wikivault2_sidebar_width',

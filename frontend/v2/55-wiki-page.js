@@ -758,6 +758,11 @@ WV.WikiPageView = class {
 						this.scrollToFragment();
 						this.openPendingReply();
 					});
+				} else if (WV.searchText.userOf(this.doc.title, this.doc.ns)) {
+					WV.missingUser.render(this.readEl, this.wiki, this.doc, this.canEdit(), () => {
+						if (this.canEdit()) this.setMode('source');
+						else WV.searchbox.createPage(this.wiki, this.doc.title, false); // says why not
+					});
 				} else {
 					this.readEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
 				}
