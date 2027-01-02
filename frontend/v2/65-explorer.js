@@ -10,7 +10,8 @@
 //   box filters that folder. Before listing: connect a folder / allow access again
 //   (local), log in to WikiVault (cloud).
 //   Wiki space: wiki, namespace (a select; siteinfo, per wiki), redirects on/off,
-//   shortcuts to 사용자:{me}/연습장 and 사용자:{me}/WikiVault, prefix search,
+//   shortcuts to 사용자:{me}/연습장, 사용자:{me}/WikiVault (logged in) and kowiki's 초안
+//   namespace, prefix search,
 //   pages of 50/100/200 with previous/next (continuation tokens kept on a stack;
 //   no page numbers to jump to, no total count).
 //   Subpages are folders to go into, as in the file spaces, split where the terminal
@@ -155,15 +156,16 @@ WV.explorer = {
 
 		this.shortcutsEl = WV.h('div', { class: 'wv2-explorer-shortcuts' });
 		const me = mw.config.get('wgUserName');
-		if (me) {
-			const shortcut = (label, name) => WV.h('button', {
-				type: 'button',
-				class: 'wv2-link-button',
-				title: '사용자:' + me + '/' + name + ' 및 그 하위 문서',
-				onclick: () => this.goTo(2, [me, name], '', WV.CONST.HOME_WIKI)
-			}, label);
-			this.shortcutsEl.append('바로가기: ', shortcut('내 연습장', '연습장'), ' · ', shortcut('내 WikiVault', 'WikiVault'));
-		}
+		const shortcut = (label, title, ns, dir) => WV.h('button', {
+			type: 'button',
+			class: 'wv2-link-button',
+			title,
+			onclick: () => this.goTo(ns, dir, '', WV.CONST.HOME_WIKI)
+		}, label);
+		const mine = (label, name) => shortcut(label, '사용자:' + me + '/' + name + ' 및 그 하위 문서', 2, [me, name]);
+		this.shortcutsEl.append('바로가기: ');
+		if (me) this.shortcutsEl.append(mine('내 연습장', '연습장'), ' · ', mine('내 WikiVault', 'WikiVault'), ' · ');
+		this.shortcutsEl.append(shortcut('초안', '한국어 위키백과의 초안 이름공간', 118, []));
 
 		this.wikiRow = WV.h('div', { class: 'wv2-explorer-row' }, this.wikiSelect, this.nsSelect);
 		this.redirectRow = WV.h('div', { class: 'wv2-explorer-row' },
