@@ -68,7 +68,7 @@ WV.ICONS = {
 	menu: '<svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
 	more: '<svg viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>',
 	// 바로 가기 (70-shortcuts.js)
-	signpost: '<svg viewBox="0 0 16 16"><path d="M8 1.5v1.5M8 7v1.5M8 12.5v2M3 3h7.5l2.5 2-2.5 2H3zM13 8.5H5.5l-2.5 2 2.5 2H13z" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+	compass: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M11 5L9.3 9.3 5 11l1.7-4.3z" fill="currentColor"/></svg>',
 	// A window with a sidebar (80-shell.js): filled while that sidebar is shown
 	sidebarLeft: '<svg viewBox="0 0 16 16"><path d="M2 3h12v10H2zM6 3v10" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
 	sidebarLeftOn: '<svg viewBox="0 0 16 16"><path d="M2 3h4v10H2z" fill="currentColor"/><path d="M2 3h12v10H2zM6 3v10" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',

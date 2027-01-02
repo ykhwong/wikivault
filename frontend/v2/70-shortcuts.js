@@ -22,7 +22,7 @@ WV.shortcuts = {
 			'aria-haspopup': 'dialog',
 			'aria-expanded': 'false',
 			onclick: () => this.toggle(button)
-		}, WV.icon('signpost'), WV.h('span', { class: 'wv2-status-long' }, this.LABEL));
+		}, WV.icon('compass'), WV.h('span', { class: 'wv2-status-long' }, this.LABEL));
 		return button;
 	},
 
