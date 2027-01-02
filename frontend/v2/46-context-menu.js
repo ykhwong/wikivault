@@ -99,7 +99,7 @@ WV.editMenu = {
 		const href = a && a.getAttribute('href');
 		if (!href || href.startsWith('#') || !/^https?:$/.test(a.protocol)) return null;
 		const wiki = Object.keys(WV.CONST.WIKIS).find((w) => WV.CONST.WIKIS[w].host === a.host);
-		return { url: a.href, uri: a.dataset.wv2Uri || (wiki ? WV.wikiHtml.uriFromUrl(a.href, wiki) : null) };
+		return { el: a, url: a.href, uri: a.dataset.wv2Uri || (wiki ? WV.wikiHtml.uriFromUrl(a.href, wiki) : null) };
 	},
 
 	forSource(editor) {
@@ -223,8 +223,10 @@ WV.editMenu = {
 		const link = target.link;
 		this.show([link ? [
 			this.entry(link.uri ? '새 탭에서 열기' : '새 브라우저 탭에서 열기', null, true, () => {
-				if (link.uri) WV.redirects.open(link.uri);
-				else WV.openExternal(link.url);
+				if (link.uri) {
+					WV.missingPage.remember(link.uri, link.el); // as a click does (52-missing-page.js)
+					WV.redirects.open(link.uri);
+				} else WV.openExternal(link.url);
 			}),
 			this.entry('링크 주소 복사', null, true, () => WV.copyText(link.url)),
 			WV.h('div', { class: 'wv2-menu-separator', role: 'separator' })

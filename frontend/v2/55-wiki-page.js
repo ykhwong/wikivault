@@ -228,7 +228,8 @@ WV.WikiPageView = class extends WV.PageTools {
 			this.outline.textChanged();
 			if (this.requestedSection) await this.editSection(this.requestedSection);
 		} else if (!this.requestedSection || !await this.editSection(this.requestedSection)) {
-			let mode = this.requestedMode || 'read';
+			// A page that is not there is for writing, mostly (52-missing-page.js)
+			let mode = this.requestedMode || (WV.missingPageText.opensInEditor(doc, this.canEdit()) ? 'source' : 'read');
 			if (mode === 'visual' && !this.hasVisual) {
 				WV.notify(this.title + ': ' + this.noVisualReason() + '.');
 				mode = 'read';
@@ -376,12 +377,15 @@ WV.WikiPageView = class extends WV.PageTools {
 		else this.onLoaded.push(run);
 	}
 
-	/** 번역 asked for from another tab (59-suggestions.js), maybe before this one has loaded */
-	requestTranslate() {
+	/**
+	 * 번역 asked for from another tab (59-suggestions.js, 52-missing-page.js), maybe before this
+	 * one has loaded. wanted: the Korean title that the page is to be translated for
+	 */
+	requestTranslate(wanted = null) {
 		this.whenLoaded(() => {
 			// The dialog comes over the page while it is being shown, unless the user went elsewhere
 			const active = WV.tabs.active();
-			if (active && active.view === this) WV.translate.start(this);
+			if (active && active.view === this) WV.translate.start(this, null, wanted);
 		});
 	}
 
@@ -542,7 +546,8 @@ WV.WikiPageView = class extends WV.PageTools {
 						subtitle: this.shortDesc.el,
 						onReply: (id) => this.reply.open(id),
 						sections: this.readIcons(),
-						globalUser: this.doc.globalUser
+						globalUser: this.doc.globalUser,
+						onMissing: this.doc.exists ? null : () => WV.missingPage.element(this)
 					}).then((result) => {
 						if (!result) return;
 						this.readReady = true;
@@ -557,7 +562,7 @@ WV.WikiPageView = class extends WV.PageTools {
 						else WV.searchbox.createPage(this.wiki, this.doc.title, false); // says why not
 					});
 				} else {
-					this.readEl.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
+					this.readEl.replaceChildren(WV.missingPage.element(this));
 				}
 			}
 			if (this.doc.exists || this.doc.globalUser || this.doc.ns === WV.fileMedia.FILE_NS) this.outline.showHtml(this.readEl);
@@ -609,6 +614,18 @@ WV.WikiPageView = class extends WV.PageTools {
 			return;
 		}
 		if (this.editor && this.editor.getValue() !== text) this.editor.setValue(text);
+	}
+
+	/** The source editor with a first text, for a page that does not exist. What was written there stays */
+	async startWith(text) {
+		await this.setMode('source');
+		if (this.mode !== 'source' || !this.canEdit()) return;
+		if (this.getText().trim()) {
+			WV.notify('이미 쓰던 내용이 있어 바꾸지 않았습니다.');
+			return;
+		}
+		this.setText(text);
+		this.onEditorChange(text);
 	}
 
 	/** Is the text itself (visual changes aside) different from the page's? */

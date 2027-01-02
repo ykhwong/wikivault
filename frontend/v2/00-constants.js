@@ -29,6 +29,7 @@
  * 29-abuse-log-text.js  Search of the 편집 필터 기록 tab, filters set off by one edit put together (pure; tested)
  * 29-cite-text.js   Sentences without a source in a Korean page, putting footnotes behind them (pure; tested)
  * 29-history-text.js  Days, years and months of a page's history, which revisions can be undone together (pure; tested)
+ * 29-missing-page-text.js  Pages that do not exist: what their tab opens with, the same thing in other Wikipedias (pure; tested)
  * 29-page-info.js   Lines of 문서 정보, addresses of the XTools API (pure; tested)
  * 29-recent-changes.js  Rows of the 최근 바뀜 sidebar, most viewed articles (pure; tested)
  * 29-search-text.js  Words of a search: its namespace in the wiki's own name, results of sister projects (pure; tested)
@@ -50,6 +51,7 @@
  * 52-category-list.js  Members of category pages (하위 분류 / 문서 / 미디어) under their text
  * 52-file-media.js  File pages (파일:): the file itself above the text, Commons' description for shared files
  * 52-global-user.js  User pages a wiki has not itself: Meta's global one, as the wiki shows it
+ * 52-missing-page.js  Pages that do not exist: a button that makes them, their log, pages of other Wikipedias to translate
  * 52-missing-user.js  User pages that do not exist: whether the account does, a button that makes the page
  * 52-short-desc.js  짧은 설명 under the title of a page tab: Wikidata's (enwiki: the page's), edited in place
  * 52-wiki-html.js   Rendered wiki HTML (action=parse), explorer preview tab

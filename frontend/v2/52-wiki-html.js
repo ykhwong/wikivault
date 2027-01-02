@@ -39,8 +39,9 @@ WV.wikiHtml = {
 	 *   sections.onEditLead(), sections.onTranslateLead(): the ✎ and 번역 icons of the
 	 *   도입부 box beside the title; no box without either
 	 * globalUser: a user page the wiki has not, but shows from Meta (52-global-user.js)
+	 * onMissing(): the element shown when there is no such page (52-missing-page.js)
 	 */
-	async render(container, wiki, title, { pending, subtitle, onReply, sections, globalUser }) {
+	async render(container, wiki, title, { pending, subtitle, onReply, sections, globalUser, onMissing }) {
 		const token = (container.wv2RenderToken || 0) + 1;
 		container.wv2RenderToken = token;
 		// The title line first, grey lines where the text will be (the page tab may
@@ -66,7 +67,7 @@ WV.wikiHtml = {
 			result = { title: file.title, displayTitle: mw.html.escape(file.title), html: '', revid: null, moduleStyles: [] };
 		}
 		if (!result) {
-			container.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
+			container.replaceChildren(onMissing ? onMissing() : WV.h('div', { class: 'wv2-wiki-status' }, '이 문서는 아직 없습니다.'));
 			// A category lists its members even without a page of its own
 			const wrap = WV.h('div', { class: 'wv2-wiki-html' });
 			container.appendChild(wrap);

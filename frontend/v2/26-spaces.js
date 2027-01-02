@@ -84,7 +84,7 @@ WV.WikiSpace = class {
 			cllimit: text ? 'max' : undefined,
 			rvslots: text ? 'main' : undefined,
 			inprop: 'protection|associatedpage|talkid|subjectid',
-			intestactions: 'edit|move|protect|delete',
+			intestactions: 'edit|create|move|protect|delete',
 			meta: 'userinfo',
 			curtimestamp: 1,
 			formatversion: 2
@@ -94,6 +94,9 @@ WV.WikiSpace = class {
 		const rev = page.revisions && page.revisions[0];
 		const slot = rev && rev.slots && rev.slots.main;
 		const isTalk = page.ns % 2 === 1;
+		// 'edit' alone does not say whether a page that is not there may be made (enwiki: not by everybody)
+		const { create, ...actions } = page.actions || {};
+		if (page.missing && !create) actions.edit = false;
 		return {
 			uri: WV.uri.wiki(this.wiki, page.title || title),
 			title: page.title || title,
@@ -105,7 +108,7 @@ WV.WikiSpace = class {
 			revision: rev ? { id: rev.revid, timestamp: rev.timestamp } : null,
 			startTimestamp: res.curtimestamp,
 			protection: page.protection || [],
-			actions: page.actions || {},
+			actions,
 			redirect: !!page.redirect,
 			associated: page.associatedpage
 				? { title: page.associatedpage, talk: !isTalk, exists: !!(isTalk ? page.subjectid : page.talkid) }

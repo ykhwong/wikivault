@@ -288,6 +288,7 @@ WV.special = {
 			e.preventDefault();
 			// redirects are followed to their target ("X에서 넘어옴", 55-wiki-page.js);
 			// a new tab or this one, as 기본 설정 → 링크 열기 says (50-tabs.js)
+			WV.missingPage.remember(uri, a); // 52-missing-page.js
 			if (!(inPlace && inPlace(uri))) WV.tabs.openLink(uri, a);
 			return;
 		}

@@ -62,8 +62,9 @@ WV.translate = {
 	 * Starts translating the page shown by a wiki page tab (any Wikipedia but kowiki).
 	 * @param {Object} [section] only this part of the page: { heading, text, page: the whole
 	 *   page's text, lead: true for what is before the first heading } (view.sectionSource(), view.translateLead())
+	 * @param {string} [wanted] the Korean title that led here, of a page that does not exist (52-missing-page.js)
 	 */
-	async start(view, section = null) {
+	async start(view, section = null, wanted = null) {
 		if (!this.supports(view.wiki)) { // the button is only on such tabs; the target is always Korean
 			await WV.dialog.alert('번역은 한국어 위키백과가 아닌 위키백과 문서에서만 할 수 있습니다.', { title: '번역' });
 			return;
@@ -84,7 +85,7 @@ WV.translate = {
 		let options = null;
 		do {
 			// Again with the same input when the login was declined or failed: 고속 번역 works without it
-			options = await this.optionsDialog(view.wiki, doc.title, koTitle, section, options);
+			options = await this.optionsDialog(view.wiki, doc.title, koTitle, section, options, wanted);
 			if (!options) return;
 		} while (!options.fast && !await this.ensureLogin());
 		let target = null;
@@ -129,7 +130,7 @@ WV.translate = {
 		await WV.untitled.open({
 			meta: {
 				label: '번역: ' + (section ? doc.title + ' § ' + section.heading : doc.title),
-				name: options.koTitle || koTitle || doc.title,
+				name: options.koTitle || koTitle || wanted || doc.title, // (고속 번역 gives no title back)
 				source,
 				translation: { state: 'running' }
 			},
@@ -180,11 +181,12 @@ WV.translate = {
 	 *   고속 번역: 레거시 모델 사용: the legacy model; what only the AI reads is disabled then
 	 *   (all of the above but the removal of templates and media, and the footnotes)
 	 * @param {Object} [previous] what this returned before, to fill the fields with
+	 * @param {string} [wanted] the title of a missing Korean page: filled in, to be checked against this page
 	 * @returns {Promise<{koTitle: string, request: string, removeMissing: boolean, removeMedia: boolean, matchParams: boolean, fillRefs: boolean, supplement: boolean, fast: boolean}|null>}
 	 */
-	async optionsDialog(wiki, title, koTitle, section, previous = null) {
+	async optionsDialog(wiki, title, koTitle, section, previous = null, wanted = null) {
 		const wikiLabel = WV.CONST.WIKIS[wiki].label;
-		const koInput = new OO.ui.TextInputWidget({ value: previous ? previous.koTitle : koTitle || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
+		const koInput = new OO.ui.TextInputWidget({ value: previous ? previous.koTitle : koTitle || wanted || '', placeholder: '선택: 번역할 때 참고할 한국어 제목' });
 		const requestInput = new OO.ui.MultilineTextInputWidget({ value: previous ? previous.request : '', rows: 3, placeholder: '선택: 번역할 때 추가로 요청할 사항' });
 		const removeMissingInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.removeMissing : true });
 		const removeMediaInput = new OO.ui.CheckboxInputWidget({ selected: previous ? previous.removeMedia : true });
@@ -236,6 +238,9 @@ WV.translate = {
 			$('<p>').text(section
 				? wikiLabel + ' "' + title + '" 문서의 ' + (section.lead ? '도입부(첫 섹션 제목 앞)' : '"' + section.heading + '" 섹션(하위 섹션 포함)') + '만 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'
 				: wikiLabel + ' "' + title + '" 문서를 한국어로 번역해 새 탭(제목 없음)에 넣습니다. 저장할 때 저장할 곳을 고릅니다.'),
+			wanted ? $('<p>').addClass('wv2-translate-check').append(
+				$('<strong>').text(wanted), ' ← ', $('<strong>').text(title), $('<br>'),
+				'두 제목이 같은 대상인지 확인하세요. 다르면 엉뚱한 문서를 번역하게 됩니다.') : null,
 			koTitle ? $('<p>').addClass('wv2-dialog-help').text('한국어판 문서가 있습니다: ' + koTitle) : null,
 			supplementInput ? new OO.ui.FieldLayout(supplementInput, {
 				label: '기존 한국어 문서 보강',

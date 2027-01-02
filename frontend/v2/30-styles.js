@@ -1688,6 +1688,34 @@ ${WV.SECTION_ICON_CSS}
 #wv2-root .wv2-translate-title-link { margin-left: 6px; font-size: 0.9em; font-weight: normal; color: var(--wv2-link); cursor: pointer; }
 #wv2-root .wv2-translate-title-link:hover { text-decoration: underline; }
 #wv2-root .wv2-translate-title-link.wv2-disabled { color: var(--wv2-fg-muted); opacity: 0.6; cursor: default; text-decoration: none; }
+#wv2-root .wv2-translate-check { margin: 0 0 12px; padding: 8px 10px; border-left: 3px solid var(--wv2-accent); background: var(--wv2-hover-bg); overflow-wrap: anywhere; }
+
+/* A page that does not exist (52-missing-page.js) */
+.wv2-missing-page { max-width: 860px; }
+.wv2-missing-page p { margin: 0 0 12px; }
+.wv2-missing-page :is(.wv2-missing-note, p.wv2-missing-note) { margin: 0; font-size: 12px; }
+.wv2-missing-uploads { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.wv2-missing-log { margin: 16px 0 0; padding: 8px 12px; border-left: 3px solid var(--wv2-danger); background: var(--wv2-hover-bg); color: var(--wv2-fg); }
+.wv2-missing-log[hidden] { display: none; }
+.wv2-missing-log p { margin: 0 0 4px; }
+.wv2-missing-log ul { margin: 0; padding: 0 0 0 18px; list-style: disc; overflow-wrap: anywhere; }
+.wv2-missing-languages { margin: 28px 0 0; }
+.wv2-missing-languages h2 { margin: 0 0 4px; padding: 0; border: 0; font-size: 15px; font-weight: 600; font-family: inherit; color: var(--wv2-fg); }
+.wv2-missing-found { position: relative; min-height: 24px; margin: 12px 0; }
+.wv2-missing-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--wv2-border); }
+.wv2-missing-list li { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--wv2-border); color: var(--wv2-fg); }
+.wv2-missing-thumb { flex: none; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; overflow: hidden; background: var(--wv2-hover-bg); color: var(--wv2-fg-muted); }
+.wv2-missing-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.wv2-missing-about { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wv2-missing-about .wv2-missing-title { font-size: 15px; text-align: left; white-space: normal; }
+.wv2-missing-lang { font-size: 12px; color: var(--wv2-fg-muted); }
+.wv2-missing-note { color: var(--wv2-fg-muted); }
+.wv2-missing-others { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.wv2-missing-others .wv2-link-button { font-size: 12px; }
+.wv2-missing-exists { margin-top: 4px; font-weight: 600; }
+.wv2-missing-list li > .wv2-button { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.wv2-missing-search { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.wv2-missing-search .wv2-input { flex: 1 1 220px; min-width: 0; }
 
 /* 많이 본 문서 tab (56-top-viewed.js) */
 .wv2-topviewed .wv2-special-controls { gap: 8px 20px; }
