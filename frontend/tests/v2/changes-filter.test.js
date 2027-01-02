@@ -150,3 +150,10 @@ test('what is set, in words', () => {
 	assert.deepEqual(text({ automated: [], changeType: [], namespaces: [0, 4], invert: true }), ['이름공간 제외: N0, N4']);
 	assert.deepEqual(text({ changeType: ['new'] }), ['자동으로 된 기여: 사람 (봇이 아님)', '차이 종류: 문서 생성']);
 });
+
+test('addresses from before userExpLevel: hideliu and hideanons', () => {
+	assert.deepEqual(from('hideliu=1&hideanons=0').userExpLevel, ['unregistered']);
+	assert.deepEqual(from('hideanons=1').userExpLevel, ['registered']);
+	assert.deepEqual(from('hideliu=0').userExpLevel, []);
+	assert.deepEqual(from('hideliu=1&userExpLevel=newcomer').userExpLevel, ['newcomer']);
+});

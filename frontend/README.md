@@ -29,6 +29,7 @@ Main features of v2:
 - **Most viewed articles** (많이 본 문서, the icon beside that title in the right sidebar): up to about 1,000 articles of Korean Wikipedia for a day or a month, with the views from the desktop site, the mobile app and the mobile site, each of which can be left out
 - **Search**: works as Wikipedia's own. Namespaces may be typed by any of their names (`사:`, `User:`), a missing page can be made from the results, and the best result of each sister project is in a card under them, with a link to all its results. The icons beside each title open the page in the source editor (편집) or its history (역사). The images beside the results can be turned off (그림 표시, kept in the browser)
 - **Titles of search results** (제목 목록, in the toolbar of a search tab): the titles one per line, to copy; 모두 가져오기 gets up to 10,000 of them
+- **Shortcuts** (바로 가기, at the left of the status bar; on phones in the ☰ menu): Korean Wikipedia's own links to help, community, discussion and request pages, as `Special:RecentChanges` lists them under 다른 검토 도구. They are read from `MediaWiki:Recentchangestext` once a day
 - **Explorer, outline, search and terminal**: type `help` in the terminal to list its commands
 
 ## Installation

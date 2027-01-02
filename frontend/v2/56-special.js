@@ -853,6 +853,11 @@ WV.SpecialHtml = class {
 	clean(root) {
 		root.querySelectorAll('script').forEach((el) => el.remove());
 		root.querySelectorAll('noscript').forEach((el) => el.replaceWith(...Array.from(el.childNodes)));
+		// Lists of changes (특수:링크최근바뀜): until the wiki's script has drawn its filters, its
+		// styles show a spinner instead of the options and of "no changes"
+		root.querySelectorAll('.mw-rcfilters-container, .mw-rcfilters-spinner').forEach((el) => el.remove());
+		root.querySelectorAll('.mw-rcfilters-head').forEach((el) => el.classList.remove('mw-rcfilters-head'));
+		root.querySelectorAll('.mw-changeslist-empty').forEach((el) => el.classList.remove('mw-changeslist-empty'));
 		root.querySelectorAll('[id]').forEach((el) => {
 			// ids of the fetched page must not clash with this page's (e.g. #mw-content-text)
 			if (document.getElementById(el.id)) el.removeAttribute('id');

@@ -48,6 +48,7 @@ function setup(answers) {
 			MAIN_URI: '', HOME_WIKI: 'kowiki', WIKI_STATISTICS_PAGE: '특수:통계',
 			API: { TRANSLATE_QUOTA: 'translate', CITE_QUOTA: 'cite', ARTICLE_COUNT: 'articles' }
 		},
+		shortcuts: { button: () => h('button') }, // shortcuts.test.js
 		h, icon: () => h('span'), tabLink: (uri, href, attrs, ...children) => h('a', attrs, ...children),
 		uri: { wiki: () => '' }, wikiUrl: () => '',
 		auth: { whenVerified: async () => WV.loggedIn, headers: () => ({}) }, loggedIn: true,

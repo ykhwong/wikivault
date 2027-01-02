@@ -48,7 +48,7 @@ WV.NARROW_CSS = `
 /* The status bar has no room for everything: what stays is what is clicked or counted down */
 @media (max-width: 767px) {
 	.wv2-statusbar > :is(.wv2-article-count, .wv2-status-cursor) { display: none; }
-	.wv2-status-notif .wv2-status-long { display: none; }
+	:is(.wv2-status-notif, .wv2-status-shortcuts) .wv2-status-long { display: none; }
 }
 @keyframes wv2-drawer-left { from { transform: translateX(-24px); } }
 @keyframes wv2-drawer-right { from { transform: translateX(24px); } }

@@ -780,6 +780,21 @@ html.wv2-open, html.wv2-open body { overflow: hidden !important; }
 .wv2-info-error { padding: 0 12px 10px; color: var(--wv2-danger, #c0392b); font-size: 12px; }
 .wv2-info-error:empty { display: none; }
 
+/* 바로 가기 (70-shortcuts.js): a heading and its links in each row; no line begins with a dot (no-break space) */
+.wv2-shortcuts-popup { width: min(600px, calc(100vw - 16px)); }
+.wv2-shortcuts-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 12px; }
+.wv2-shortcuts-row { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 8px 0; line-height: 1.7; }
+.wv2-shortcuts-row + .wv2-shortcuts-row { border-top: 1px solid var(--wv2-border); }
+.wv2-shortcuts-row h3 { margin: 0; padding: 0; font: inherit; font-weight: 600; color: var(--wv2-fg); }
+.wv2-shortcuts-row :is(ul, li) { display: inline; margin: 0; padding: 0; list-style: none; }
+.wv2-shortcuts-item { white-space: nowrap; }
+.wv2-shortcuts-row li:not(:last-child)::after { content: ' · '; color: var(--wv2-fg-muted); }
+.wv2-shortcuts-row li > ul::before { content: ' ('; }
+.wv2-shortcuts-row li > ul::after { content: ')'; }
+.wv2-shortcuts-body a { color: var(--wv2-link); text-decoration: none; }
+.wv2-shortcuts-body a:hover { text-decoration: underline; }
+.wv2-shortcuts-failed { margin: 0; padding: 12px 0; }
+
 /* Shared controls */
 .wv2-input {
 	height: 24px;

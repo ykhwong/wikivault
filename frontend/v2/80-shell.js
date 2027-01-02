@@ -312,6 +312,7 @@ WV.app = {
 		const { cursorButton } = WV.statusbar;
 		const notes = WV.statusbar.notes().map((text) => WV.h('div', { class: 'wv2-sheet-note' }, text));
 		return [
+			WV.shortcuts.sheetItem(this.menubar),
 			WV.account.sheetItem(this.menubar),
 			'-',
 			...(cursorButton.hidden ? [] : [{ label: '줄로 이동', run: () => WV.statusbar.goToLine() }]),

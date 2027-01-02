@@ -141,6 +141,12 @@ WV.changesFilter = (() => {
 				filter[g.key] = query.get(g.key).split(/[;,]/).filter((name) => names(g).includes(name));
 			}
 		});
+		// Before userExpLevel there were these two (익명 사용자 기여 in 바로 가기 still has them)
+		if (!query.get('userExpLevel')) {
+			const hidden = (name) => !!Number(query.get(name));
+			if (hidden('hideliu') && !hidden('hideanons')) filter.userExpLevel = ['unregistered'];
+			if (hidden('hideanons') && !hidden('hideliu')) filter.userExpLevel = ['registered'];
+		}
 		// Creating an account is a log entry, too
 		if (Number(query.get('hidelog'))) filter.changeType = filter.changeType.filter((t) => t !== 'newusers');
 		filter.namespaces = Array.from(new Set((query.get('namespace') || '').split(/[;,]/).filter((n) => /^\d+$/.test(n)).map(Number)));

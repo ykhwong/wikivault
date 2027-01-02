@@ -31,6 +31,7 @@
  * 29-recent-changes.js  Rows of the 최근 바뀜 sidebar, most viewed articles (pure; tested)
  * 29-search-text.js  Words of a search: its namespace in the wiki's own name, results of sister projects (pure; tested)
  * 29-short-desc-text.js  {{Short description}} in wikitext, edit summaries (pure; tested)
+ * 29-shortcuts-text.js  Links of 바로 가기 out of the wiki's own table (pure; tested)
  * 29-supplement-text.js  Putting translated additions into a Korean page: places, footnotes, categories (pure; tested)
  * 29-welcome-cards.js  What the cards of the welcome tab show: pages, sentences, drafts (pure; tested)
  * 30-styles.js      CSS
@@ -92,6 +93,7 @@
  * 69-delete.js      Delete dialog of wiki page tabs: delete now, or request a speedy deletion
  * 69-protect.js     Protect dialog of wiki page tabs (and the terminal's pp)
  * 69-short-desc-langs.js  짧은 설명 from another language's on Wikidata, machine-translated into Korean
+ * 70-shortcuts.js   바로 가기: kowiki's community links in a box of the status bar, and in the ☰
  * 70-status-popup.js  Boxes of the status bar: the box itself, and the one with numbers and a refresh icon
  * 70-statusbar.js   Status bar (article counts of kowiki, cursor Ln/Col, AI used today, notification counts)
  * 71-notifications.js Notification boxes of the status bar (Echo alerts / notices)
@@ -232,7 +234,8 @@ WV.CONST = {
 		WELCOME_VIEW: 'wikivault2_welcome_view', // 'cards' | 'list'
 		TOP_ARTICLES: 'wikivault2_top_articles',
 		TOP_ARTICLES_COLLAPSED: 'wikivault2_top_articles_collapsed',
-		PAGE_INFO_COLLAPSED: 'wikivault2_page_info_collapsed'
+		PAGE_INFO_COLLAPSED: 'wikivault2_page_info_collapsed',
+		SHORTCUTS: 'wikivault2_shortcuts' // { time, sections } as last read
 	},
 	// 파일 → 최근 항목 열기: as many as VS Code's Open Recent menu shows (MAX_MENU_RECENT_ENTRIES)
 	RECENT_TABS_MAX: 10,

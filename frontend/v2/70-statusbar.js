@@ -3,7 +3,8 @@
 // Every item with a number opens a box above it with a click, which reads the numbers again
 // and has the refresh icon (70-status-popup.js); nothing is refreshed by a click on the item.
 //
-// Left: "전체 일반 문서 N개", the articles of kowiki, from the server (database replica, kept
+// Left: 바로 가기, links to kowiki's community pages (70-shortcuts.js), then
+// "전체 일반 문서 N개", the articles of kowiki, from the server (database replica, kept
 // there for a minute). Read at the start and when the box opens. The box has the number
 // without redirects and a link to 특수:통계, whose number differs: pages without links are
 // counted here.
@@ -95,6 +96,7 @@ WV.statusbar = {
 		});
 		this.element = WV.h('footer', { class: 'wv2-statusbar' },
 			...this.panes,
+			WV.shortcuts.button(),
 			this.articlesButton,
 			WV.h('span', { class: 'wv2-statusbar-spacer' }),
 			this.cursorButton,

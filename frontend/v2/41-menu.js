@@ -207,8 +207,14 @@ WV.MenuBar = class {
 		this.sheetTitle.setAttribute('aria-expanded', 'true');
 	}
 
-	/** A title and, once opened, its entries; items(): asked then, for what can be used now */
+	/**
+	 * A title and, once opened, its entries; items(): asked then, for what can be used now.
+	 * It may give a promise, for entries that have to be loaded
+	 */
 	sheetGroup(label, items) {
+		const fill = (list) => body.replaceChildren(...list.map((item) => (item.submenu
+			? this.sheetGroup(item.label, () => item.submenu())
+			: this.buildEntry(item, true))));
 		const body = WV.h('div', { class: 'wv2-sheet-body', role: 'group', 'aria-label': label, hidden: true });
 		const title = WV.h('button', {
 			type: 'button',
@@ -219,9 +225,13 @@ WV.MenuBar = class {
 				body.hidden = !body.hidden;
 				title.setAttribute('aria-expanded', String(!body.hidden));
 				if (body.hidden || body.childElementCount) return;
-				body.append(...items().map((item) => (item.submenu
-					? this.sheetGroup(item.label, () => item.submenu())
-					: this.buildEntry(item, true))));
+				const list = items();
+				if (Array.isArray(list)) {
+					fill(list);
+					return;
+				}
+				body.append(WV.loading.bar());
+				list.then(fill);
 			}
 		}, WV.h('span', { class: 'wv2-menu-check' }, WV.icon('chevron')), WV.h('span', { class: 'wv2-menu-label' }, label));
 		return WV.h('div', { class: 'wv2-sheet-group' }, title, body);
