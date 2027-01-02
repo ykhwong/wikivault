@@ -158,6 +158,7 @@ WV.NARROW_CSS = `
 	.wv2-rc-chip button { width: 36px; height: 34px; }
 	.wv2-rc-chip { border-radius: 18px; }
 	.wv2-rc-actions > * { line-height: 32px; }
+	:is(.wv2-uc-links, .wv2-uc-ranges) a, .wv2-uc-top button { line-height: 32px; }
 	.wv2-hist-rows { --wv2-hist-pick: 32px; }
 	:is(.wv2-hist-pick, .wv2-hist-toggle) { height: 32px; margin: -6px 0; }
 	.wv2-hist-toggle .wv2-icon { width: 16px; height: 16px; }

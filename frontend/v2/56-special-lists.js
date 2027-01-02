@@ -1,13 +1,12 @@
 // Often used special pages drawn from the API (56-special.js picks them):
 //   새문서 list=recentchanges rctype=new
-//   주시문서목록 list=watchlist       기여 list=usercontribs
+//   주시문서목록 list=watchlist
 //   기록 list=logevents              편집필터기록 list=abuselog
 //   가리키는문서 list=backlinks / embeddedin / imageusage
 //   알림 meta=notifications
 // Each tab says at the top that it is a simple view, with a link to the full page
 // in a new browser tab. Rows link to page tabs, diff tabs (특수:차이, framed) and
-// contribution tabs. On kowiki, 특수:기여/사용자 itself may be framed, so there the
-// list only asks for the user and opens that page.
+// contribution tabs (57-contributions.js).
 //
 // A definition: { heading(list), controls?(list) -> [elements], params(list) -> API
 // parameters, items(res) -> [], row(item, list) -> element, rowTime?(item) -> ISO time
@@ -233,7 +232,7 @@ WV.SpecialList = class {
 	}
 };
 
-// --- 새문서, 주시문서목록: one row format (최근바뀜 has a tab of its own, 57-changes-tab.js) ---
+// --- 새문서, 주시문서목록: one row format (최근바뀜 and 기여 have tabs of their own) ---
 
 WV.specialLists.changeRow = (c, L) => {
 	const row = WV.h('li');
@@ -317,61 +316,6 @@ WV.specialLists.changes = (kind) => ({
 
 WV.specialLists.defs.Newpages = WV.specialLists.changes('new');
 WV.specialLists.defs.Watchlist = WV.specialLists.changes('watchlist');
-
-// --- 기여 ---
-
-WV.specialLists.defs.Contributions = {
-	// kowiki frames 특수:기여/사용자 itself (56-special.js); this covers the form
-	// without a user there, and other wikis
-	initial: (parts) => ({ user: parts.sub || parts.query.get('target') || '', namespace: parts.query.get('namespace') || '' }),
-	heading: (L) => (L.state.user ? L.state.user + ' 사용자의 기여' : '사용자 기여'),
-	controls: (L) => {
-		const user = L.input('사용자 이름 또는 IP', L.state.user, () => go());
-		const go = () => {
-			const name = user.value.trim();
-			if (!name) return;
-			if (WV.wiki.isHome(L.wiki)) {
-				L.view.replaceWith(WV.special.uri(L.wiki, 'Contributions', name));
-				return;
-			}
-			L.state.user = name;
-			L.reload();
-		};
-		return [
-			user,
-			L.namespaceSelect(L.state.namespace, (v) => {
-				L.state.namespace = v;
-				if (L.state.user) L.reload();
-			}),
-			L.button('보기', go)
-		];
-	},
-	ready: (L) => (L.state.user ? null : '기여 목록을 볼 사용자 이름을 넣어 주세요.'),
-	params: (L) => ({
-		list: 'usercontribs',
-		ucuser: L.state.user,
-		ucprop: 'ids|title|timestamp|parsedcomment|size|sizediff|flags',
-		uclimit: 50,
-		ucnamespace: L.state.namespace || undefined
-	}),
-	items: (res) => res.query && res.query.usercontribs,
-	rowTime: (c) => c.timestamp,
-	row: (c, L) => {
-		const row = WV.h('li');
-		row.append(L.time(c.timestamp), ' (',
-			c.parentid ? L.diff(c.revid, c.parentid) : WV.h('span', { class: 'wv2-sp-muted' }, '차이'), ') ');
-		row.append(...L.flags([
-			c.new && ['새', '새 문서'],
-			c.minor && ['잔', '사소한 편집']
-		]), ' ', L.page(c.title));
-		if (typeof c.sizediff === 'number') row.append(L.sep(), L.size(c.sizediff));
-		row.append(' ');
-		const comment = L.comment(c.parsedcomment);
-		if (comment) row.append(comment);
-		if (c.top) row.append(' ', WV.h('strong', { class: 'wv2-sp-muted' }, '(최신)'));
-		return row;
-	}
-};
 
 // --- 기록 ---
 

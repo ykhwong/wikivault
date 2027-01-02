@@ -1501,6 +1501,33 @@ ${WV.SECTION_ICON_CSS}
 	.wv2-rc-row > .wv2-hist-links { display: inline; grid-area: 3 / 3 / auto / -1; text-align: right; }
 	.wv2-rc-row > .wv2-hist-changes { grid-row: 4; padding-left: 8px; }
 }
+.wv2-uc-head ~ .wv2-search-info:empty { display: none; }
+/* 기여 tab (57-contributions.js): arrow, 차이 역사, time, page, change, (address,) summary */
+.wv2-uc-head { display: flex; align-items: flex-start; gap: 12px; }
+.wv2-uc-head h1 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wv2-uc-head .wv2-hist-total { white-space: nowrap; }
+.wv2-uc-new { flex: none; }
+.wv2-uc-links { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 20px; margin: 0 0 10px; font-size: 13px; }
+.wv2-uc-links[hidden], .wv2-uc-new[hidden], .wv2-uc-ranges[hidden] { display: none; }
+.wv2-uc-links .wv2-icon { width: 11px; height: 11px; margin-left: 3px; vertical-align: -1px; opacity: 0.7; }
+.wv2-uc-ranges { margin: 0 0 10px; font-size: 13px; }
+.wv2-uc-ranges a { margin-right: 8px; }
+.wv2-uc-status p { margin: 0 0 10px; padding: 7px 10px; border-left: 3px solid var(--wv2-minus); background: var(--wv2-sidebar-bg); font-size: 13px; overflow-wrap: anywhere; }
+#wv2-root .wv2-uc-user { width: 200px; }
+.wv2-uc-checks { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; }
+.wv2-special-check[hidden] { display: none; }
+.wv2-hist-group > .wv2-button[aria-pressed="true"] { border-color: var(--wv2-accent); font-weight: 600; }
+.wv2-special-rows .wv2-uc-row { grid-template-columns: 18px 52px 36px minmax(0, 1fr) 56px minmax(0, 1.2fr); }
+.wv2-special-rows .wv2-uc-range { grid-template-columns: 18px 52px 36px minmax(0, 1fr) 56px 178px minmax(0, 1.2fr); }
+.wv2-uc-row > .wv2-rc-title { display: flex; align-items: baseline; }
+.wv2-uc-row > .wv2-rc-title > * { flex: none; }
+.wv2-uc-row > .wv2-rc-title > a { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wv2-uc-top { white-space: nowrap; font-size: 12px; }
+.wv2-uc-top > * { margin-left: 6px; font-size: 12px; }
+.wv2-uc-latest { color: var(--wv2-fg-muted); }
+@container wv2-hist (max-width: 719.98px) {
+	.wv2-special-rows .wv2-uc-row { grid-template-columns: auto minmax(0, 1fr) auto var(--wv2-hist-pick, 24px); }
+}
 /* Revisions and diffs of other wikis (57-revision-view.js) */
 .wv2-hist-title { margin: 0 0 12px; font-size: 20px; font-weight: 400; border: 0; font-family: inherit; }
 .wv2-hist-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 0 12px; font-size: 13px; }

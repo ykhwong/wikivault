@@ -1,16 +1,17 @@
 // Special pages in tabs (design §7.1).
 // Most special pages send X-Frame-Options: DENY (survey of every kowiki special
 // page, 2026-12-20), so a special page tab shows its page in one of four ways:
-//   frame  the few that may be framed: 검색, 버전, 추적용분류, 특수문서, 기여/사용자,
-//          차이/…, 고유링크/…. The wiki's own page in an iframe, skin hidden, no notice —
+//   frame  the few that may be framed: 검색, 버전, 추적용분류, 특수문서, 차이/…,
+//          고유링크/…. The wiki's own page in an iframe, skin hidden, no notice —
 //          when its headers allow it for this user (WV.special.frameAllowed); otherwise
 //          list or html below.
 //   history  역사/문서 of every wiki (57-history.js). action=history may be framed only
 //          logged out; drawn from the API it is the same for everybody, and fills the 개요.
 //   changes  최근바뀜 of every wiki (57-changes-tab.js), with the filters of the wiki's own page
+//   contribs  기여 of every wiki (57-contributions.js), with the search and the links of the wiki's own page
 //   revision  차이/… and 고유링크/… of other wikis (57-revision-view.js)
 //   list   often used ones drawn from the API (56-special-lists.js): 새문서,
-//          주시문서목록, 기여, 기록, 편집필터기록, 가리키는문서, 알림
+//          주시문서목록, 기록, 편집필터기록, 가리키는문서, 알림
 //   move   이동/문서: a form that moves the page through the API (56-special-move.js)
 //   html   any other one on kowiki: its HTML is fetched (same origin; the header only
 //          stops framing, not reading) and its content put in the tab. The page's own
@@ -31,10 +32,9 @@ WV.special = {
 	aliasPromises: {},
 	loaded: {}, // wiki -> alias table, once fetched (for the synchronous helpers)
 
-	// May be framed (the survey above). Diff and PermanentLink only with an id;
-	// Contributions only with a user (the form without one is DENY).
+	// May be framed (the survey above). Diff and PermanentLink only with an id.
 	FRAME: ['Search', 'Version', 'TrackingCategories', 'Specialpages'],
-	FRAME_WITH_SUB: ['Contributions', 'Diff', 'PermanentLink'],
+	FRAME_WITH_SUB: ['Diff', 'PermanentLink'],
 	// Pages whose subpage is only a parameter: another value is still the same page
 	SUB_IS_PARAMETER: ['Search', 'Diff', 'PermanentLink'],
 	RANDOM: {
@@ -396,6 +396,8 @@ WV.SpecialView = class {
 			this.inner = new WV.HistoryView(this, parts);
 		} else if (real === 'Recentchanges') {
 			this.inner = new WV.ChangesView(this, parts);
+		} else if (real === 'Contributions') {
+			this.inner = new WV.ContribsView(this, parts);
 		} else if (WV.RevisionView.accepts(this.wiki, parts)) {
 			this.inner = new WV.RevisionView(this, parts);
 		} else if (WV.special.canFrame(this.wiki, parts) && await WV.special.frameAllowed(WV.SpecialFrame.url(parts))) {
@@ -811,6 +813,10 @@ WV.SpecialHtml = class {
 				return;
 			}
 			const other = p && WV.special.split(this.wiki, p.title);
+			if (other && other.real === 'Contributions' && this.parts.real !== 'Contributions') {
+				this.view.replaceWith(target); // 특수:내기여
+				return;
+			}
 			if (other && (other.real === 'Userlogin' || other.real === 'CreateAccount')) {
 				this.content.replaceChildren(WV.h('div', { class: 'wv2-wiki-status' },
 					'로그인해야 볼 수 있는 특수 문서입니다. 로그인한 뒤 다시 열어 주세요.'));

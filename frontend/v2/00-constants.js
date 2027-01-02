@@ -24,6 +24,7 @@
  * 29-category-sort.js  Category member groups (first letters) and count lines (pure; tested)
  * 29-category-text.js  Category links in wikitext: find, take out, change, add; edit summaries (pure; tested)
  * 29-changes-filter.js  Filters of the 최근 바뀜 tab: what is asked for, what is sorted out here (pure; tested)
+ * 29-contribs-filter.js  Search of the 기여 tab and its links about the user, by rights (pure; tested)
  * 29-cite-text.js   Sentences without a source in a Korean page, putting footnotes behind them (pure; tested)
  * 29-history-text.js  Days, years and months of a page's history, which revisions can be undone together (pure; tested)
  * 29-page-info.js   Lines of 문서 정보, addresses of the XTools API (pure; tested)
@@ -61,13 +62,14 @@
  * 55-page-tools.js  The bar under the tabs for a wiki page: its own tab and its 역사 tab
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
  * 56-search.js      Search tab (list=search): images, sister projects, making the page that is missing
- * 56-special-lists.js  Often used special pages drawn from the API (새문서, 기여, 기록, 알림 …)
+ * 56-special-lists.js  Often used special pages drawn from the API (새문서, 기록, 알림 …)
  * 56-special-move.js  특수:이동/문서: a form that moves the page through the API
- * 56-special-revisions.js  What the 역사 and 최근 바뀜 tabs have in common: users, summaries, tags, 감사 표현 / 편집 취소
+ * 56-special-revisions.js  What the 역사, 최근 바뀜 and 기여 tabs have in common: users, summaries, tags, 감사 표현 / 편집 취소
  * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
  * 56-title-list.js 제목 목록: the titles of search results, one per line, to copy
  * 56-top-viewed.js  많이 본 문서 tab: kowiki's most viewed articles of a day or month, by access method
  * 57-changes-tab.js  최근 바뀜 tab: filters, namespaces, 실시간 업데이트, changes unfolded under their row
+ * 57-contributions.js  기여 tab: edits of a user or an IP range, its search, links about the user, 새 기여
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 57-history.js     역사 tab: revisions of a page, moving through them, years and months in the 개요
  * 57-history-actions.js  … undo, rollback, thanks, change tags, hiding revisions, IP addresses of temporary accounts

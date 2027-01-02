@@ -17,7 +17,7 @@
 //             seen. Rows do not move under the mouse or the keyboard focus (they wait behind the
 //             button, too), and what is being read stays where it is.
 
-WV.ChangesView = class extends WV.RevisionList {
+WV.ChangesView = class extends WV.EditList {
 	constructor(view, parts) {
 		super(view, parts);
 		const query = parts.query.toString();
@@ -25,8 +25,6 @@ WV.ChangesView = class extends WV.RevisionList {
 		const kept = this.remembers && WV.storage.get(WV.CONST.STORAGE_KEYS.CHANGES_TAB, {})[this.wiki];
 		this.filter = WV.changesFilter.fromQuery(new URLSearchParams(kept || query), parts.sub);
 		this.live = !!WV.storage.get(WV.CONST.STORAGE_KEYS.CHANGES_TAB_LIVE, false);
-		this.me = null;           // the user's name, null when not logged in
-		this.namespaces = [];     // [{ id, name }]
 		this.users = new Map();   // name -> { editcount, registration }
 		this.ready = null;        // promise: what is asked once for the tab
 		this.dayEls = new Map();  // day -> { el, list }
@@ -91,23 +89,8 @@ WV.ChangesView = class extends WV.RevisionList {
 
 	controls() {
 		const F = WV.changesFilter;
-		const opener = (label, panel, draw) => {
-			const button = this.button(label, () => {
-				const open = panel().hidden;
-				[this.filterPanel, this.spacePanel].forEach((p) => { p.hidden = true; });
-				[this.filterButton, this.spaceButton].forEach((b) => b.setAttribute('aria-expanded', 'false'));
-				if (!open) return;
-				draw();
-				panel().hidden = false;
-				button.setAttribute('aria-expanded', 'true');
-			});
-			button.classList.add('wv2-rc-opener');
-			button.append(WV.icon('chevron'));
-			button.setAttribute('aria-expanded', 'false');
-			return button;
-		};
-		this.filterButton = opener('필터', () => this.filterPanel, () => this.drawFilterPanel());
-		this.spaceButton = opener('이름공간', () => this.spacePanel, () => this.drawSpacePanel());
+		this.filterButton = this.opener('필터', this.filterPanel, () => this.drawFilterPanel());
+		this.spaceButton = this.opener('이름공간', this.spacePanel, () => this.drawSpacePanel());
 		this.tagSelect = this.select([['', '태그: 전체']], '', (tag) => this.setFilter({ tag }));
 		this.tagSelect.setAttribute('aria-label', '이 태그가 붙은 바뀜만 보기');
 		this.daysSelect = this.select(F.DAYS.map(([days, text]) => [days, '최근 ' + text]), this.filter.days, (v) => this.setFilter({ days: Number(v) }));
@@ -172,8 +155,7 @@ WV.ChangesView = class extends WV.RevisionList {
 			WV.storage.set(key, Object.assign({}, WV.storage.get(key, {}), { [this.wiki]: query.toString() }));
 		}
 		this.view.setOpenUrl(WV.special.url(this.wiki, { base: WV.special.title(this.wiki, 'Recentchanges'), query }));
-		const nsName = (id) => (this.namespaces.find((n) => n.id === id) || { name: String(id) }).name;
-		const parts = F.summary(this.filter, F.groupsFor(this.wiki, this.me), nsName);
+		const parts = F.summary(this.filter, F.groupsFor(this.wiki, this.me), (id) => this.spaceName(id));
 		if (this.filter.tag) parts.push({ key: 'tag', text: '태그: ' + (this.tagText(this.filter.tag) || this.filter.tag) });
 		const start = F.defaults();
 		const keys = F.GROUPS.map((g) => g.key).concat('namespaces', 'tag');
@@ -205,24 +187,7 @@ WV.ChangesView = class extends WV.RevisionList {
 	}
 
 	drawSpacePanel() {
-		const toggle = (key, label, title) => {
-			const box = this.checkbox(label, this.filter[key], (on) => {
-				this.filter[key] = on;
-				// Without a namespace it makes no difference yet
-				if (this.filter.namespaces.length) this.setFilter({}, { panel: true });
-			});
-			box.title = title;
-			return box;
-		};
-		this.spacePanel.replaceChildren(
-			WV.h('div', { class: 'wv2-rc-options' },
-				toggle('invert', '고른 이름공간 빼고 보기', '고른 이름공간을 뺀 나머지를 보여 줍니다'),
-				toggle('associated', '토론 짝도 함께', '문서를 고르면 그 토론도, 토론을 고르면 그 문서도')),
-			WV.h('div', { class: 'wv2-rc-spaces' }, this.namespaces.map(({ id, name }) =>
-				this.checkbox(name, this.filter.namespaces.includes(id), (on) => {
-					const namespaces = this.filter.namespaces.filter((n) => n !== id).concat(on ? id : []).sort((a, b) => a - b);
-					this.setFilter({ namespaces }, { panel: true });
-				}))));
+		this.drawSpaces(this.spacePanel);
 	}
 
 	// --- Loading ---
@@ -231,9 +196,7 @@ WV.ChangesView = class extends WV.RevisionList {
 	prepare() {
 		if (!this.ready) {
 			this.ready = (async () => {
-				const [info, , me] = await Promise.all([WV.wiki.siteinfo(this.wiki), this.loadNames(), this.ownName()]);
-				this.namespaces = Object.values(info.namespaces || {}).filter((n) => n.id >= 0).sort((a, b) => a.id - b.id)
-					.map((n) => ({ id: n.id, name: n.id === 0 ? '(일반)' : n.name }));
+				const [me] = await Promise.all([this.ownName(), this.loadSpaces(), this.loadNames()]);
 				this.me = me;
 				// An address may ask for what this wiki or a user without an account does not have
 				const groups = WV.changesFilter.groupsFor(this.wiki, me).map((g) => g.key);
@@ -247,18 +210,6 @@ WV.ChangesView = class extends WV.RevisionList {
 			this.ready.catch(() => { this.ready = null; }); // asked again with the next load
 		}
 		return this.ready;
-	}
-
-	/** The user's name on this wiki, or null */
-	async ownName() {
-		if (WV.wiki.isHome(this.wiki)) return mw.user.isAnon() ? null : mw.user.getName();
-		try {
-			const res = await WV.wiki.call(WV.wiki.api(this.wiki).get({ action: 'query', meta: 'userinfo', formatversion: 2 }));
-			const user = res.query.userinfo;
-			return user.anon ? null : user.name;
-		} catch (e) {
-			return null;
-		}
 	}
 
 	/** One request for changes. @returns {Promise<{list: Object[], next: Object|null, now: string}|null>} */
@@ -553,18 +504,6 @@ WV.ChangesView = class extends WV.RevisionList {
 		return e;
 	}
 
-	timeEl(iso) {
-		const date = new Date(iso);
-		return WV.h('span', { class: 'wv2-hist-time', title: date.toLocaleString('ko-KR') },
-			date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
-	}
-
-	titleLink(title) {
-		const link = this.page(title);
-		link.title = title;
-		return link;
-	}
-
 	/** 차이 and 역사, or what there is instead */
 	changeLinks(rev) {
 		const none = (text) => WV.h('span', { class: 'wv2-sp-muted' }, text);
@@ -578,17 +517,6 @@ WV.ChangesView = class extends WV.RevisionList {
 		}
 		const diff = rev.parentid && rev.revid ? this.diff(rev.revid, rev.parentid, '차이') : none('차이');
 		return rev.type === 'categorize' ? [diff] : [diff, this.historyLink(rev.title)];
-	}
-
-	historyLink(title) {
-		return WV.h('a', {
-			href: WV.wikiUrl(this.wiki, title, { action: 'history' }),
-			onclick: (e) => {
-				if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-				e.preventDefault();
-				WV.special.openAbout(this.wiki, 'History', title, e.currentTarget);
-			}
-		}, '역사');
 	}
 
 	/** '이동', '차단 (1일)', '차단 · 차단 해제' */
@@ -697,121 +625,16 @@ WV.ChangesView = class extends WV.RevisionList {
 
 	// --- Unfolding a row ---
 
-	/** What the row had to cut, what can be done with the edit, and the changes (again after an error) */
-	async toggleDetails(e) {
-		if (e.detailsEl) {
-			e.detailsEl.hidden = !e.detailsEl.hidden;
-			this.showToggle(e);
-			if (e.detailsEl.hidden || !e.diffFailed) return;
-		} else {
-			e.diffEl = WV.h('div');
-			e.actionsEl = WV.h('p', { class: 'wv2-rc-actions' });
-			e.detailsEl = WV.h('div', { class: 'wv2-hist-changes' }, this.info(e), e.actionsEl, e.diffEl);
-			this.drawTags(e);
-			e.el.append(e.detailsEl);
-			this.showToggle(e);
-		}
-		const { rev } = e;
-		if (rev.type !== 'edit' && rev.type !== 'new') return;
-		new WV.ChangeActions(this, e).load();
-		if (!rev.parentid) {
-			e.diffEl.replaceChildren(WV.h('p', { class: 'wv2-hist-note' }, '이 편집으로 새로 만든 문서입니다.'));
-			return;
-		}
-		e.diffFailed = false;
-		e.diffEl.replaceChildren(WV.loading.bar());
-		try {
-			const { element } = await WV.revisionDiff.load(this.wiki, { fromrev: rev.parentid, torev: rev.revid });
-			e.diffEl.replaceChildren(element);
-		} catch (err) {
-			e.diffEl.replaceChildren(WV.revisionDiff.error(err));
-			e.diffFailed = true;
-		}
-	}
-
 	info(e) {
 		const { rev } = e;
 		const comment = this.changeComment(rev);
 		e.allTagsEl = WV.h('p', { class: 'wv2-hist-alltags' });
-		const guesses = WV.changesFilter.groupsFor(this.wiki, this.me).filter((g) => g.scores).map((g) => {
-			const level = WV.changesFilter.levels(rev, g.key, this.wiki).pop();
-			return level && g.title + ': ' + g.options.find((o) => o[0] === level)[1] +
-				' (' + (g.key === 'damaging' ? '문제 있는 편집일 확률 ' : '선의일 확률 ') + Math.round(rev.oresscores[g.key].true * 100) + '%)';
-		}).filter(Boolean);
 		const target = rev.logparams && rev.logparams.target_title;
 		return WV.h('div', { class: 'wv2-hist-info' },
 			target ? WV.h('p', null, this.titleLink(rev.title), ' → ', this.titleLink(target)) : null,
 			WV.h('p', { class: 'wv2-hist-who' }, WV.icon('user'), this.author(rev, true), this.authorLinks(rev)),
 			comment ? WV.h('p', null, comment) : null,
-			guesses.length ? WV.h('p', { class: 'wv2-rc-guess' }, guesses.join(' · ')) : null,
+			this.guesses(rev),
 			e.allTagsEl);
-	}
-};
-
-/**
- * What can be done with one edit of the list. It is the "view" 57-history-actions.js gets: the
- * user's rights and the page's latest revision are asked for when the row is unfolded.
- */
-WV.ChangeActions = class {
-	constructor(list, entry) {
-		this.list = list;
-		this.entry = entry;
-		this.wiki = list.wiki;
-		this.title = entry.rev.title;
-		this.rights = new Set();
-		this.ip = undefined;
-	}
-
-	can(right) {
-		return this.rights.has(right);
-	}
-
-	async load() {
-		try {
-			const res = await WV.wiki.call(WV.wiki.api(this.wiki).get({
-				action: 'query', prop: 'info', pageids: this.entry.rev.pageid, intestactions: 'edit', meta: 'userinfo', uiprop: 'rights', formatversion: 2
-			}));
-			const page = (res.query.pages && res.query.pages[0]) || {};
-			const user = res.query.userinfo || {};
-			this.title = page.title || this.title; // it may have been moved since
-			this.latestId = page.lastrevid || null;
-			this.canEdit = !page.missing && !!(page.actions && page.actions.edit);
-			this.rights = new Set(user.rights || []);
-			this.anon = !!user.anon;
-			this.me = this.anon ? null : user.name || null;
-			this.draw();
-		} catch (e) {
-			console.warn('WikiVault v2: rights for a change not loaded', e);
-		}
-	}
-
-	draw() {
-		const { rev } = this.entry;
-		this.entry.actionsEl.replaceChildren(...this.list.revisionTools(rev, this).filter(Boolean), this.ipPart(rev) || '');
-	}
-
-	ipPart(rev) {
-		if (!rev.user || !this.list.isTemp(rev) || !WV.historyActions.canSeeIps(this)) return null;
-		if (this.ip === undefined) {
-			return this.list.action('IP 표시', '이 편집에 쓰인 IP 주소를 위키에 묻습니다. 위키에 열람 기록이 남을 수 있습니다.',
-				() => WV.historyActions.revealIps(this, [rev]));
-		}
-		return this.ip ? this.list.special(this.ip, 'Contributions', this.ip) : WV.h('span', { class: 'wv2-sp-muted' }, '(IP 기록 없음)');
-	}
-
-	showIps(found) {
-		this.ip = found.get(this.entry.rev.revid) || null;
-		this.draw();
-	}
-
-	redrawRevision() {
-		this.draw();
-	}
-
-	edited() {
-		const tab = WV.tabs.findByUri(WV.uri.wiki(this.wiki, this.title));
-		if (tab && !tab.dirty && typeof tab.view.refresh === 'function') tab.view.refresh();
-		this.load();
-		return this.list.edited();
 	}
 };
