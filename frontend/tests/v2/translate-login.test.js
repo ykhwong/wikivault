@@ -85,3 +85,20 @@ test('fastTranslate sends no session token', async () => {
 	assert.equal(calls[0].url, 'https://server.test/api/fast-translate');
 	assert.deepEqual(Object.keys(calls[0].init.headers), ['Content-Type']);
 });
+
+test('a whole template is sent with its Korean categories; an article and a part are sent as they are', async () => {
+	const sent = async (title, section = null) => {
+		const { WV } = setup({ answers: [FAST] });
+		let text;
+		WV.refText = { fill: (t) => ({ text: t, count: 0 }) };
+		Object.assign(WV.translate, {
+			localizeCategories: async (wiki, t) => t + ' → ko',
+			runFast: async (tab, job) => { ({ text } = job); }
+		});
+		await WV.translate.start({ ...VIEW, doc: { ...VIEW.doc, title, text: 'whole' } }, section);
+		return text;
+	};
+	assert.equal(await sent('Template:Seoul'), 'whole → ko');
+	assert.equal(await sent('Seoul'), 'whole');
+	assert.equal(await sent('Template:Seoul', { heading: 'A', text: 'part', page: 'whole' }), 'part');
+});

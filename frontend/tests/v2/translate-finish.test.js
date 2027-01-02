@@ -66,3 +66,76 @@ test('every category with a Korean one is found, also more than the 10 links the
 	assert.deepEqual(found, names.map((n) => n.replace('Category:C', '분류:분류')));
 	assert.deepEqual(requests, [50, 10]);
 });
+
+/** WV.translate on a wiki where these categories have a Korean one; moved: { from: to } */
+function withCategories(korean, { normalized = {}, redirects = {} } = {}) {
+	const pairs = (o) => Object.entries(o).map(([from, to]) => ({ from, to }));
+	const WV = {
+		wiki: {
+			siteinfo: async () => ({
+				namespaces: {
+					10: { id: 10, name: 'Modèle', canonical: 'Template' },
+					14: { id: 14, name: 'Catégorie', canonical: 'Category' }
+				}
+			}),
+			api: () => ({ get: (params) => params }),
+			call: async (params) => ({
+				query: {
+					normalized: pairs(normalized),
+					redirects: pairs(redirects),
+					pages: params.titles.split('|').map((t) => normalized[t] || t).map((t) => redirects[t] || t)
+						.map((title) => (korean[title] ? { title, langlinks: [{ lang: 'ko', title: korean[title] }] } : { title }))
+				}
+			})
+		}
+	};
+	new Function('WV', SOURCE)(WV);
+	return WV.translate;
+}
+
+test('templates: categories get their Korean name where they are', async () => {
+	const translate = withCategories({ 'Catégorie:Paris': '분류:파리', 'Category:Erreur': '분류:오류' });
+	assert.equal(
+		await translate.localizeCategories('frwiki', [
+			'{{#if:{{{1|}}}||[[Category:Erreur|{{PAGENAME}}]]}}<noinclude>',
+			'{{Documentation}}',
+			'[[Catégorie:Sans coréen]]',
+			'[[Catégorie:Paris|*]]',
+			'</noinclude>[[:Catégorie:Paris]]'
+		].join('\n')),
+		[
+			'{{#if:{{{1|}}}||[[분류:오류|{{PAGENAME}}]]}}<noinclude>',
+			'{{Documentation}}',
+			'[[분류:파리|*]]',
+			'</noinclude>[[:Catégorie:Paris]]'
+		].join('\n')
+	);
+});
+
+test('templates: a category without a Korean one goes, the line around it stays', async () => {
+	const translate = withCategories({});
+	assert.equal(await translate.localizeCategories('frwiki', '<noinclude>[[Catégorie:X]]</noinclude>\nB'), '<noinclude></noinclude>\nB');
+	assert.equal(await translate.localizeCategories('frwiki', '[[Catégorie:X]]</noinclude>'), '</noinclude>');
+	assert.equal(await translate.localizeCategories('frwiki', 'A [[Catégorie:X]]\nB'), 'A \nB');
+});
+
+test('templates: names as the text writes them, through normalization and redirects', async () => {
+	const translate = withCategories({ 'Catégorie:Ville de France': '분류:프랑스의 도시' }, {
+		normalized: { 'catégorie:villes_de_France': 'Catégorie:Villes de France' },
+		redirects: { 'Catégorie:Villes de France': 'Catégorie:Ville de France' }
+	});
+	assert.equal(await translate.localizeCategories('frwiki', '[[catégorie:villes_de_France]]'), '[[분류:프랑스의 도시]]');
+});
+
+test('templates: names made by the template are left to the server', async () => {
+	const translate = withCategories({});
+	const text = '[[Catégorie:{{{1}}}]]\n[[Catégorie:{{{1|x}}}]]';
+	assert.equal(await translate.localizeCategories('frwiki', text), text);
+});
+
+test('sort keys: signs and magic words stay, words of the other language go', () => {
+	const translate = withCategories({});
+	assert.deepEqual([' ', '*', '{{PAGENAME}}', '{{{tri|}}}', '2020'].map((k) => translate.koreanSortKey(k)),
+		['| ', '|*', '|{{PAGENAME}}', '|{{{tri|}}}', '|2020']);
+	assert.deepEqual([undefined, '', 'Paris', 'パリ'].map((k) => translate.koreanSortKey(k)), ['', '', '', '']);
+});

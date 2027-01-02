@@ -10,6 +10,10 @@
 // the review template {{WikiVault 번역 검토 필요}} is appended, and the Korean names of
 // the page's categories are added after it (neither on templates).
 //
+// Templates: a category belongs where it is written (<noinclude>, #if…), so it gets its Korean
+// name there before the page is sent (localizeCategories). The server takes out only
+// categories under the source wiki's names, which are then those without a Korean one.
+//
 // Partial translation (the 번역 button of a heading in the sidebar's 개요, 63-outline.js):
 // only that section's wikitext (subsections included) is sent, from the editor's text
 // while editing the source, else from the current revision. Its result is a piece to
@@ -118,6 +122,9 @@ WV.translate = {
 				job: (tab) => WV.supplement.run(tab, job, options)
 			});
 			return;
+		}
+		if (!section && await this.isTemplatePage(view.wiki, doc.title)) {
+			job.text = await this.localizeCategories(view.wiki, job.text).catch(() => job.text);
 		}
 		await WV.untitled.open({
 			meta: {
@@ -343,7 +350,7 @@ WV.translate = {
 	 */
 	finisher(view, job) {
 		const categories = job.section ? Promise.resolve([]) : this.koreanCategories(job.wiki, job.text).catch(() => []);
-		const isTemplate = this.isTemplate(job.wiki, job.title).catch(() => /^template:/i.test(job.title));
+		const isTemplate = this.isTemplatePage(job.wiki, job.title);
 		return async (state, message) => {
 			view.meta.translation = { state };
 			let text = view.text;
@@ -559,8 +566,13 @@ WV.translate = {
 		return new RegExp('^' + this.namespacePattern(names) + '\\s*:', 'i').test(title);
 	},
 
-	/** Korean names of the source page's categories (their interlanguage links) */
-	async koreanCategories(wiki, text) {
+	/** isTemplate(), by the English name only when the wiki's own names cannot be read */
+	isTemplatePage(wiki, title) {
+		return this.isTemplate(wiki, title).catch(() => /^template:/i.test(title));
+	},
+
+	/** Regular expression source for the start of a category link: (namespace):(name) */
+	async categoryPattern(wiki) {
 		let nsNames;
 		try {
 			nsNames = await this.namespaceNames(wiki, 14);
@@ -568,19 +580,56 @@ WV.translate = {
 			nsNames = [];
 		}
 		if (!nsNames.includes('Category')) nsNames.push('Category');
-		const re = new RegExp('\\[\\[\\s*(' + this.namespacePattern(nsNames) + ')\\s*:\\s*([^|\\]]+)', 'gi');
-		const names = [...String(text).matchAll(re)].map((m) => m[1] + ':' + m[2].trim());
-		if (!names.length) return [];
-		const result = [];
+		return '\\[\\[\\s*(' + this.namespacePattern(nsNames) + ')\\s*:\\s*([^|\\]]+)';
+	},
+
+	/** Korean names of the source page's categories (their interlanguage links) */
+	async koreanCategories(wiki, text) {
+		return [...new Set((await this.koreanCategoryNames(wiki, text)).values())]; // several can have the same Korean one
+	},
+
+	/** The same as a Map: category as the text writes it ('Category:Paris') → '분류:파리' */
+	async koreanCategoryNames(wiki, text) {
+		const re = new RegExp(await this.categoryPattern(wiki), 'gi');
+		const names = [...new Set([...String(text).matchAll(re)].map((m) => m[1] + ':' + m[2].trim()))];
+		const result = new Map();
 		for (let i = 0; i < names.length; i += 50) {
 			const res = await WV.wiki.call(WV.wiki.api(wiki).get({
 				action: 'query', titles: names.slice(i, i + 50).join('|'), prop: 'langlinks', lllang: 'ko', lllimit: 'max', redirects: 1, formatversion: 2
 			}));
-			(res.query.pages || []).forEach((p) => {
-				if (p.langlinks && p.langlinks[0]) result.push(p.langlinks[0].title);
+			const moved = new Map([...(res.query.normalized || []), ...(res.query.redirects || [])].map((r) => [r.from, r.to]));
+			const korean = new Map((res.query.pages || [])
+				.filter((p) => p.langlinks && p.langlinks[0])
+				.map((p) => [p.title, p.langlinks[0].title]));
+			names.slice(i, i + 50).forEach((name) => {
+				let title = name;
+				for (let n = 0; n < 5 && moved.has(title); n++) title = moved.get(title);
+				if (korean.has(title)) result.set(name, korean.get(title));
 			});
 		}
-		return [...new Set(result)]; // several categories can have the same Korean one
+		return result;
+	},
+
+	/**
+	 * The text with its categories under their Korean names, each where it was. One without a
+	 * Korean name goes, with its line if nothing else is on it. Names made by the template
+	 * itself ([[Category:{{{1}}}]]) stay as they are: the server takes them out.
+	 */
+	async localizeCategories(wiki, text) {
+		const names = await this.koreanCategoryNames(wiki, text);
+		const re = new RegExp('(^[ \\t]*|)' + await this.categoryPattern(wiki) + '(?:\\|([^\\]]*))?\\]\\]([ \\t]*\\n)?', 'gim');
+		return text.replace(re, (all, before, ns, name, key, after = '', offset) => {
+			if (/[{}]/.test(name)) return all;
+			const korean = names.get(ns + ':' + name.trim());
+			if (korean) return before + '[[' + korean + this.koreanSortKey(key) + ']]' + after;
+			const alone = after && (!offset || text[offset - 1] === '\n');
+			return alone ? '' : before + after;
+		});
+	},
+
+	/** '|key' for a Korean category: ' ', '*' and {{PAGENAME}} mean the same there, a word of another language does not */
+	koreanSortKey(key) {
+		return key && !/\p{L}/u.test(key.replace(/\{\{[^]*\}\}/g, '')) ? '|' + key : '';
 	},
 
 	appendCategories(text, categories) {

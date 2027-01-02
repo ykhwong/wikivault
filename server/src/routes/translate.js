@@ -188,7 +188,8 @@ router.post('/translate', async (req, res) => {
     * However, if the content is in the form of '[[File:AAA.jpg|...]]', then the ... part **should be translated**.
       * Do not translate file/image options such as '|thumb', '|right', '|upright ,'|left', '|none', etc.
   1-4. Do not translate <gallery> and </gallery> tag names. Use the names **as-is**.
-  1-5. Do not translate any bibliographies or references.
+  1-5. Do not translate any bibliographies or references.${/\[\[분류:/.test(prompt) ? `
+  1-6. Copy category links such as [[분류:...]] exactly as-is, each in its original position. Never move, omit or add any.` : ''}
 2. Do not use honorific or formal verb endings (e.g., use "달라진다" instead of "달라집니다").
 ${isEnglish ? `3. If section names exist, please convert them as follows:
   3-1. == See also == → == 같이 보기 ==
