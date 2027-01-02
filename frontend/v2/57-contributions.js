@@ -317,7 +317,7 @@ WV.ContribsView = class extends WV.EditList {
 			a = this.special(l.label, l.page, l.sub, l.query);
 		}
 		// Of other wikis only the lists drawn from the API can be shown in a tab
-		const out = l.out || (l.page && !WV.wiki.isHome(this.wiki) && !WV.specialLists.defs[l.page]);
+		const out = l.out || (l.page && !WV.special.inTab(this.wiki, l.page));
 		if (l.title) a.title = l.title;
 		if (out) {
 			a.target = '_blank';

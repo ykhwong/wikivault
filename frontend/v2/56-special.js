@@ -8,10 +8,13 @@
 //   history  역사/문서 of every wiki (57-history.js). action=history may be framed only
 //          logged out; drawn from the API it is the same for everybody, and fills the 개요.
 //   changes  최근바뀜 of every wiki (57-changes-tab.js), with the filters of the wiki's own page
+//   linked  링크최근바뀜 of every wiki (57-linked-changes.js): the same for the pages linked from one
+//   log    기록 of every wiki (57-log-tab.js), with the search of the wiki's own page and more
+//   abuselog  편집필터기록 and 편집필터기록/번호 of every wiki (57-abuse-log.js)
 //   contribs  기여 of every wiki (57-contributions.js), with the search and the links of the wiki's own page
 //   revision  차이/… and 고유링크/… of other wikis (57-revision-view.js)
 //   list   often used ones drawn from the API (56-special-lists.js): 새문서,
-//          주시문서목록, 기록, 편집필터기록, 가리키는문서, 알림
+//          주시문서목록, 가리키는문서, 알림
 //   move   이동/문서: a form that moves the page through the API (56-special-move.js)
 //   html   any other one on kowiki: its HTML is fetched (same origin; the header only
 //          stops framing, not reading) and its content put in the tab. The page's own
@@ -41,6 +44,22 @@ WV.special = {
 		Randompage: { filter: 'nonredirects' },
 		Randomredirect: { filter: 'redirects' },
 		Randomrootpage: { filter: 'nonredirects', root: true }
+	},
+
+	// Pages with a class of their own, which is made with (view, parts) like the rest: canonical name -> WV.…
+	VIEWS: {
+		Recentchanges: 'ChangesView', Recentchangeslinked: 'LinkedChangesView', Contributions: 'ContribsView', Log: 'LogView', AbuseLog: 'AbuseLogView'
+	},
+
+	/** The class that draws the page, or null */
+	viewOf(parts) {
+		if (parts.real === 'AbuseLog' && !/^\d*$/.test(parts.sub)) return null; // 편집필터기록/hide: a form
+		return WV[this.VIEWS[parts.real]] || null;
+	},
+
+	/** Can a special page be shown in a tab of ours? Of other wikis only what is drawn from the API */
+	inTab(wiki, real) {
+		return WV.wiki.isHome(wiki) || !!this.VIEWS[real] || !!WV.specialLists.defs[real] || ['History', 'Diff', 'PermanentLink', 'Movepage'].includes(real);
 	},
 
 	key(name) {
@@ -141,7 +160,7 @@ WV.special = {
 	},
 
 	/**
-	 * Opens a special page about a page as a tab: real 'History' or 'Whatlinkshere';
+	 * Opens a special page about a page as a tab: real 'History', 'Whatlinkshere' or 'Recentchangeslinked';
 	 * or about a user: 'Contributions', title = the user's name.
 	 * Special page URIs end the subpage at '?' (split), which would name another page
 	 * (누구? -> 누구): such a title goes in the form's own parameter, or for the history,
@@ -160,6 +179,23 @@ WV.special = {
 		const uri = question ? this.uri(wiki, real, '', { target: title }) : this.uri(wiki, real, title);
 		if (from) WV.tabs.openLink(uri, from, false);
 		else WV.tabs.open(uri);
+	},
+
+	/** What was done to a page (moves, deletions, protection …) as a tab: 특수:기록?page=… */
+	async openLog(wiki, title) {
+		await this.aliases(wiki).catch(() => {});
+		WV.tabs.open(this.uri(wiki, 'Log', '', { page: title }));
+	},
+
+	/** '특수:기록?page=%EB%8C%80…' with its query in letters */
+	readable(label) {
+		return label.replace(/\?.*$/s, (query) => {
+			try {
+				return decodeURIComponent(query.replace(/\+/g, ' '));
+			} catch (e) {
+				return query;
+			}
+		});
 	},
 
 	/** The page on the wiki itself (for "open in a browser tab") */
@@ -340,7 +376,7 @@ WV.SpecialView = class {
 		this.fullTitle = parsed.title;
 		this.ctx = ctx;
 		this.title = parsed.title.replace(/\?.*$/s, '');
-		this.tooltip = WV.uri.label(uri);
+		this.tooltip = this.breadcrumb = WV.special.readable(WV.uri.label(uri)); // (shown over the tab)
 		this.inner = null;
 	}
 
@@ -394,10 +430,8 @@ WV.SpecialView = class {
 			this.inner = new WV.StatsFrame(this);
 		} else if (real === 'History' && parts.sub) {
 			this.inner = new WV.HistoryView(this, parts);
-		} else if (real === 'Recentchanges') {
-			this.inner = new WV.ChangesView(this, parts);
-		} else if (real === 'Contributions') {
-			this.inner = new WV.ContribsView(this, parts);
+		} else if (WV.special.viewOf(parts)) {
+			this.inner = new (WV.special.viewOf(parts))(this, parts);
 		} else if (WV.RevisionView.accepts(this.wiki, parts)) {
 			this.inner = new WV.RevisionView(this, parts);
 		} else if (WV.special.canFrame(this.wiki, parts) && await WV.special.frameAllowed(WV.SpecialFrame.url(parts))) {

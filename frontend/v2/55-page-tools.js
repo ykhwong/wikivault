@@ -114,7 +114,13 @@ WV.PageTools = class {
 				const title = this.doc ? this.doc.title : this.pageTitle;
 				return { title, text: this.shownTitle() || title };
 			}, { enabled: () => !!(this.doc && this.doc.exists), run: () => this.purge() },
-			history ? [{ label: '위키백과에서 역사 보기', run: () => WV.openExternal(historyUrl) }] : []),
+			[
+				...(history ? [{ label: '위키백과에서 역사 보기', run: () => WV.openExternal(historyUrl) }] : []),
+				'-',
+				{ label: '이 문서의 기록', run: () => WV.special.openLog(this.wiki, this.doc ? this.doc.title : this.pageTitle) },
+				{ label: '링크된 문서의 최근 바뀜', run: () => WV.special.openAbout(this.wiki, 'Recentchangeslinked', this.doc ? this.doc.title : this.pageTitle) },
+				'-'
+			]),
 			this.protectButton,
 			this.moveLink,
 			this.deleteButton

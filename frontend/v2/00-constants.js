@@ -25,6 +25,8 @@
  * 29-category-text.js  Category links in wikitext: find, take out, change, add; edit summaries (pure; tested)
  * 29-changes-filter.js  Filters of the 최근 바뀜 tab: what is asked for, what is sorted out here (pure; tested)
  * 29-contribs-filter.js  Search of the 기여 tab and its links about the user, by rights (pure; tested)
+ * 29-log-text.js    Search of the 기록 tab, what a log entry says and allows, by rights (pure; tested)
+ * 29-abuse-log-text.js  Search of the 편집 필터 기록 tab, filters set off by one edit put together (pure; tested)
  * 29-cite-text.js   Sentences without a source in a Korean page, putting footnotes behind them (pure; tested)
  * 29-history-text.js  Days, years and months of a page's history, which revisions can be undone together (pure; tested)
  * 29-page-info.js   Lines of 문서 정보, addresses of the XTools API (pure; tested)
@@ -64,13 +66,17 @@
  * 55-page-tools.js  The bar under the tabs for a wiki page: its own tab and its 역사 tab
  * 55-wiki-page.js   Wiki page tab: read / source / visual, saving, conflicts, 모두 저장
  * 56-search.js      Search tab (list=search): images, sister projects, making the page that is missing
- * 56-special-lists.js  Often used special pages drawn from the API (새문서, 기록, 알림 …)
+ * 56-special-lists.js  Often used special pages drawn from the API (새문서, 주시문서목록, 알림 …)
  * 56-special-move.js  특수:이동/문서: a form that moves the page through the API
  * 56-special-revisions.js  What the 역사, 최근 바뀜 and 기여 tabs have in common: users, summaries, tags, 감사 표현 / 편집 취소
+ * 56-special-stream.js  What the 최근 바뀜 and the log tabs have in common: loading, 실시간 업데이트, rows grouped
  * 56-special.js     Special page tabs: framed, API lists, or the page's HTML (most send X-Frame-Options: DENY)
  * 56-title-list.js 제목 목록: the titles of search results, one per line, to copy
  * 56-top-viewed.js  많이 본 문서 tab: kowiki's most viewed articles of a day or month, by access method
  * 57-changes-tab.js  최근 바뀜 tab: filters, namespaces, 실시간 업데이트, changes unfolded under their row
+ * 57-linked-changes.js  링크 최근 바뀜 tab: the same for the pages a page links to, or that link to it
+ * 57-log-tab.js     기록 tab: logs by kind, user, page, period; what can be done from an entry
+ * 57-abuse-log.js   편집 필터 기록 tab: edits that set off a filter, and what was in them
  * 57-contributions.js  기여 tab: edits of a user or an IP range, its search, links about the user, 새 기여
  * 57-file-page.js   Local / cloud file tab: CodeMirror + preview, saving without a summary, conflicts
  * 57-history.js     역사 tab: revisions of a page, moving through them, years and months in the 개요
@@ -234,6 +240,10 @@ WV.CONST = {
 		CHANGES_WIKIDATA: 'wikivault2_changes_wikidata',
 		CHANGES_TAB: 'wikivault2_changes_tab', // wiki -> filter, as the query of 특수:최근바뀜
 		CHANGES_TAB_LIVE: 'wikivault2_changes_tab_live',
+		LINKED_TAB_LIVE: 'wikivault2_linked_tab_live',
+		LOG_TAB_LIVE: 'wikivault2_log_tab_live',
+		LOG_TAB_GROUPED: 'wikivault2_log_tab_grouped',
+		ABUSE_LOG_LIVE: 'wikivault2_abuse_log_live',
 		WELCOME_VIEW: 'wikivault2_welcome_view', // 'cards' | 'list'
 		TOP_ARTICLES: 'wikivault2_top_articles',
 		TOP_ARTICLES_COLLAPSED: 'wikivault2_top_articles_collapsed',
@@ -266,6 +276,10 @@ WV.CONST = {
 		ROUNDS: 5,               // requests of 500 changes at a time when they are sorted out here
 		MAX_ROWS: 1000           // rows a list left open grows to by itself
 	},
+	// 링크 최근 바뀜 tab (57-linked-changes.js): the wiki makes the whole page for every request
+	LINKED_TAB: { LIVE_MS: 30 * 1000, CHECK_MS: 60 * 1000, MAX_LIMIT: 5000 },
+	// 기록 and 편집 필터 기록 tabs (57-log-tab.js, 57-abuse-log.js)
+	LOG_TAB: { LIVE_MS: 10 * 1000, CHECK_MS: 60 * 1000 },
 	// Widest windows (px) in which the sidebars are drawers over the tabs, and which get the
 	// layout of a phone (31-narrow-styles.js, 42-narrow.js). Half a full HD screen (960) is a wide window.
 	NARROW: { DRAWERS: 900, PHONE: 600 },

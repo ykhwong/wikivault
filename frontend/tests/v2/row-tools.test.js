@@ -27,7 +27,7 @@ function list(name, { rights = ['rollback'], me = 'Me', latest = {} } = {}) {
 		}
 	};
 	const mw = { util: { isTemporaryUser: (user) => user.startsWith('~') } };
-	['29-history-text.js', '56-special-revisions.js', '57-changes-tab.js', '57-contributions.js']
+	['29-history-text.js', '56-special-revisions.js', '56-special-stream.js', '57-changes-tab.js', '57-contributions.js']
 		.forEach((file) => new Function('WV', 'mw', 'console', read(file))(WV, mw, { warn() {} }));
 	const view = Object.assign(Object.create(WV[name].prototype), { wiki: 'kowiki', me, rights: new Set(rights), latest: new Map(), entries: [] });
 	const row = (rev) => {

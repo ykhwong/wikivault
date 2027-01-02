@@ -1,9 +1,9 @@
 // Often used special pages drawn from the API (56-special.js picks them):
 //   새문서 list=recentchanges rctype=new
 //   주시문서목록 list=watchlist
-//   기록 list=logevents              편집필터기록 list=abuselog
 //   가리키는문서 list=backlinks / embeddedin / imageusage
 //   알림 meta=notifications
+// (최근바뀜, 기여, 기록 and 편집필터기록 have tabs with more to them: 57-*.js)
 // Each tab says at the top that it is a simple view, with a link to the full page
 // in a new browser tab. Rows link to page tabs, diff tabs (특수:차이, framed) and
 // contribution tabs (57-contributions.js).
@@ -232,7 +232,7 @@ WV.SpecialList = class {
 	}
 };
 
-// --- 새문서, 주시문서목록: one row format (최근바뀜 and 기여 have tabs of their own) ---
+// --- 새문서, 주시문서목록: one row format ---
 
 WV.specialLists.changeRow = (c, L) => {
 	const row = WV.h('li');
@@ -316,173 +316,6 @@ WV.specialLists.changes = (kind) => ({
 
 WV.specialLists.defs.Newpages = WV.specialLists.changes('new');
 WV.specialLists.defs.Watchlist = WV.specialLists.changes('watchlist');
-
-// --- 기록 ---
-
-// Actions of common logs; others are shown as the API names them
-WV.specialLists.LOG_ACTIONS = {
-	delete: '삭제', restore: '되살림', revision: '판 숨기기', event: '기록 숨기기', delete_redir: '넘겨주기 삭제',
-	move: '이동', move_redir: '넘겨주기 위로 이동',
-	protect: '보호', unprotect: '보호 해제', modify: '보호 설정 바꿈', move_prot: '보호 설정 옮김',
-	block: '차단', unblock: '차단 해제', reblock: '차단 설정 바꿈',
-	upload: '올림', overwrite: '새 판 올림', revert: '되돌림',
-	rights: '권한 바꿈', autopromote: '자동 권한 부여',
-	create: '생성', create2: '생성', autocreate: '자동 생성', byemail: '생성 (이메일)',
-	patrol: '검토', autopatrol: '자동 검토', renameuser: '이름 바꿈', merge: '역사 합침',
-	thank: '감사', hit: '필터 적용'
-};
-
-// Core logs are named by older messages ($wgLogNames); the rest by log-name-<type>
-WV.specialLists.LOG_NAME_MESSAGES = {
-	block: 'blocklogpage', delete: 'dellogpage', import: 'importlogpage', merge: 'mergelog',
-	move: 'movelogpage', newusers: 'newuserlogpage', patrol: 'patrol-log-page', protect: 'protectlogpage',
-	rights: 'rightslog', suppress: 'suppressionlog', upload: 'uploadlogpage', tag: 'tag-log'
-};
-
-WV.specialLists.defs.Log = {
-	initial: (parts, L) => ({
-		// 특수:기록/delete is a log type, 특수:기록/사용자 a user (decided once the types are known)
-		type: parts.query.get('type') || '',
-		user: parts.query.get('user') || '',
-		page: parts.query.get('page') || '',
-		sub: parts.sub,
-		types: null
-	}),
-	heading: (L) => {
-		const t = L.state.type && L.state.types && L.state.types[L.state.type];
-		return t || '기록';
-	},
-	controls: (L) => {
-		const type = L.select([['', '모든 기록']], L.state.type, (v) => {
-			L.state.type = v;
-			L.reload();
-		});
-		const user = L.input('사용자', L.state.user, () => go());
-		const page = L.input('대상 (문서·사용자)', L.state.page, () => go());
-		const go = () => {
-			L.state.user = user.value.trim();
-			L.state.page = page.value.trim();
-			L.reload();
-		};
-		// The wiki's log types (letype values), named in its language by
-		// MediaWiki:Log-name-<type>. (amprefix=log-name- misses core logs such as delete.)
-		const api = WV.wiki.api(L.wiki);
-		L.state.typesLoading = WV.wiki.call(api.get({
-			action: 'paraminfo',
-			modules: 'query+logevents',
-			formatversion: 2
-		})).then((res) => {
-			const param = res.paraminfo.modules[0].parameters.find((p) => p.name === 'type');
-			const names = ((param && Array.isArray(param.type)) ? param.type : []).filter(Boolean);
-			const messageOf = (t) => WV.specialLists.LOG_NAME_MESSAGES[t] || 'log-name-' + t;
-			const messages = names.map(messageOf);
-			const chunks = [];
-			for (let i = 0; i < messages.length; i += 50) chunks.push(messages.slice(i, i + 50));
-			return Promise.all(chunks.map((chunk) => WV.wiki.call(api.get({
-				action: 'query',
-				meta: 'allmessages',
-				ammessages: chunk.join('|'),
-				amlang: WV.CONST.WIKIS[L.wiki].lang,
-				formatversion: 2
-			})))).then((results) => {
-				const text = {};
-				results.forEach((msgs) => (msgs.query.allmessages || []).forEach((m) => {
-					if (!m.missing && m.content) text[m.name.toLowerCase()] = m.content;
-				}));
-				const types = {};
-				names.forEach((t) => {
-					types[t] = text[messageOf(t).toLowerCase()] || t;
-				});
-				return types;
-			});
-		}).catch(() => ({})).then((types) => {
-			L.state.types = types;
-			Object.keys(types).sort((a, b) => types[a].localeCompare(types[b], 'ko')).forEach((t) => {
-				type.append(WV.h('option', { value: t, selected: t === L.state.type }, types[t]));
-			});
-			if (L.state.sub) {
-				if (types[L.state.sub.toLowerCase()]) L.state.type = L.state.sub.toLowerCase();
-				else L.state.user = L.state.sub;
-				L.state.sub = '';
-				type.value = L.state.type;
-				user.value = L.state.user;
-			}
-			L.reload();
-		});
-		return [type, user, page, L.button('보기', go)];
-	},
-	ready: (L) => (L.state.types ? null : WV.loading.TEXT),
-	params: (L) => ({
-		list: 'logevents',
-		leprop: 'ids|title|type|user|timestamp|parsedcomment|details',
-		lelimit: 50,
-		letype: L.state.type || undefined,
-		leuser: L.state.user || undefined,
-		letitle: L.state.page || undefined
-	}),
-	items: (res) => res.query && res.query.logevents,
-	rowTime: (e) => e.timestamp,
-	row: (e, L) => {
-		const row = WV.h('li');
-		const typeName = (L.state.types && L.state.types[e.type]) || e.type;
-		const action = WV.specialLists.LOG_ACTIONS[e.action] || e.action;
-		row.append(L.time(e.timestamp), ' ', L.user(e.user), ' ',
-			WV.h('span', { class: 'wv2-sp-log' }, typeName + ' · ' + action), ' ');
-		if (e.title) row.append(L.page(e.title));
-		if (e.params && e.params.target_title) row.append(' → ', L.page(e.params.target_title));
-		row.append(' ');
-		const comment = L.comment(e.parsedcomment);
-		if (comment) row.append(comment);
-		return row;
-	}
-};
-
-// --- 편집필터기록 ---
-
-WV.specialLists.defs.AbuseLog = {
-	accepts: (wiki, parts) => !parts.sub, // 특수:편집필터기록/123 is one entry (html)
-	initial: (parts) => ({
-		user: parts.query.get('wpSearchUser') || '',
-		title: parts.query.get('wpSearchTitle') || '',
-		filter: parts.query.get('wpSearchFilter') || ''
-	}),
-	heading: () => '편집 필터 기록',
-	controls: (L) => {
-		const user = L.input('사용자', L.state.user, () => go());
-		const title = L.input('문서', L.state.title, () => go());
-		const filter = L.input('필터 번호', L.state.filter, () => go());
-		filter.size = 8;
-		const go = () => {
-			L.state.user = user.value.trim();
-			L.state.title = title.value.trim();
-			L.state.filter = filter.value.trim();
-			L.reload();
-		};
-		return [user, title, filter, L.button('보기', go)];
-	},
-	params: (L) => ({
-		list: 'abuselog',
-		aflprop: 'ids|filter|user|title|action|result|timestamp|revid',
-		afllimit: 50,
-		afluser: L.state.user || undefined,
-		afltitle: L.state.title || undefined,
-		aflfilter: L.state.filter || undefined
-	}),
-	items: (res) => res.query && res.query.abuselog,
-	rowTime: (e) => e.timestamp,
-	row: (e, L) => {
-		const row = WV.h('li');
-		row.append(L.time(e.timestamp), ' ', L.user(e.user), ' ',
-			WV.h('span', { class: 'wv2-sp-muted' }, '(' + (e.action || '') + ')'), ' ');
-		if (e.title) row.append(L.page(e.title), ' ');
-		row.append(WV.h('span', { class: 'wv2-sp-log' },
-			'필터 ' + (e.filter_id !== undefined && e.filter_id !== '' ? '#' + e.filter_id + ' ' : '') + (e.filter || '')));
-		if (e.result) row.append(' ', WV.h('span', { class: 'wv2-sp-muted' }, '→ ' + e.result));
-		row.append(L.sep(), L.special('상세', 'AbuseLog', String(e.id)));
-		if (e.revid) row.append(L.sep(), L.special('판', 'PermanentLink', String(e.revid)));
-		return row;
-	}
-};
 
 // --- 가리키는문서 ---
 
