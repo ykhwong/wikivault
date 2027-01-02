@@ -2,7 +2,7 @@
 //
 //   rows      grouped by day, one line each, in columns: the arrow that unfolds it, 최신 / 이전
 //             (diffs), box, time (that revision, 특수:고유링크), user and 토론, bytes, change,
-//             summary and one tag, 감사 표현 / 편집 취소 / 되돌리기. What is cut (summary, name, the other
+//             summary and one tag, 감사 표현 / 편집 취소 / 일괄 되돌리기. What is cut (summary, name, the other
 //             tags) is whole in the unfolded part, over the changes. Where the list is narrow
 //             (by its own width, not the window's) a row has three lines instead. Tags
 //             filter by themselves.

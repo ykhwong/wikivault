@@ -59,16 +59,21 @@ WV.RevisionList = class extends WV.SpecialList {
 	}
 
 	/**
-	 * What can be done with one revision: 감사 표현, 편집 취소, 되돌리기.
+	 * What can be done with one revision: 감사 표현, 편집 취소, 일괄 되돌리기.
 	 * @param {Object} view what 57-history-actions.js works with: me, anon, can(right), canEdit, latestId, …
 	 */
 	revisionTools(r, view = this) {
-		const rollback = view.can('rollback') && view.canEdit && r.revid === view.latestId && !!r.parentid && !!r.user && !r.userhidden;
 		return [
 			this.thanks(r, view), // first: not every row has it, and 편집 취소 stays in line
 			view.canEdit && WV.historyText.undoRange([r]) ? this.action('편집 취소', '이 편집만 취소', () => WV.historyActions.undo(view, [r])) : null,
-			rollback ? this.action('되돌리기', r.user + '의 잇따른 편집을 모두 되돌리기', () => WV.historyActions.rollback(view, r)) : null
+			view.canEdit && r.revid === view.latestId ? this.rollback(r, view) : null
 		];
+	}
+
+	/** 일괄 되돌리기 of the latest revision of a page (the caller knows that it is), for those who may */
+	rollback(r, view) {
+		if (!view.can('rollback') || !r.parentid || !r.user || r.userhidden) return null;
+		return this.action('일괄 되돌리기', r.user + '의 잇따른 편집을 모두 되돌리기', () => WV.historyActions.rollback(view, r));
 	}
 
 	/** 감사 표현, or that it was done; only for users with an account */
@@ -156,25 +161,34 @@ WV.RevisionList = class extends WV.SpecialList {
 /**
  * A list of edits to many pages: the 최근 바뀜 and 기여 tabs. Its rows unfold with what can be done
  * with the edit (WV.ChangeActions) and the changes. A revision here has type ('edit' or 'new'; anything
- * else has no changes to show), title, pageid and oresscores, too. A list has info(row) and edited(row).
+ * else has no changes to show), title, pageid and oresscores, too. A list has info(row), edited(row)
+ * and rowTools(rev, view): what can be done from the row itself, at its right end (row.toolsEl).
  */
 WV.EditList = class extends WV.RevisionList {
 	constructor(view, parts) {
 		super(view, parts);
 		this.me = null;       // the user's name, null when not logged in
+		this.rights = new Set(); // the user's
 		this.namespaces = []; // [{ id, name }]
 		this.openers = [];    // [{ button, panel }]
 	}
 
-	/** The user's name on this wiki, or null */
-	async ownName() {
-		if (WV.wiki.isHome(this.wiki)) return mw.user.isAnon() ? null : mw.user.getName();
+	can(right) {
+		return this.rights.has(right);
+	}
+
+	/** The user's name (null without an account) and rights on this wiki */
+	async loadMe() {
+		const home = WV.wiki.isHome(this.wiki);
+		this.me = home && !mw.user.isAnon() ? mw.user.getName() : null;
+		if (home && !this.me) return;
 		try {
-			const res = await WV.wiki.call(WV.wiki.api(this.wiki).get({ action: 'query', meta: 'userinfo', formatversion: 2 }));
+			const res = await WV.wiki.call(WV.wiki.api(this.wiki).get({ action: 'query', meta: 'userinfo', uiprop: 'rights', formatversion: 2 }));
 			const user = res.query.userinfo;
-			return user.anon ? null : user.name;
+			this.me = user.anon ? null : user.name;
+			this.rights = new Set(user.rights || []);
 		} catch (e) {
-			return null;
+			console.warn('WikiVault v2: user not loaded', this.wiki, e);
 		}
 	}
 
@@ -265,6 +279,15 @@ WV.EditList = class extends WV.RevisionList {
 		return texts.length ? WV.h('p', { class: 'wv2-rc-guess' }, texts.join(' · ')) : null;
 	}
 
+	/** Drawn again when the rights, the latest revision of the page or the thanks change */
+	drawTools(e) {
+		const view = new WV.ChangeActions(this, e);
+		view.rights = this.rights;
+		view.me = this.me;
+		view.anon = !this.me;
+		e.toolsEl.replaceChildren(...this.rowTools(e.rev, view).filter(Boolean));
+	}
+
 	// --- Unfolding a row ---
 
 	/** What the row had to cut, what can be done with the edit, and the changes (again after an error) */
@@ -283,7 +306,8 @@ WV.EditList = class extends WV.RevisionList {
 		}
 		const { rev } = e;
 		if (rev.type !== 'edit' && rev.type !== 'new') return;
-		new WV.ChangeActions(this, e).load();
+		e.actions = new WV.ChangeActions(this, e);
+		e.actions.load();
 		if (!rev.parentid) {
 			e.diffEl.replaceChildren(WV.h('p', { class: 'wv2-hist-note' }, '이 편집으로 새로 만든 문서입니다.'));
 			return;
@@ -302,7 +326,8 @@ WV.EditList = class extends WV.RevisionList {
 
 /**
  * What can be done with one edit of the list. It is the "view" 57-history-actions.js gets: the
- * user's rights and the page's latest revision are asked for when the row is unfolded.
+ * user's rights and the page's latest revision are asked for when the row is unfolded (entry.actions).
+ * The tools of the row itself have one of their own, with what the list knows (drawTools).
  */
 WV.ChangeActions = class {
 	constructor(list, entry) {
@@ -339,7 +364,7 @@ WV.ChangeActions = class {
 
 	draw() {
 		const { rev, actionsEl } = this.entry;
-		if (!actionsEl) return; // not unfolded: an action of the row itself
+		if (!actionsEl) return; // not unfolded
 		actionsEl.replaceChildren(...this.list.revisionTools(rev, this).filter(Boolean), this.ipPart(rev) || '');
 	}
 
@@ -357,14 +382,16 @@ WV.ChangeActions = class {
 		this.draw();
 	}
 
+	/** After thanks: both in the row and in its unfolded part */
 	redrawRevision() {
-		this.draw();
+		if (this.entry.actions) this.entry.actions.draw();
+		this.list.drawTools(this.entry);
 	}
 
 	edited() {
 		const tab = WV.tabs.findByUri(WV.uri.wiki(this.wiki, this.title));
 		if (tab && !tab.dirty && typeof tab.view.refresh === 'function') tab.view.refresh();
-		this.load();
+		if (this.entry.actions) this.entry.actions.load();
 		return this.list.edited(this.entry);
 	}
 };

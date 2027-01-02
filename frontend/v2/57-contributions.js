@@ -10,9 +10,9 @@
 //             of the wiki's page sets them, 위키백과에서 열기 takes them along.
 //   새 기여    on one's own page, as on the wiki: a new page, a translation, a file
 //   rows      grouped by day, in columns: the arrow that unfolds it, 차이 / 역사, time (that
-//             revision), page with 최신 and 되돌리기 (for those who may), change, summary and one
-//             tag; in a range also the address. The unfolded part is that of 최근 바뀜
-//             (WV.EditList, 56-special-revisions.js).
+//             revision), page with 최신, change, summary and one tag, at the right end 일괄 되돌리기
+//             (for those who may); in a range also the address. The unfolded part is that of
+//             최근 바뀜 (WV.EditList, 56-special-revisions.js).
 //   최초       begins at the first edit; more then come on top
 
 WV.ContribsView = class extends WV.EditList {
@@ -25,14 +25,9 @@ WV.ContribsView = class extends WV.EditList {
 		});
 		this.filter = WV.contribsFilter.fromQuery(parts.query);
 		if (!WV.changesFilter.THRESHOLDS[this.wiki]) this.filter.review = false;
-		this.rights = new Set();
 		this.about = null;  // what loadUser found
 		this.next = null;   // where the API goes on; null: nothing more
 		this.spare = [];    // edits found beyond the last row
-	}
-
-	can(right) {
-		return this.rights.has(right);
 	}
 
 	// --- Layout ---
@@ -281,7 +276,7 @@ WV.ContribsView = class extends WV.EditList {
 		this.newButton.hidden = !isMe;
 		if (this.filter.hidden && !this.can('deletedhistory')) this.setFilter({ hidden: false });
 		else this.drawChecks();
-		this.entries.forEach((e) => this.drawTop(e));
+		this.entries.forEach((e) => this.drawTools(e)); // now that the rights are known
 	}
 
 	drawFacts() {
@@ -454,6 +449,7 @@ WV.ContribsView = class extends WV.EditList {
 		this.entries.filter((e) => e.rev.pageid === entry.rev.pageid && e.rev.top).forEach((e) => {
 			e.rev.top = false;
 			this.drawTop(e);
+			this.drawTools(e);
 		});
 		return null;
 	}
@@ -478,7 +474,12 @@ WV.ContribsView = class extends WV.EditList {
 
 	entry(edit) {
 		const rev = Object.assign({}, edit, { type: edit.new ? 'new' : 'edit' });
-		const e = { rev, tagsEl: WV.h('span', { class: 'wv2-hist-tags' }), topEl: WV.h('span', { class: 'wv2-uc-top' }) };
+		const e = {
+			rev,
+			tagsEl: WV.h('span', { class: 'wv2-hist-tags' }),
+			toolsEl: WV.h('span', { class: 'wv2-hist-tools' }),
+			topEl: WV.h('span', { class: 'wv2-uc-top' })
+		};
 		const range = this.kind === 'range';
 		const comment = this.comment(rev);
 		e.toggle = WV.h('button', { type: 'button', class: 'wv2-hist-toggle', onclick: () => this.toggleDetails(e) }, WV.icon('chevron'));
@@ -491,8 +492,9 @@ WV.ContribsView = class extends WV.EditList {
 			WV.h('span', { class: 'wv2-hist-delta' }, this.size(rev.sizediff)),
 			range ? WV.h('span', { class: 'wv2-hist-user' }, WV.icon('user'), this.userName(rev), this.talkLink(rev)) : null,
 			WV.h('div', { class: 'wv2-hist-text' },
-				comment ? WV.h('span', { class: 'wv2-hist-about', title: comment.textContent }, comment) : null, e.tagsEl));
+				comment ? WV.h('span', { class: 'wv2-hist-about', title: comment.textContent }, comment) : null, e.tagsEl, e.toolsEl));
 		this.drawTop(e);
+		this.drawTools(e);
 		this.drawTags(e);
 		this.showToggle(e);
 		return e;
@@ -506,19 +508,12 @@ WV.ContribsView = class extends WV.EditList {
 		return link;
 	}
 
-	/** 최신, and 되돌리기 for those who may; drawn again once the rights are known */
 	drawTop(e) {
-		const { rev } = e;
-		const may = rev.top && rev.parentid && rev.user && !rev.userhidden && this.can('rollback');
-		e.topEl.replaceChildren(
-			rev.top ? WV.h('span', { class: 'wv2-uc-latest', title: '지금 이 문서의 최신판입니다' }, '최신') : '',
-			may ? this.action('되돌리기', rev.user + '의 잇따른 편집을 모두 되돌리기', () => {
-				const actions = new WV.ChangeActions(this, e);
-				actions.rights = this.rights;
-				actions.me = this.me;
-				actions.anon = !this.me;
-				WV.historyActions.rollback(actions, rev);
-			}) : '');
+		e.topEl.replaceChildren(e.rev.top ? WV.h('span', { class: 'wv2-uc-latest', title: '지금 이 문서의 최신판입니다' }, '최신') : '');
+	}
+
+	rowTools(rev, view) {
+		return [rev.top ? this.rollback(rev, view) : null];
 	}
 
 	info(e) {

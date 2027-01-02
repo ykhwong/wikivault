@@ -1479,11 +1479,24 @@ ${WV.SECTION_ICON_CSS}
 .wv2-rc-actions { margin: 0 0 8px; }
 .wv2-rc-actions:empty { display: none; }
 .wv2-rc-actions > * { margin-right: 12px; font-size: 12px; }
+/* What can be done stands at the right end; it is within the summary's column, which so is as wide in every row */
+.wv2-rc-row .wv2-hist-tools { flex: none; margin-left: auto; }
+.wv2-rc-tooled .wv2-rc-row { grid-template-columns: 18px 52px 36px minmax(0, 1fr) 52px 150px minmax(0, 2fr); }
 @container wv2-hist (min-width: 720px) and (max-width: 899.98px) {
 	.wv2-rc-row > .wv2-hist-user .wv2-rc-edits { display: none; } /* (it is in the unfolded part) */
 }
+@container wv2-hist (min-width: 720px) and (max-width: 1099.98px) {
+	.wv2-rc-row .wv2-hist-text:has(> .wv2-hist-tools:not(:empty)) .wv2-hist-tag { max-width: 70px; }
+}
+/* Just wide enough for one line: a summary gets the room of the title and of the other tags (they are in the unfolded part) */
+@container wv2-hist (min-width: 720px) and (max-width: 819.98px) {
+	.wv2-rc-tooled .wv2-rc-row { grid-template-columns: 18px 52px 36px minmax(0, 1fr) 52px 150px minmax(0, 2.4fr); }
+	.wv2-rc-tooled .wv2-hist-text:has(> .wv2-hist-tools:not(:empty)) > .wv2-hist-about ~ .wv2-hist-tags .wv2-hist-tag { max-width: 50px; margin-right: 0; }
+	.wv2-rc-tooled .wv2-hist-text:has(> .wv2-hist-tools:not(:empty)) > .wv2-hist-about ~ .wv2-hist-tags .wv2-hist-more { display: none; }
+}
 @container wv2-hist (min-width: 900px) {
 	.wv2-special-rows .wv2-rc-row { grid-template-columns: 18px 52px 36px minmax(0, 1fr) 56px 206px minmax(0, 1.2fr); }
+	.wv2-rc-tooled .wv2-rc-row { grid-template-columns: 18px 52px 36px minmax(0, 1fr) 56px 206px minmax(0, 1.8fr); }
 }
 /* A narrow list: what and how much; the summary (two lines) and a tag; who, and the links */
 @container wv2-hist (max-width: 719.98px) {
@@ -1496,6 +1509,8 @@ ${WV.SECTION_ICON_CSS}
 	.wv2-rc-row > .wv2-hist-toggle[aria-expanded="true"] .wv2-icon { transform: rotate(-90deg); }
 	.wv2-rc-row > .wv2-hist-text { grid-area: 2 / 2 / auto / -1; align-items: center; margin: 2px 0; }
 	.wv2-rc-row > .wv2-hist-text .wv2-hist-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+	.wv2-rc-row > .wv2-hist-text:has(> .wv2-hist-tools:not(:empty)) { flex-wrap: wrap; } /* under a long summary, beside a short one */
+	.wv2-rc-row .wv2-hist-tools { text-align: right; }
 	.wv2-rc-row > :is(.wv2-hist-user, .wv2-rc-count) { grid-area: 3 / 2; }
 	.wv2-rc-row > .wv2-hist-user .wv2-hist-talk { display: inline; }
 	.wv2-rc-row > .wv2-hist-links { display: inline; grid-area: 3 / 3 / auto / -1; text-align: right; }

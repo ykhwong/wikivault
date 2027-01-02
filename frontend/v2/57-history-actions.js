@@ -61,7 +61,7 @@ WV.historyActions = {
 		return $('<p>').addClass('wv2-dialog-help').text(text);
 	},
 
-	// --- 편집 취소, 되돌리기 ---
+	// --- 편집 취소, 일괄 되돌리기 ---
 
 	/** The wiki's own summary for an undo, in its language ('' when it cannot be had) */
 	async undoSummary(view, range) {
@@ -121,7 +121,7 @@ WV.historyActions = {
 			$('<p>').text('"' + view.title + '" 문서에서 ' + rev.user + '의 잇따른 편집을 모두 되돌려 그 앞 사용자의 마지막 판으로 바꿉니다. 바로 공개됩니다.'),
 			new OO.ui.FieldLayout(input, { label: '편집 요약', align: 'top' }).$element
 		);
-		if (!await this.ask('되돌리기', '되돌리기', $content, { focus: input })) return;
+		if (!await this.ask('일괄 되돌리기', '일괄 되돌리기', $content, { focus: input })) return;
 		try {
 			await this.post(view, 'rollback', {
 				action: 'rollback', title: view.title, user: rev.user, summary: input.getValue().trim() || undefined
@@ -129,7 +129,7 @@ WV.historyActions = {
 			WV.notify(rev.user + '의 편집을 되돌렸습니다.', { type: 'success' });
 			view.edited();
 		} catch (e) {
-			await this.failed('되돌리기', e);
+			await this.failed('일괄 되돌리기', e);
 		}
 	},
 

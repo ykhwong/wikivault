@@ -9,9 +9,11 @@
 //             parameters of the wiki's page sets them, 위키백과에서 열기 takes them along. They are
 //             remembered for each wiki, unless the address asked for some.
 //   rows      grouped by day, in columns: the arrow that unfolds it, 차이 / 역사, time, page, change,
-//             user, summary and one tag. 문서별로 묶기 puts the changes of a page on a day in
-//             one row. The unfolded part has what the row had to cut, the changes, and what can
-//             be done with the edit: 감사 표현, 편집 취소, 되돌리기, IP 표시 (57-history-actions.js).
+//             user, summary and one tag, at the right end 감사 표현 and 일괄 되돌리기. 문서별로
+//             묶기 puts the changes of a page on a day in one row. The unfolded part has what the
+//             row had to cut, the changes, and all that can be done with the edit: also 편집 취소
+//             and IP 표시 (57-history-actions.js). Who may roll back gets the latest revisions of
+//             the pages asked for after the rows are drawn (loadLatest).
 //   live      with 실시간 업데이트 new changes come in by themselves, every LIVE_MS; without, they
 //             are looked for every CHECK_MS and wait behind a button. Only while the tab can be
 //             seen. Rows do not move under the mouse or the keyboard focus (they wait behind the
@@ -38,7 +40,8 @@ WV.ChangesView = class extends WV.EditList {
 
 	/** Nothing known: before the list is loaded anew */
 	clear() {
-		this.entries = [];        // newest first: [{ rev, el, toggle, tagsEl, detailsEl }]
+		this.entries = [];        // newest first: [{ rev, el, toggle, tagsEl, toolsEl, detailsEl }]
+		this.latest = new Map();  // page -> its latest revision, for 일괄 되돌리기
 		this.seen = new Set();    // rcids already looked at, shown or not
 		this.spare = [];          // matching changes older than the last row
 		this.waiting = [];        // matching changes newer than the first row
@@ -196,10 +199,10 @@ WV.ChangesView = class extends WV.EditList {
 	prepare() {
 		if (!this.ready) {
 			this.ready = (async () => {
-				const [me] = await Promise.all([this.ownName(), this.loadSpaces(), this.loadNames()]);
-				this.me = me;
+				await Promise.all([this.loadMe(), this.loadSpaces(), this.loadNames()]);
+				this.rowsEl.classList.toggle('wv2-rc-tooled', !!this.me && !this.isTemp({ user: this.me }));
 				// An address may ask for what this wiki or a user without an account does not have
-				const groups = WV.changesFilter.groupsFor(this.wiki, me).map((g) => g.key);
+				const groups = WV.changesFilter.groupsFor(this.wiki, this.me).map((g) => g.key);
 				WV.changesFilter.GROUPS.forEach((g) => {
 					if (!groups.includes(g.key)) this.filter[g.key] = [];
 				});
@@ -256,7 +259,7 @@ WV.ChangesView = class extends WV.EditList {
 	/** @returns {Promise<Map<number, number>>} page -> its latest revision */
 	async latestOf(changes) {
 		const latest = new Map();
-		const ids = Array.from(new Set(changes.filter((c) => c.pageid && (c.type === 'edit' || c.type === 'new')).map((c) => c.pageid)));
+		const ids = Array.from(new Set(changes.filter((c) => c.pageid && this.isEdit(c)).map((c) => c.pageid)));
 		for (let i = 0; i < ids.length; i += 50) {
 			const res = await WV.wiki.call(WV.wiki.api(this.wiki).get({
 				action: 'query', prop: 'info', pageids: ids.slice(i, i + 50).join('|'), formatversion: 2
@@ -264,6 +267,28 @@ WV.ChangesView = class extends WV.EditList {
 			((res.query && res.query.pages) || []).forEach((p) => latest.set(p.pageid, p.lastrevid));
 		}
 		return latest;
+	}
+
+	/**
+	 * 일괄 되돌리기 is for the latest revision of a page only: asks for those of the pages with a
+	 * change newer than what is known, and of the page just edited from here, if any.
+	 */
+	async loadLatest(edited) {
+		if (!this.can('rollback')) return;
+		const { latest } = this;
+		const pages = new Set(this.entries.map((e) => e.rev).filter((r) => this.isEdit(r) && r.pageid &&
+			(r.pageid === edited || !(latest.get(r.pageid) >= r.revid))).map((r) => r.pageid));
+		if (!pages.size) return;
+		const rows = this.entries.filter((e) => pages.has(e.rev.pageid));
+		pages.forEach((id) => latest.delete(id));
+		rows.forEach((e) => this.drawTools(e)); // (an older one has it no more)
+		try {
+			(await this.latestOf(rows.map((e) => e.rev))).forEach((revid, id) => latest.set(id, revid || Infinity)); // (deleted: none)
+		} catch (e) {
+			console.warn('WikiVault v2: latest revisions not loaded', this.wiki, e);
+			return;
+		}
+		if (!this.disposed && latest === this.latest) rows.forEach((e) => this.drawTools(e));
 	}
 
 	/** The list anew, or more of it at the end. A later load makes an earlier one void. */
@@ -308,6 +333,7 @@ WV.ChangesView = class extends WV.EditList {
 			this.fails = 0;
 			this.infoEl.textContent = this.outcome(Math.min(found.length, limit), scanned, sifts);
 			this.layout();
+			this.loadLatest();
 			if (reset) this.scroller.scrollTop = 0;
 		} catch (e) {
 			if (token !== this.token) return;
@@ -431,6 +457,7 @@ WV.ChangesView = class extends WV.EditList {
 		const places = reading ? Array.from(this.rowsEl.querySelectorAll(':scope > ul > li'), (el) => ({ el, box: el.getBoundingClientRect() }))
 			.filter(({ box }) => box.bottom > top) : [];
 		this.layout();
+		this.loadLatest();
 		const titles = new Set(fresh.map((e) => e.rev.title));
 		const mark = places.find(({ el }) => el.isConnected && !titles.has(el.dataset.title));
 		if (mark) this.scroller.scrollTop += mark.el.getBoundingClientRect().top - mark.box.top;
@@ -438,12 +465,22 @@ WV.ChangesView = class extends WV.EditList {
 	}
 
 	/** After an edit made from here (57-history-actions.js) */
-	async edited() {
+	async edited(entry) {
 		await this.poll();
 		this.reveal(false);
+		this.loadLatest(entry.rev.pageid); // (the filter may keep the new edit out of the list)
 	}
 
 	// --- Rows ---
+
+	isEdit(rev) {
+		return rev.type === 'edit' || rev.type === 'new';
+	}
+
+	rowTools(rev, view) {
+		if (!this.isEdit(rev)) return [];
+		return [this.thanks(rev, view), this.latest.get(rev.pageid) === rev.revid ? this.rollback(rev, view) : null];
+	}
 
 	/**
 	 * Makes nodes the children of parent without touching those already in their place, so
@@ -481,25 +518,25 @@ WV.ChangesView = class extends WV.EditList {
 	entry(change) {
 		const rev = Object.assign({}, change, { parentid: change.old_revid || 0 });
 		if (rev.type === 'external' && rev.user) rev.user = rev.user.replace(/^wikidata>/, '');
-		const e = { rev, tagsEl: WV.h('span', { class: 'wv2-hist-tags' }) };
+		const e = { rev, tagsEl: WV.h('span', { class: 'wv2-hist-tags' }), toolsEl: WV.h('span', { class: 'wv2-hist-tools' }) };
 		e.el = WV.h('li', { class: 'wv2-rc-row', dataset: { title: rev.title } });
 		e.toggle = WV.h('button', { type: 'button', class: 'wv2-hist-toggle', onclick: () => this.toggleDetails(e) }, WV.icon('chevron'));
 		const comment = this.changeComment(rev);
 		const flags = this.flags([rev.type === 'new' && ['새', '새 문서'], rev.minor && ['잔', '사소한 편집'], rev.bot && ['봇', '봇 편집']]);
-		const edit = rev.type === 'edit' || rev.type === 'new';
 		const target = rev.logparams && rev.logparams.target_title;
 		e.el.append(
 			e.toggle,
 			WV.h('span', { class: 'wv2-hist-links' }, this.changeLinks(rev)),
 			this.timeEl(rev.timestamp),
 			WV.h('span', { class: 'wv2-rc-title' }, flags, this.titleLink(rev.title), target ? [' → ', this.titleLink(target)] : null),
-			WV.h('span', { class: 'wv2-hist-delta' }, edit && typeof rev.newlen === 'number' ? this.size(rev.newlen - (rev.oldlen || 0)) : ''),
+			WV.h('span', { class: 'wv2-hist-delta' }, this.isEdit(rev) && typeof rev.newlen === 'number' ? this.size(rev.newlen - (rev.oldlen || 0)) : ''),
 			WV.h('span', { class: 'wv2-hist-user' }, WV.icon('user'), this.author(rev), this.authorLinks(rev)),
 			WV.h('div', { class: 'wv2-hist-text' },
 				rev.type === 'log' ? WV.h('span', { class: 'wv2-sp-log wv2-rc-kind' }, this.logText(rev)) : null,
 				comment ? WV.h('span', { class: 'wv2-hist-about', title: comment.textContent }, comment) : null,
-				e.tagsEl));
+				e.tagsEl, e.toolsEl));
 		this.drawTags(e);
+		this.drawTools(e);
 		this.showToggle(e);
 		return e;
 	}
